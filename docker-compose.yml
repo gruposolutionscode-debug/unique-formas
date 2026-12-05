@@ -1,0 +1,68 @@
+# Unique Formas | Custos 3D - Ambiente local com Docker
+#
+# Serviços:
+#   db   -> MariaDB 10.6 (banco "custos")
+#   web  -> PHP 8.2 + Apache servindo a aplicação na porta 8080
+#
+# Acesso: http://localhost:8080
+#
+# Como usar:
+#   docker compose up -d
+#   docker compose down
+#
+# O config.php eh gerado automaticamente a partir das variaveis de
+# ambiente abaixo (nunca eh gravado no seu disco, portanto nao sobrescreve
+# o seu config.php de producao nem commita senhas).
+
+services:
+  db:
+    image: mariadb:10.6
+    restart: always
+    command: --default-authentication-plugin=mysql_native_password
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: custos
+      MYSQL_USER: custos
+      MYSQL_PASSWORD: custos
+    ports:
+      - "3307:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+      # Importa a estrutura e os dados iniciais so na primeira criacao
+      - ./database.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: always
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8080:80"
+    volumes:
+      - .:/var/www/html
+      # config.php eh gerado no entrypoint e fica somente dentro do container
+      # (volume anonimo), nao tocando no seu config.php local de producao
+      - config_php:/var/www/html/config.php
+    environment:
+      DB_HOST: db
+      DB_NAME: custos
+      DB_USER: custos
+      DB_PASS: custos
+      ADMIN_SENHA: admin
+    healthcheck:
+      test: ["CMD-SHELL", "php -r 'new PDO(\"mysql:host=db;dbname=custos\", \"custos\", \"custos\") or exit(1);'"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+volumes:
+  db_data:
+  config_php:
