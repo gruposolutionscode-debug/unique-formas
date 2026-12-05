@@ -16,13 +16,15 @@ define('DB_PASS', '${DB_PASS:-custos}');
 define('ADMIN_SENHA', '${ADMIN_SENHA:-admin}');
 PHP
 
-# Aguarda o banco ficar disponivel antes de iniciar o Apache (defensivo;
-# o depends_on do compose ja trata a ordem, mas isso evita erros de inicio)
-for i in $(seq 1 30); do
+# Aguarda o banco ficar disponivel antes de iniciar o Apache.
+# O depends_on so garante que o container subiu; aqui testamos a conexao real.
+for i in $(seq 1 60); do
   if php -r "new PDO('mysql:host=${DB_HOST:-db};dbname=${DB_NAME:-custos}', '${DB_USER:-custos}', '${DB_PASS:-custos}');" 2>/dev/null; then
+    echo "[entrypoint] Banco ${DB_HOST:-db} disponivel."
     break
   fi
-  sleep 1
+  echo "[entrypoint] Aguardando banco ${DB_HOST:-db}... ($i/60)"
+  sleep 2
 done
 
-exec apache2-foreground "$@"
+exec apache2-foreground
