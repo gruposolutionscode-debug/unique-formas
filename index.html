@@ -613,6 +613,43 @@ function openDelSaleModal(vid){
 }
 function closeDelSale(){const m=document.getElementById('modal');m.style.display='none';m.innerHTML='';SELV={vid:0};}
 document.addEventListener('keydown',e=>{if(e.key=='Escape'&&SELV.vid){closeDelSale();render();return}});
+// ---- Modal: montagem de produto composto ----
+let MON={pid:0,q:0,dt:'',m:''};
+function openMontarModal(i){
+  const p=S.prod[i];if(!p||p.tipo!=='composto')return;
+  MON.pid=p.id;MON.q=1;MON.dt=hoje();MON.m='';
+  const m=document.getElementById('modal');
+  const comps=p.comp||[];
+  let rows=comps.map(c=>{
+    const cp=S.prod.find(x=>x.cod===c.cod);
+    const avail=cp?disp(cp):0;
+    const needPerUnit=Math.floor(c.q||1);
+    return `<tr style="font-size:12px"><td style="padding:3px 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><span title="${esc(cp?cp.n:c.cod)}">${esc(cp?cp.n:c.cod)}</span><span style="color:#777;font-size:11px"> ${esc(cp?cp.cod:c.cod)}</span></td><td class="c" style="padding:3px 4px">${needPerUnit}</td><td class="c" style="padding:3px 4px">${avail}</td><td class="c" style="padding:3px 4px"><b style="color:${avail<needPerUnit?'#b71c1c':'inherit'}">${Math.floor(avail/needPerUnit)}</b></td></tr>`).join('');
+  const maxKits=comps.length?Math.min(...comps.map(c=>{const cp=S.prod.find(x=>x.cod===c.cod);return cp?Math.floor(disp(cp)/(c.q||1)):0})):0;
+  m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:720px;width:95vw;max-height:none;overflow:visible;padding:12px"><h2 style="border-color:#f57c00;margin:0 0 6px 0;font-size:15px">Montar ${esc(p.n)} #${esc(p.cod)}</h2>
+  <p style="font-size:13px;margin:0 0 8px 0">Baixa estoque dos componentes e adiciona ${esc(p.n)} ao estoque.</p>
+  <p style="font-size:13px;margin:0 0 8px 0"><b>Estoque atual:</b> ${disp(p)} un · <b>Máximo possível:</b> <span id="monmax">${maxKits}</span> un</p>
+  <table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="border-bottom:2px solid #f57c00"><th style="text-align:left;padding:4px 4px;font-size:12px">Componente</th><th style="text-align:center;padding:4px 4px;font-size:12px;width:80px">Qtd/un</th><th style="text-align:center;padding:4px 4px;font-size:12px;width:90px">Disponível</th><th style="text-align:center;padding:4px 4px;font-size:12px;width:100px">Máximo kits</th></tr></thead><tbody>${rows}</tbody></table>
+  <div class="fbar" style="margin-top:10px"><label>Quantidade a montar<input type="number" id="monq" min="1" step="1" value="1" style="width:100px"></label><label>Data<input type="date" id="mondt" value="${esc(MON.dt)}"></label></div>
+  <label style="display:block;font-size:12px;color:#555;margin-bottom:4px">Motivo (obrigatório)</label>
+  <textarea id="monm" rows="2" maxlength="255" placeholder="Ex.: montagem de lote para entrega" style="width:100%;font:inherit;font-size:13px;margin-top:4px;padding:6px;border:1px solid #bbb;border-radius:4px"></textarea>
+  <p id="monerr" style="color:#b71c1c;font-size:12px;min-height:16px;margin:6px 0 0 0"></p>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="g" id="mcancel" style="padding:6px 14px;font-size:13px">Cancelar</button><button class="b" id="msave" style="padding:6px 16px;font-size:13px">Montar</button></div></div>`;
+  m.style.display='flex';
+  const qInp=document.getElementById('monq');const dtInp=document.getElementById('mondt');const mInp=document.getElementById('monm');
+  qInp.oninput=function(){const v=Math.max(1,Math.floor(+this.value||0));if(v>maxKits){this.value=maxKits;toast('Máximo possível: '+maxKits);}MON.q=v;}
+  dtInp.onchange=function(){MON.dt=this.value;}
+  mInp.oninput=function(){MON.m=this.value;}
+  document.getElementById('mcancel').onclick=()=>{closeMontar();render();};
+  document.getElementById('msave').onclick=async()=>{
+    if(!MON.m.trim()){document.getElementById('monerr').textContent='Informe o motivo da montagem.';mInp.focus();return;}
+    if(!MON.dt){document.getElementById('monerr').textContent='Informe a data.';dtInp.focus();return;}
+    if(MON.q<1||MON.q>maxKits){document.getElementById('monerr').textContent='Quantidade inválida.';qInp.focus();return;}
+    try{await api('montar',{pid:MON.pid,q:MON.q,dt:MON.dt,m:MON.m.trim()});closeMontar();okSale=0;await carregar();toast('Montagem realizada com estoque atualizado.',true)}catch(x){if(x.message!='login')document.getElementById('monerr').textContent=x.message}
+  };
+}
+function closeMontar(){const m=document.getElementById('modal');m.style.display='none';m.innerHTML='';MON={pid:0,q:0,dt:'',m:''};}
+document.addEventListener('keydown',e=>{if(e.key=='Escape'&&MON.pid){closeMontar();render();return}});
 // ---- Histórico de exclusões de vendas ----
 function exHistVendas(){
   if(!S.hev.length)return '<p class="hint">Nenhuma venda/consignação excluída.</p>';
