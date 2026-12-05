@@ -520,14 +520,15 @@ function openDel(i){
 function closeDel(){const m=document.getElementById('modal');m.style.display='none';m.innerHTML='';DEL=0}
 // ---- Modal: converter consignacao em venda (parcial) ----
 let CONV={vid:0,itens:[]};
+function vnumStr(id){return String(id).padStart(4,'0')}
 function openConvModal(vid){
   const v=S.vendas.find(x=>x.id==vid);if(!v||v.t!=='consignacao'||v.st!=='ativa')return;
-  CONV.vid=vid;CONV.itens=v.it.map(i=>({id:i.id,pid:i.pid,n:i.n,q:i.q,sel:false,qtd:i.q}));
+  CONV.vid=vid;CONV.itens=v.it.map(i=>({id:i.id,pid:i.pid,n:i.n,q:i.q,sel:false,qtd:i.q,p:i.p||0}));
   const m=document.getElementById('modal');
-  let rows=CONV.itens.map((it,k)=>`<tr style="font-size:13px"><td class="c" style="padding:4px 6px"><label style="display:flex;align-items:center;gap:6px;margin:0"><input type="checkbox" data-cs="${k}" style="width:16px;height:16px">${esc(it.n)}<span style="color:#777;font-size:11px"> ${it.q}×</span></label></td><td class="c" style="padding:4px 6px"><input type="number" min="1" step="1" data-cq="${k}" value="${it.qtd}" disabled style="width:70px;font-size:13px;padding:2px 4px"></td><td class="c" style="padding:4px 6px">${brl(it.p)}</td></tr>`).join('');
-  m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:720px;max-height:none;overflow:visible;padding:14px"><h2 style="border-color:#f57c00;margin:0 0 6px 0;font-size:16px">Converter itens da consignação #${vnum(vid)} em venda</h2>
+  let rows=CONV.itens.map((it,k)=>`<tr style="font-size:13px"><td class="c" style="padding:3px 4px"><label style="display:flex;align-items:center;gap:5px;margin:0"><input type="checkbox" data-cs="${k}" style="width:15px;height:15px">${esc(it.n)}<span style="color:#777;font-size:11px"> ${it.q}×</span></label></td><td class="c" style="padding:3px 4px"><input type="number" min="1" step="1" data-cq="${k}" value="${it.qtd}" disabled style="width:60px;font-size:12px;padding:1px 3px"></td><td class="c" style="padding:3px 4px;text-align:right">${brl(it.p||0)}</td></tr>`).join('');
+  m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:760px;width:95vw;max-height:none;overflow:visible;padding:12px"><h2 style="border-color:#f57c00;margin:0 0 6px 0;font-size:15px">Converter itens da consignação #${vnumStr(vid)} em venda</h2>
   <p style="font-size:12px;color:#555;margin:0 0 8px 0">Marque os itens e ajuste a quantidade. Somente os selecionados serão transformados em venda.</p>
-  <table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="border-bottom:2px solid #f57c00"><th style="text-align:left;padding:6px 4px;font-size:12px">Selecionar</th><th style="text-align:left;padding:6px 4px;font-size:12px">Produto</th><th style="text-align:center;padding:6px 4px;font-size:12px">Qtd consignada</th><th style="text-align:center;padding:6px 4px;font-size:12px">Qtd a converter</th><th style="text-align:right;padding:6px 4px;font-size:12px">Preço un</th></tr></thead><tbody>${rows}</tbody></table>
+  <table style="width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed"><thead><tr style="border-bottom:2px solid #f57c00"><th style="text-align:left;padding:5px 4px;font-size:12px;width:24%">Selecionar</th><th style="text-align:left;padding:5px 4px;font-size:12px;width:34%">Produto</th><th style="text-align:center;padding:5px 4px;font-size:12px;width:14%">Qtd consignada</th><th style="text-align:center;padding:5px 4px;font-size:12px;width:16%">Qtd a converter</th><th style="text-align:right;padding:5px 4px;font-size:12px;width:12%">Preço un</th></tr></thead><tbody>${rows}</tbody></table>
   <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="g" id="ccancel" style="padding:6px 14px;font-size:13px">Cancelar</button><button class="b" id="csave" disabled style="padding:6px 16px;font-size:13px">Converter selecionados</button></div></div>`;
   m.style.display='flex';
   m.querySelectorAll('[data-cs]').forEach(cb=>{cb.onchange=function(){const k=+this.dataset.cs;const qi=m.querySelector('[data-cq="'+k+'"]');qi.disabled=!this.checked;CONV.itens[k].sel=this.checked;updConvBtn();}});
@@ -546,12 +547,12 @@ document.addEventListener('keydown',e=>{if(e.key=='Escape'&&CONV.vid){closeConv(
 let RET={vid:0,itens:[]};
 function openRetModal(vid){
   const v=S.vendas.find(x=>x.id==vid);if(!v||v.t!=='consignacao'||v.st!=='ativa')return;
-  RET.vid=vid;RET.itens=v.it.map(i=>({id:i.id,pid:i.pid,n:i.n,q:i.q,qtd:i.q}));
+  RET.vid=vid;RET.itens=v.it.map(i=>({id:i.id,pid:i.pid,n:i.n,q:i.q,qtd:i.q,p:i.p||0}));
   const m=document.getElementById('modal');
-  let rows=RET.itens.map((it,k)=>`<tr style="font-size:13px"><td style="padding:4px 6px">${esc(it.n)}<span style="color:#777;font-size:11px"> ${it.q}×</span></td><td class="c" style="padding:4px 6px">${it.q}</td><td class="c" style="padding:4px 6px"><input type="number" min="1" step="1" data-rq="${k}" value="${it.qtd}" max="${it.q}" style="width:70px;font-size:13px;padding:2px 4px"></td><td class="c" style="padding:4px 6px">${brl(it.p)}</td></tr>`).join('');
-  m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:720px;max-height:none;overflow:visible;padding:14px"><h2 style="border-color:#f57c00;margin:0 0 6px 0;font-size:16px">Devolver itens da consignação #${vnum(vid)} ao estoque</h2>
+  let rows=RET.itens.map((it,k)=>`<tr style="font-size:13px"><td style="padding:3px 4px">${esc(it.n)}<span style="color:#777;font-size:11px"> ${it.q}×</span></td><td class="c" style="padding:3px 4px">${it.q}</td><td class="c" style="padding:3px 4px"><input type="number" min="1" step="1" data-rq="${k}" value="${it.qtd}" max="${it.q}" style="width:60px;font-size:12px;padding:1px 3px"></td><td class="c" style="padding:3px 4px;text-align:right">${brl(it.p||0)}</td></tr>`).join('');
+  m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:760px;width:95vw;max-height:none;overflow:visible;padding:12px"><h2 style="border-color:#f57c00;margin:0 0 6px 0;font-size:15px">Devolver itens da consignação #${vnumStr(vid)} ao estoque</h2>
   <p style="font-size:12px;color:#555;margin:0 0 8px 0">Informe a quantidade de cada item que será devolvida ao estoque.</p>
-  <table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="border-bottom:2px solid #f57c00"><th style="text-align:left;padding:6px 4px;font-size:12px">Produto</th><th style="text-align:center;padding:6px 4px;font-size:12px">Qtd consignada</th><th style="text-align:center;padding:6px 4px;font-size:12px">Qtd a devolver</th><th style="text-align:right;padding:6px 4px;font-size:12px">Preço un</th></tr></thead><tbody>${rows}</tbody></table>
+  <table style="width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed"><thead><tr style="border-bottom:2px solid #f57c00"><th style="text-align:left;padding:5px 4px;font-size:12px;width:34%">Produto</th><th style="text-align:center;padding:5px 4px;font-size:12px;width:16%">Qtd consignada</th><th style="text-align:center;padding:5px 4px;font-size:12px;width:18%">Qtd a devolver</th><th style="text-align:right;padding:5px 4px;font-size:12px;width:12%">Preço un</th></tr></thead><tbody>${rows}</tbody></table>
   <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="g" id="rcancel" style="padding:6px 14px;font-size:13px">Cancelar</button><button class="b" id="rsave" style="padding:6px 16px;font-size:13px">Devolver selecionados</button></div></div>`;
   m.style.display='flex';
   m.querySelectorAll('[data-rq]').forEach(inp=>{inp.oninput=function(){const v=Math.max(1,Math.floor(+this.value||0));const max=+this.max;if(v>max){this.value=max;toast('Quantidade máxima é '+max);}RET.itens[+this.dataset.rq].qtd=+this.value;}});
@@ -568,7 +569,7 @@ let SELV={vid:0};
 function openDelSaleModal(vid){
   const v=S.vendas.find(x=>x.id==vid);if(!v)return;
   SELV.vid=vid;const m=document.getElementById('modal');
-  m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:640px;max-height:none;overflow:visible;padding:16px"><h2 style="border-color:#c62828;margin:0 0 8px 0;font-size:16px">Excluir ${v.t=='consignacao'?'consignação':'venda'} #${vnum(vid)}</h2>
+  m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:640px;width:92vw;max-height:none;overflow:visible;padding:14px"><h2 style="border-color:#c62828;margin:0 0 8px 0;font-size:15px">Excluir ${v.t=='consignacao'?'consignação':'venda'} #${vnumStr(vid)}</h2>
   <p style="font-size:13px;margin:0 0 10px 0"><b>${esc(v.cl)}</b> · ${fmtD(v.dt)} · ${v.it.map(i=>i.q+'× '+esc(i.n)).join('; ')} · <b>${brl(vtot(v))}</b></p>
   <label style="display:block;font-size:12px;color:#555;margin-bottom:4px">Motivo da exclusão (obrigatório)</label>
   <textarea id="smot" rows="3" maxlength="255" placeholder="Ex.: erro de lançamento, consignação cancelada, produto defeituoso..." style="width:100%;font:inherit;font-size:13px;margin-top:4px;padding:6px;border:1px solid #bbb;border-radius:4px"></textarea>
