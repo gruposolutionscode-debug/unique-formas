@@ -93,6 +93,10 @@ function ensureSchema($db) {
         $db->exec(AJUSTES_DDL);
         $db->exec(EXCLUSOES_DDL);
         $db->exec(HIST_EXC_VENDAS_DDL);
+        // Produtos compostos / kits
+        if (!$db->query("SHOW COLUMNS FROM produtos LIKE 'tipo'")->fetch())
+            $db->exec("ALTER TABLE produtos ADD COLUMN tipo ENUM('simples','composto') DEFAULT 'simples' AFTER codigo, ADD COLUMN custo_adicional DECIMAL(10,2) DEFAULT 0.00 AFTER tipo, ADD COLUMN tipo_baixa ENUM('montagem','kit_virtual') DEFAULT 'kit_virtual' AFTER custo_adicional, ADD KEY idx_tipo (tipo)");
+        $db->exec("CREATE TABLE IF NOT EXISTS produto_componentes (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, produto_pai VARCHAR(12) NOT NULL DEFAULT '', produto_componente VARCHAR(12) NOT NULL DEFAULT '', quantidade INT UNSIGNED NOT NULL DEFAULT 1, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, KEY idx_pai (produto_pai), KEY idx_comp (produto_componente)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         // nome do produto sempre em maiusculas (padroniza os que ja existem; nao altera nada se ja estiverem)
         $db->exec("UPDATE produtos SET nome=UPPER(nome) WHERE BINARY nome<>BINARY UPPER(nome)");
         $db->exec("UPDATE venda_itens SET produto_nome=UPPER(produto_nome) WHERE BINARY produto_nome<>BINARY UPPER(produto_nome)");
@@ -125,9 +129,10 @@ function s($v, $len) { preg_match('/^.{0,' . (int) $len . '}/su', trim((string) 
 function prodVals($p) {
     $dt = (string) ($p['dt'] ?? '');
     return [preg_match('/^\d{4}-\d{2}-\d{2}$/', $dt) ? $dt : null, up(s($p['n'] ?? '', 150)), s($p['f'] ?? '', 60),
-            (int) n($p['q'] ?? 1, 1000000), n($p['g'] ?? 0), n($p['h'] ?? 0, 999999), n($p['o'] ?? 0), n($p['v'] ?? 0), s($p['obs'] ?? '', 255)];
+            (int) n($p['q'] ?? 1, 1000000), n($p['g'] ?? 0), n($p['h'] ?? 0, 999999), n($p['o'] ?? 0), n($p['v'] ?? 0), s($p['obs'] ?? '', 255),
+            s($p['tipo'] ?? 'simples', 12), n($p['ca'] ?? 0), s($p['tb'] ?? 'kit_virtual', 20)];
 }
-const COLS = 'data_impressao=?, nome=?, filamento=?, qtd=?, gramas=?, horas=?, outros=?, preco=?, obs=?';
+const COLS = 'data_impressao=?, nome=?, filamento=?, qtd=?, gramas=?, horas=?, outros=?, preco=?, obs=?, tipo=?, custo_adicional=?, tipo_baixa=?';
 function saveCfg($db, $c) {
     $db->prepare('UPDATE configuracao SET energia_dia=?, deprec_dia=?, taxa_venda=?, margem_alvo=?, margem_min=? WHERE id=1')
        ->execute([n($c['ed'] ?? 0), n($c['dd'] ?? 0), n($c['tx'] ?? 0, 100), n($c['ma'] ?? 0, 99), n($c['mm'] ?? 0, 100)]);
@@ -150,8 +155,15 @@ try {
         $c = $db->query('SELECT * FROM configuracao WHERE id=1')->fetch() ?: ['energia_dia' => 7, 'deprec_dia' => 15, 'taxa_venda' => 0, 'margem_alvo' => 50, 'margem_min' => 30];
         $fil = array_map(fn($r) => ['n' => $r['nome'], 'p' => (float) $r['preco_kg']], $db->query('SELECT nome, preco_kg FROM filamentos ORDER BY id')->fetchAll());
         $prod = array_map(fn($r) => ['id' => (int) $r['id'], 'cod' => $r['codigo'] ?? '', 'cr' => substr((string) $r['criado_em'], 0, 10), 'dt' => $r['data_impressao'] ?? '', 'n' => $r['nome'], 'f' => $r['filamento'],
-            'q' => (int) $r['qtd'], 'g' => (float) $r['gramas'], 'h' => (float) $r['horas'], 'o' => (float) $r['outros'], 'v' => (float) $r['preco'], 'obs' => $r['obs']],
+            'q' => (int) $r['qtd'], 'g' => (float) $r['gramas'], 'h' => (float) $r['horas'], 'o' => (float) $r['outros'], 'v' => (float) $r['preco'], 'obs' => $r['obs'],
+            'tipo' => $r['tipo'] ?? 'simples', 'ca' => (float) ($r['custo_adicional'] ?? 0), 'tb' => $r['tipo_baixa'] ?? 'kit_virtual'],
             $db->query('SELECT * FROM produtos ORDER BY id')->fetchAll());
+        // Componentes de produtos compostos (indexados por codigo do pai)
+        $comp = [];
+        foreach ($db->query('SELECT * FROM produto_componentes ORDER BY id')->fetchAll() as $r)
+            $comp[$r['produto_pai']][] = ['cod' => $r['produto_componente'], 'q' => (int) $r['quantidade']];
+        foreach ($prod as &$p) $p['comp'] = $comp[$p['cod']] ?? [];
+        unset($p);
         out(['cfg' => ['ed' => (float) $c['energia_dia'], 'dd' => (float) $c['deprec_dia'], 'tx' => (float) $c['taxa_venda'], 'ma' => (float) $c['margem_alvo'], 'mm' => (float) $c['margem_min']],
              'fil' => $fil, 'prod' => $prod, 'vendas' => $vendas, 'vok' => $vok, 'aj' => $aj, 'cli' => $cli, 'ex' => $ex, 'hev' => $hev]);
     case 'cfg':
@@ -164,12 +176,21 @@ try {
         $db->commit(); out(['ok' => 1]);
     case 'prod':
         $v = prodVals($in); $id = (int) ($in['id'] ?? 0);
+        $comp = is_array($in['comp'] ?? null) ? $in['comp'] : [];
         $db->beginTransaction();
         if ($id > 0) {
             $st = $db->prepare('SELECT codigo, nome FROM produtos WHERE id=? FOR UPDATE'); $st->execute([$id]); $old = $st->fetch();
             $db->prepare('UPDATE produtos SET ' . COLS . ' WHERE id=?')->execute([...$v, $id]);
             if ($old && $old['codigo'] !== '' && $old['nome'] !== $v[1]) // renomear vale para todos os lotes do mesmo codigo
                 $db->prepare('UPDATE produtos SET nome=? WHERE codigo=? AND id<>?')->execute([$v[1], $old['codigo'], $id]);
+            $db->prepare('DELETE FROM produto_componentes WHERE produto_pai=?')->execute([$old['codigo'] ?? '']);
+            if ($v[10] === 'composto') {
+                $stc = $db->prepare('INSERT INTO produto_componentes (produto_pai, produto_componente, quantidade) VALUES (?,?,?)');
+                foreach ($comp as $c) {
+                    $cc = s($c['cod'] ?? '', 12); $cq = (int) n($c['q'] ?? 1, 1000000);
+                    if ($cc && $cq > 0) $stc->execute([$old['codigo'], $cc, $cq]);
+                }
+            }
             $db->commit(); out(['id' => $id, 'cod' => $old['codigo'] ?? '']);
         }
         $cod = s($in['cod'] ?? '', 12);
@@ -179,8 +200,15 @@ try {
         }
         if ($cod === '') $cod = nextCode($db);
         $db->prepare('INSERT INTO produtos SET ' . COLS . ', codigo=?')->execute([...$v, $cod]);
-        $nid = (int) $db->lastInsertId(); $db->commit();
-        out(['id' => $nid, 'cod' => $cod]);
+        $nid = (int) $db->lastInsertId();
+        if ($v[10] === 'composto') {
+            $stc = $db->prepare('INSERT INTO produto_componentes (produto_pai, produto_componente, quantidade) VALUES (?,?,?)');
+            foreach ($comp as $c) {
+                $cc = s($c['cod'] ?? '', 12); $cq = (int) n($c['q'] ?? 1, 1000000);
+                if ($cc && $cq > 0) $stc->execute([$cod, $cc, $cq]);
+            }
+        }
+        $db->commit(); out(['id' => $nid, 'cod' => $cod]);
     case 'delprod': // excluir lote: motivo obrigatorio, fica registrado em "exclusoes"
         $id = (int) ($in['id'] ?? 0); $m = s($in['m'] ?? '', 255);
         if (strlen($m) < 3) out(['erro' => 'O motivo da exclusão é obrigatório.'], 422);
