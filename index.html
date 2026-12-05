@@ -304,7 +304,7 @@ function buscaPFComp(v){
   const el=document.getElementById('pfcompres');if(!el)return;
   const m=document.getElementById('pmodal');
   const terms=norm(v).split(/\s+/).filter(Boolean);if(!terms.length){el.innerHTML='';return}
-  const L=S.prod.filter(p=>p.tipo!=='composto'&&terms.every(t=>norm(p.n+' '+p.cod).includes(t))).slice(0,8);
+  const L=S.prod.filter(p=>terms.every(t=>norm(p.n+' '+p.cod).includes(t))).slice(0,8);
   el.innerHTML=L.length?L.map(p=>`<button class="sit" data-pfcp="${p.cod}"><span><b>${esc(p.n)}</b><small>${esc(p.cod)} · disp: ${disp(p)}</small></span></button>`).join(''):'<div class="sno">Nenhum produto encontrado</div>';
   el.querySelectorAll('[data-pfcp]').forEach(b=>{b.onclick=function(){const cod=this.dataset.pfcp;const p=S.prod.find(x=>x.cod===cod);if(PF.comp.find(c=>c.cod===p.cod))return toast('Este componente já foi adicionado.');PF.comp.push({cod:p.cod,q:1});m.querySelector('[data-pfc=n]').value='';document.getElementById('pfcompres').innerHTML='';renderPFComp();}});
 }
