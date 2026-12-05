@@ -242,13 +242,20 @@ try {
         if ($cid > 0) { $st = $db->prepare('SELECT nome FROM clientes WHERE id=?'); $st->execute([$cid]); $cl = (string) ($st->fetchColumn() ?: ''); if ($cl === '') $cid = 0; }
         if ($cid <= 0) $cl = s($in['cl'] ?? '', 120);
         $dt = dataOk($in['dt'] ?? '');
-        $need = []; $price = [];
+        $need = []; $price = []; $kitDeps = [];
         foreach (($in['it'] ?? []) as $it) {
             $pid = (int) ($it['pid'] ?? 0); $q = (int) n($it['q'] ?? 0, 1000000);
             if ($pid <= 0 || $q <= 0) continue;
-            $need[$pid] = ($need[$pid] ?? 0) + $q; $price[] = [$pid, $q, n($it['p'] ?? 0)];
+            $st = $db->prepare('SELECT tipo, tipo_baixa, codigo, nome FROM produtos WHERE id=?'); $st->execute([$pid]); $pinfo = $st->fetch();
+            if ($pinfo && $pinfo['tipo'] === 'composto' && $pinfo['tipo_baixa'] === 'kit_virtual') {
+                $kitDeps[$pid] = ['q' => $q, 'p' => n($it['p'] ?? 0), 'nome' => $pinfo['nome'], 'cod' => $pinfo['codigo'], 'comps' => []];
+                foreach ($db->query('SELECT produto_componente as cod, quantidade FROM produto_componentes WHERE produto_pai="'.$pinfo['codigo'].'"') as $r)
+                    $kitDeps[$pid]['comps'][] = ['cod' => $r['cod'], 'qPerUnit' => (int) $r['quantidade'], 'totalQ' => (int) $r['quantidade'] * $q];
+            } else {
+                $need[$pid] = ($need[$pid] ?? 0) + $q; $price[] = [$pid, $q, n($it['p'] ?? 0)];
+            }
         }
-        if ($cl === '' || !$dt || !$need) out(['erro' => 'Informe cliente, data e ao menos um item.'], 422);
+        if ($cl === '' || !$dt || (!$need && !$kitDeps)) out(['erro' => 'Informe cliente, data e ao menos um item.'], 422);
         $db->beginTransaction();
         if ($cid <= 0) $cid = getCliId($db, $cl);
         $names = [];
@@ -257,6 +264,26 @@ try {
             if (!$info) { $db->rollBack(); out(['erro' => 'Lote não encontrado. Recarregue a página.'], 422); }
             if ($q > $info['disp']) { $db->rollBack(); out(['erro' => 'Estoque insuficiente de "' . $info['nome'] . '" neste lote (disponível: ' . max(0, $info['disp']) . ').'], 409); }
             $names[$pid] = $info['nome'];
+        }
+        $stc = $db->prepare('INSERT INTO estoque_ajustes (produto_id, data_ajuste, qtd, motivo) VALUES (?,?,?,?)');
+        foreach ($kitDeps as $pid => $k) {
+            foreach ($k['comps'] as $comp) {
+                $remaining = $comp['totalQ'];
+                foreach ($db->query("SELECT id FROM produtos WHERE codigo='".$comp['cod']."' ORDER BY data_impressao ASC, id ASC") as $r) {
+                    $lid = (int) $r['id'];
+                    $info = loteInfo($db, $lid);
+                    $avail = max(0, $info['disp']);
+                    if ($avail <= 0) continue;
+                    $take = min($remaining, $avail);
+                    if ($take <= 0) continue;
+                    $stc->execute([$lid, $dt, -$take, 'Venda kit: '.$cl]);
+                    $remaining -= $take;
+                    if ($remaining <= 0) break;
+                }
+                if ($remaining > 0) { $db->rollBack(); out(['erro' => 'Estoque insuficiente do componente "'.$comp['cod'].'" para kit "'.$k['nome'].'" (faltam '.$remaining.' un).'], 409); }
+            }
+            $names[$pid] = $k['nome'];
+            $price[] = [$pid, $k['q'], $k['p']];
         }
         $db->prepare('INSERT INTO vendas (tipo, cliente_id, cliente, data_operacao, obs) VALUES (?,?,?,?,?)')->execute([$t, $cid ?: null, $cl, $dt, s($in['obs'] ?? '', 255)]);
         $vid = (int) $db->lastInsertId();
