@@ -1,0 +1,59 @@
+UNIQUE FORMAS | CUSTOS 3D  -  SISTEMA COM BANCO DE DADOS MYSQL
+================================================================
+
+ARQUIVOS
+  index.html    a tela do sistema
+  api.php       liga a tela ao banco de dados
+  config.php    dados do banco e senha de acesso (VOCE EDITA ESTE)
+  database.sql  cria as tabelas e os dados iniciais no banco
+  .htaccess     protecoes basicas (Apache)
+
+REQUISITOS
+  Hospedagem com PHP 8.0 ou mais novo e MySQL 5.7+ / MariaDB 10.3+.
+  Qualquer plano com cPanel ou painel parecido serve.
+
+INSTALAR NA HOSPEDAGEM (cPanel)
+  1. No painel, abra "Bancos de dados MySQL" e crie:
+     - um banco de dados
+     - um usuario com senha
+     - adicione o usuario ao banco com TODOS os privilegios
+  2. Abra o phpMyAdmin, clique no banco criado, va em "Importar" e envie o
+     arquivo database.sql. Devem aparecer 3 tabelas: configuracao,
+     filamentos e produtos.
+  3. Abra o config.php (no Gerenciador de Arquivos ou no seu computador) e
+     preencha:
+       DB_HOST  normalmente "localhost"
+       DB_NAME  nome do banco (em hospedagem compartilhada costuma ter prefixo,
+                ex.: conta_custos)
+       DB_USER  nome do usuario (tambem com prefixo)
+       DB_PASS  senha do usuario do banco
+       ADMIN_SENHA  a senha que voce vai digitar para entrar no sistema.
+                    TROQUE a que vem de exemplo.
+  4. Envie TODOS os arquivos para uma pasta do site (ex.: public_html/custos).
+  5. Acesse https://seudominio.com.br/custos/ e entre com a senha.
+     Use HTTPS (cadeado) sempre que possivel.
+
+RODAR NO PROPRIO PC (opcional, para testar)
+  1. Instale o XAMPP e ligue Apache e MySQL.
+  2. Em http://localhost/phpmyadmin crie um banco "custos" e importe o
+     database.sql.
+  3. Copie esta pasta para C:\xampp\htdocs\custos
+  4. No config.php use DB_HOST localhost, DB_NAME custos, DB_USER root,
+     DB_PASS vazio (''), e defina a ADMIN_SENHA.
+  5. Abra http://localhost/custos/
+  IMPORTANTE: nao abra o index.html clicando duas vezes; ele precisa ser
+  aberto pelo endereco http://, senao nao consegue falar com o banco.
+
+DICAS DE SEGURANCA
+  - Troque a ADMIN_SENHA e nao use a mesma senha do banco.
+  - Nunca compartilhe o config.php.
+  - Em Configuracoes > Exportar backup voce baixa uma copia de tudo.
+    Faca isso de vez em quando. Tambem vale usar o backup do painel da
+    hospedagem.
+
+PROBLEMAS COMUNS
+  "Nao consegui conectar ao banco"  -> confira DB_NAME, DB_USER e DB_PASS no
+                                       config.php (lembre do prefixo).
+  "Sem conexao com o servidor"      -> abra pelo endereco do site, nao pelo
+                                       arquivo; confira se o PHP esta ativo.
+  Tela de senha volta toda hora     -> o navegador precisa aceitar cookies.
