@@ -1,2 +1,5 @@
 # Configuracao local com senhas reais - NAO commitar (ver LEIA-ME.txt: "Nunca compartilhe o config.php")
 config.php
+
+# Backup de banco de dados (contem dados de producao) - NAO commitar
+backup_hostinger.sql
