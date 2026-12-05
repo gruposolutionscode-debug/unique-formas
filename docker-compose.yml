@@ -46,11 +46,6 @@ services:
         condition: service_healthy
     ports:
       - "8080:80"
-    volumes:
-      - .:/var/www/html
-      # config.php eh gerado no entrypoint e fica somente dentro do container
-      # (volume anonimo), nao tocando no seu config.php local de producao
-      - config_php:/var/www/html/config.php
     environment:
       DB_HOST: db
       DB_NAME: custos
@@ -65,4 +60,3 @@ services:
 
 volumes:
   db_data:
-  config_php:

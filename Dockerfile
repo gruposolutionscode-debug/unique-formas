@@ -8,7 +8,10 @@ RUN docker-php-ext-install pdo_mysql mysqli && \
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
-# O php:apache ja aponta o DocumentRoot para /var/www/html, onde o compose
-# monta o codigo do projeto. index.html sera servido em http://localhost:8080
+# Copia o codigo do projeto para o DocumentRoot do Apache
+COPY . /var/www/html/
+
+# O php:apache ja aponta o DocumentRoot para /var/www/html. index.html sera
+# servido em http://localhost:8080
 ENTRYPOINT ["docker-entrypoint.sh"]
 CMD ["apache2-foreground"]
