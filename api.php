@@ -97,6 +97,8 @@ function ensureSchema($db) {
         if (!$db->query("SHOW COLUMNS FROM produtos LIKE 'tipo'")->fetch())
             $db->exec("ALTER TABLE produtos ADD COLUMN tipo ENUM('simples','composto') DEFAULT 'simples' AFTER codigo, ADD COLUMN custo_adicional DECIMAL(10,2) DEFAULT 0.00 AFTER tipo, ADD COLUMN tipo_baixa ENUM('montagem','kit_virtual') DEFAULT 'kit_virtual' AFTER custo_adicional, ADD KEY idx_tipo (tipo)");
         $db->exec("CREATE TABLE IF NOT EXISTS produto_componentes (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, produto_pai VARCHAR(12) NOT NULL DEFAULT '', produto_componente VARCHAR(12) NOT NULL DEFAULT '', quantidade INT UNSIGNED NOT NULL DEFAULT 1, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, KEY idx_pai (produto_pai), KEY idx_comp (produto_componente)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        $db->exec("CREATE TABLE IF NOT EXISTS montagens (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, produto_pai VARCHAR(12) NOT NULL DEFAULT '', quantidade INT UNSIGNED NOT NULL DEFAULT 0, data_montagem DATE NOT NULL, motivo VARCHAR(255) NOT NULL DEFAULT '', custo_unitario DECIMAL(10,2) NOT NULL DEFAULT 0.00, criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, KEY idx_pai (produto_pai), KEY idx_data (data_montagem)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        $db->exec("CREATE TABLE IF NOT EXISTS montagem_itens (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, montagem_id INT UNSIGNED NOT NULL, produto_codigo VARCHAR(12) NOT NULL DEFAULT '', quantidade INT UNSIGNED NOT NULL DEFAULT 0, lote_id INT UNSIGNED NULL, KEY idx_mont (montagem_id), KEY idx_comp (produto_codigo)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         // nome do produto sempre em maiusculas (padroniza os que ja existem; nao altera nada se ja estiverem)
         $db->exec("UPDATE produtos SET nome=UPPER(nome) WHERE BINARY nome<>BINARY UPPER(nome)");
         $db->exec("UPDATE venda_itens SET produto_nome=UPPER(produto_nome) WHERE BINARY produto_nome<>BINARY UPPER(produto_nome)");
@@ -271,6 +273,37 @@ try {
         if ($info['disp'] + $q < 0) { $db->rollBack(); out(['erro' => 'A saída é maior que o saldo do lote (disponível: ' . max(0, $info['disp']) . ').'], 409); }
         $db->prepare('INSERT INTO estoque_ajustes (produto_id, data_ajuste, qtd, motivo) VALUES (?,?,?,?)')->execute([$pid, $dt, $q, $m]);
         $db->commit(); out(['ok' => 1]);
+    case 'montar': // montagem de produto composto: baixa componentes, adiciona estoque do composto
+        $pid = (int) ($in['pid'] ?? 0); $q = (int) n($in['q'] ?? 0, 1000000);
+        $dt = dataOk($in['dt'] ?? ''); $m = s($in['m'] ?? '', 255);
+        $componentes = is_array($in['componentes'] ?? null) ? $in['componentes'] : [];
+        if ($pid <= 0 || $q <= 0 || !$dt) out(['erro' => 'Informe produto, quantidade e data.'], 422);
+        if (strlen($m) < 3) out(['erro' => 'O motivo da montagem é obrigatório.'], 422);
+        if (!$componentes.length) out(['erro' => 'Informe ao menos um componente.'], 422);
+        $db->beginTransaction();
+        $st = $db->prepare('SELECT tipo, codigo, nome FROM produtos WHERE id=? FOR UPDATE'); $st->execute([$pid]); $cp = $st->fetch();
+        if (!$cp) { $db->rollBack(); out(['erro' => 'Produto não encontrado.'], 404); }
+        if ($cp['tipo'] !== 'composto') { $db->rollBack(); out(['erro' => 'Somente produtos compostos podem ser montados.'], 409); }
+        // Insere montagem primeiro para obter o id
+        $db->prepare('INSERT INTO montagens (produto_pai, quantidade, data_montagem, motivo, custo_unitario) VALUES (?,?,?,?,0)')
+            ->execute([$cp['codigo'], $q, $dt, $m]);
+        $mid = (int) $db->lastInsertId();
+        // Baixa componentes (ajuste negativo) e registra itens
+        $stc = $db->prepare('INSERT INTO estoque_ajustes (produto_id, data_ajuste, qtd, motivo) VALUES (?,?,?,?)');
+        $stm = $db->prepare('INSERT INTO montagem_itens (montagem_id, produto_codigo, quantidade, lote_id) VALUES (?,?,?,?)');
+        foreach ($componentes as $c) {
+            $cpid = (int) ($c['pid'] ?? 0); $cq = (int) n($c['q'] ?? 0, 1000000);
+            if (!$cpid || $cq <= 0) continue;
+            $info = loteInfo($db, $cpid);
+            if (!$info) { $db->rollBack(); out(['erro' => 'Componente não encontrado.'], 404); }
+            if ($cq > $info['disp']) { $db->rollBack(); out(['erro' => 'Estoque insuficiente de "'.$info['nome'].'" (disponível: '.$info['disp'].').'], 409); }
+            $stc->execute([$cpid, $dt, -$cq, 'Montagem: '.$m]);
+            $st = $db->prepare('SELECT codigo FROM produtos WHERE id=?'); $st->execute([$cpid]); $ccod = $st->fetchColumn();
+            $stm->execute([$mid, $ccod ?? '', $cq, $cpid]);
+        }
+        // Adiciona estoque do composto (ajuste positivo)
+        $stc->execute([$pid, $dt, $q, 'Montagem: '.$m]);
+        $db->commit(); out(['ok' => 1, 'montagem_id' => $mid]);
     case 'venda_op': // converter consignacao em venda | devolver consignacao | excluir | converter_parcial | devolver_parcial | venda_excluir
         $id = (int) ($in['id'] ?? 0); $op = $in['op'] ?? '';
         if ($op === 'venda_excluir') {
