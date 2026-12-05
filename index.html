@@ -624,7 +624,8 @@ function openMontarModal(i){
     const cp=S.prod.find(x=>x.cod===c.cod);
     const avail=cp?disp(cp):0;
     const needPerUnit=Math.floor(c.q||1);
-    return `<tr style="font-size:12px"><td style="padding:3px 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><span title="${esc(cp?cp.n:c.cod)}">${esc(cp?cp.n:c.cod)}</span><span style="color:#777;font-size:11px"> ${esc(cp?cp.cod:c.cod)}</span></td><td class="c" style="padding:3px 4px">${needPerUnit}</td><td class="c" style="padding:3px 4px">${avail}</td><td class="c" style="padding:3px 4px"><b style="color:${avail<needPerUnit?'#b71c1c':'inherit'}">${Math.floor(avail/needPerUnit)}</b></td></tr>`).join('');
+    return `<tr style="font-size:12px"><td style="padding:3px 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><span title="${esc(cp?cp.n:c.cod)}">${esc(cp?cp.n:c.cod)}</span><span style="color:#777;font-size:11px"> ${esc(cp?cp.cod:c.cod)}</span></td><td class="c" style="padding:3px 4px">${needPerUnit}</td><td class="c" style="padding:3px 4px">${avail}</td><td class="c" style="padding:3px 4px"><b style="color:${avail<needPerUnit?'#b71c1c':'inherit'}">${Math.floor(avail/needPerUnit)}</b></td></tr>`;
+  }).join('');
   const maxKits=comps.length?Math.min(...comps.map(c=>{const cp=S.prod.find(x=>x.cod===c.cod);return cp?Math.floor(disp(cp)/(c.q||1)):0})):0;
   m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:720px;width:95vw;max-height:none;overflow:visible;padding:12px"><h2 style="border-color:#f57c00;margin:0 0 6px 0;font-size:15px">Montar ${esc(p.n)} #${esc(p.cod)}</h2>
   <p style="font-size:13px;margin:0 0 8px 0">Baixa estoque dos componentes e adiciona ${esc(p.n)} ao estoque.</p>
