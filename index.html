@@ -85,10 +85,12 @@ button.del{background:#c62828;color:#fff;border:0;border-radius:4px;padding:5px 
 button.del:hover{background:#8e0000}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:50;padding:12px}
 .mbox{background:#fff;border-radius:8px;max-width:500px;width:100%;padding:18px;border-top:5px solid #c62828;max-height:92vh;overflow:auto}
-.pfbox{max-width:640px}
-.pfg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pfbox{max-width:660px}
+.pfg{display:grid;grid-template-columns:1fr 1fr;gap:7px}
 .pfg label{display:flex;flex-direction:column;font-size:12px;color:#555;gap:2px}.pfg .wide{grid-column:1/-1}
-.pfprev{background:#f5f5f5;border-radius:4px;padding:8px 10px;font-size:13px;margin:10px 0}
+.pfprev{background:#f5f5f5;border-radius:4px;padding:6px 9px;font-size:12.5px;margin:8px 0}
+.modal{padding:10px}
+.mbox{padding:14px}
 .tip{position:fixed;display:none;z-index:70;background:#212121;color:#fff;font-size:13px;line-height:1.35;padding:6px 10px;border-radius:5px;max-width:420px;pointer-events:none;box-shadow:0 3px 10px rgba(0,0,0,.3)}
 @media(max-width:760px){
 body{font-size:15px;-webkit-text-size-adjust:100%}
@@ -113,6 +115,7 @@ table.rt td[data-l=""]{justify-content:flex-end}table.rt td[data-l=""]::before{d
 .pn{width:auto;max-width:none;overflow:visible;white-space:normal;text-overflow:clip}
 table.pt td[data-l="Ações"]::before,table.pt td[data-l="Alterar / Excluir"]::before{display:none}table.pt td[data-l="Ações"],table.pt td[data-l="Alterar / Excluir"]{justify-content:flex-end}
 .pfg{grid-template-columns:1fr}
+.mbox.pfbox{padding:10px}
 .seg{max-width:none}
 .fbar label{flex:1 1 40%}.fbar input[type=date]{width:100%}.fbar button{width:100%}
 .wrap.pt{max-height:none!important;min-height:0;overflow:visible}
@@ -278,7 +281,7 @@ function openPF(mode,i){
   <div class="pfg">${f('n','Produto * (sempre em maiúsculas)',`maxlength="150" style="text-transform:uppercase${lock?';background:#eee':''}" ${lock?'readonly':''}`,'wide')}
   ${f('dt','Data de impressão','type="date"')}<label>Filamento<select data-pf="f">${fopts}</select></label>
   <div style="font-size:12px;color:#555;display:flex;align-items:center;gap:10px;margin-bottom:4px"><span style="width:70px;display:block">Tipo</span><span style="display:flex;align-items:center;gap:4px"><input name="pf_tipo" data-pf="tipo" type="radio" value="simples" ${d.tipo!=='composto'?'checked':''}> Simples</span><span style="display:flex;align-items:center;gap:4px;margin-left:14px"><input name="pf_tipo" data-pf="tipo" type="radio" value="composto" ${d.tipo==='composto'?'checked':''} ${lock?'disabled':''}> Composto</span></div>
-  ${lock?'':`<div id="pfcomp" style="display:${d.tipo==='composto'?'block':'none'};margin:8px 0;padding:8px;border:1px dashed #f57c00;border-radius:4px;background:#fff3e0"><div style="font-size:12px;color:#555;display:block;margin-bottom:4px">Componentes (selecione produtos já cadastrados)</div><div id="pfcomplist"></div><div class="fbar" style="margin-top:6px"><div class="fq" style="flex:1 1 200px;position:relative"><label>Componente<input data-pfc="n" type="search" placeholder="Buscar produto..." autocomplete="off"></label><div id="pfcompres" class="sres"></div></div><label>Qtd<input data-pfc="q" type="number" min="1" step="1" value="1" style="width:80px"></label><button class="b" id="pfaddcomp" style="padding:6px 12px;font-size:13px">+ Adicionar</button></div><div style="font-size:12px;color:#555;display:block;margin-top:8px">Custo adicional de montagem/acabamento (R$)<input data-pf="ca" type="number" step="any" min="0" value="${esc(d.ca||0)}" placeholder="0" style="width:100px"></div><div style="font-size:12px;color:#555;display:block;margin-top:8px">Tipo de baixa ao vender<span style="font-weight:normal;margin-left:6px"><input name="pf_tb" data-pf="tb" type="radio" value="kit_virtual" ${d.tb!=='montagem'?'checked':''}> Kit virtual&nbsp; <input name="pf_tb" data-pf="tb" type="radio" value="montagem" ${d.tb==='montagem'?'checked':''}> Com montagem</span></div></div>`}${f('q','Qtd por bandeja *','type="number" step="1" min="1"')}${f('g','Gramas gastas (bandeja)',nx)}
+  ${lock?'':`<div id="pfcomp" style="display:${d.tipo==='composto'?'block':'none'};margin:6px 0;padding:6px 8px;border:1px dashed #f57c00;border-radius:4px;background:#fff3e0"><div style="font-size:11.5px;color:#555;display:block;margin-bottom:3px">Componentes (selecione produtos já cadastrados)</div><div id="pfcomplist"></div><div class="fbar" style="margin-top:4px;gap:6px"><div class="fq" style="flex:1 1 200px;position:relative"><label style="font-size:11.5px">Componente<input data-pfc="n" type="search" placeholder="Buscar..." autocomplete="off" style="font-size:12px"></label><div id="pfcompres" class="sres"></div></div><label style="font-size:11.5px">Qtd<input data-pfc="q" type="number" min="1" step="1" value="1" style="width:65px;font-size:12px"></label><button class="b" id="pfaddcomp" style="padding:5px 10px;font-size:12px">+ Adicionar</button></div><div style="font-size:11.5px;color:#555;display:block;margin-top:5px">Custo adicional de montagem/acabamento (R$)<input data-pf="ca" type="number" step="any" min="0" value="${esc(d.ca||0)}" placeholder="0" style="width:95px;font-size:12px"></div><div style="font-size:11.5px;color:#555;display:block;margin-top:5px">Tipo de baixa ao vender<span style="font-weight:normal;margin-left:6px"><input name="pf_tb" data-pf="tb" type="radio" value="kit_virtual" ${d.tb!=='montagem'?'checked':''}> Kit virtual&nbsp; <input name="pf_tb" data-pf="tb" type="radio" value="montagem" ${d.tb==='montagem'?'checked':''}> Com montagem</span></div></div>`}${f('q','Qtd por bandeja *','type="number" step="1" min="1"')}${f('g','Gramas gastas (bandeja)',nx)}
   ${f('h','Tempo (horas)',nx)}${f('o','Outros custos/un (R$)',nx)}
   ${f('v','Preço de venda/un (R$)',nx)}<span></span>
   ${f('obs','Observações','maxlength="255"','wide')}</div>
