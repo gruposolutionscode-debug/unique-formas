@@ -186,7 +186,7 @@ try {
             if ($old && $old['codigo'] !== '' && $old['nome'] !== $v[1]) // renomear vale para todos os lotes do mesmo codigo
                 $db->prepare('UPDATE produtos SET nome=? WHERE codigo=? AND id<>?')->execute([$v[1], $old['codigo'], $id]);
             $db->prepare('DELETE FROM produto_componentes WHERE produto_pai=?')->execute([$old['codigo'] ?? '']);
-            if ($v[10] === 'composto') {
+            if ($v[9] === 'composto') {
                 $stc = $db->prepare('INSERT INTO produto_componentes (produto_pai, produto_componente, quantidade) VALUES (?,?,?)');
                 foreach ($comp as $c) {
                     $cc = s($c['cod'] ?? '', 12); $cq = (int) n($c['q'] ?? 1, 1000000);
@@ -203,7 +203,7 @@ try {
         if ($cod === '') $cod = nextCode($db);
         $db->prepare('INSERT INTO produtos SET ' . COLS . ', codigo=?')->execute([...$v, $cod]);
         $nid = (int) $db->lastInsertId();
-        if ($v[10] === 'composto') {
+        if ($v[9] === 'composto') {
             $stc = $db->prepare('INSERT INTO produto_componentes (produto_pai, produto_componente, quantidade) VALUES (?,?,?)');
             foreach ($comp as $c) {
                 $cc = s($c['cod'] ?? '', 12); $cq = (int) n($c['q'] ?? 1, 1000000);
@@ -306,7 +306,6 @@ try {
         $componentes = is_array($in['componentes'] ?? null) ? $in['componentes'] : [];
         if ($pid <= 0 || $q <= 0 || !$dt) out(['erro' => 'Informe produto, quantidade e data.'], 422);
         if (strlen($m) < 3) out(['erro' => 'O motivo da montagem é obrigatório.'], 422);
-        if (!$componentes.length) out(['erro' => 'Informe ao menos um componente.'], 422);
         $db->beginTransaction();
         $st = $db->prepare('SELECT tipo, codigo, nome FROM produtos WHERE id=? FOR UPDATE'); $st->execute([$pid]); $cp = $st->fetch();
         if (!$cp) { $db->rollBack(); out(['erro' => 'Produto não encontrado.'], 404); }
