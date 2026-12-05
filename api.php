@@ -284,22 +284,35 @@ try {
         $st = $db->prepare('SELECT tipo, codigo, nome FROM produtos WHERE id=? FOR UPDATE'); $st->execute([$pid]); $cp = $st->fetch();
         if (!$cp) { $db->rollBack(); out(['erro' => 'Produto não encontrado.'], 404); }
         if ($cp['tipo'] !== 'composto') { $db->rollBack(); out(['erro' => 'Somente produtos compostos podem ser montados.'], 409); }
+        // Busca componentes definidos para este produto composto
+        $defComp = [];
+        foreach ($db->query('SELECT produto_componente as cod, quantidade FROM produto_componentes WHERE produto_pai="'.$cp['codigo'].'"') as $r)
+            $defComp[$r['cod']] = (int) $r['quantidade'];
+        if (!$defComp) { $db->rollBack(); out(['erro' => 'Este produto composto não tem componentes definidos.'], 409); }
         // Insere montagem primeiro para obter o id
         $db->prepare('INSERT INTO montagens (produto_pai, quantidade, data_montagem, motivo, custo_unitario) VALUES (?,?,?,?,0)')
             ->execute([$cp['codigo'], $q, $dt, $m]);
         $mid = (int) $db->lastInsertId();
-        // Baixa componentes (ajuste negativo) e registra itens
+        // Para cada componente, buscar lotes com estoque disponível (FIFO)
         $stc = $db->prepare('INSERT INTO estoque_ajustes (produto_id, data_ajuste, qtd, motivo) VALUES (?,?,?,?)');
         $stm = $db->prepare('INSERT INTO montagem_itens (montagem_id, produto_codigo, quantidade, lote_id) VALUES (?,?,?,?)');
-        foreach ($componentes as $c) {
-            $cpid = (int) ($c['pid'] ?? 0); $cq = (int) n($c['q'] ?? 0, 1000000);
-            if (!$cpid || $cq <= 0) continue;
-            $info = loteInfo($db, $cpid);
-            if (!$info) { $db->rollBack(); out(['erro' => 'Componente não encontrado.'], 404); }
-            if ($cq > $info['disp']) { $db->rollBack(); out(['erro' => 'Estoque insuficiente de "'.$info['nome'].'" (disponível: '.$info['disp'].').'], 409); }
-            $stc->execute([$cpid, $dt, -$cq, 'Montagem: '.$m]);
-            $st = $db->prepare('SELECT codigo FROM produtos WHERE id=?'); $st->execute([$cpid]); $ccod = $st->fetchColumn();
-            $stm->execute([$mid, $ccod ?? '', $cq, $cpid]);
+        foreach ($defComp as $ccod => $needPerUnit) {
+            $need = $needPerUnit * $q;
+            $remaining = $need;
+            // Buscar lotes ordenados por data (mais antigo primeiro)
+            foreach ($db->query("SELECT id, qtd FROM produtos WHERE codigo='".$ccod."' ORDER BY data_impressao ASC, id ASC") as $r) {
+                $lid = (int) $r['id']; $lq = (int) $r['qtd'];
+                $info = loteInfo($db, $lid);
+                $avail = max(0, $info['disp']);
+                if ($avail <= 0) continue;
+                $take = min($remaining, $avail);
+                if ($take <= 0) continue;
+                $stc->execute([$lid, $dt, -$take, 'Montagem: '.$m]);
+                $stm->execute([$mid, $ccod, $take, $lid]);
+                $remaining -= $take;
+                if ($remaining <= 0) break;
+            }
+            if ($remaining > 0) { $db->rollBack(); out(['erro' => 'Estoque insuficiente do componente "'.$ccod.'" (faltam '.$remaining.' un).'], 409); }
         }
         // Adiciona estoque do composto (ajuste positivo)
         $stc->execute([$pid, $dt, $q, 'Montagem: '.$m]);

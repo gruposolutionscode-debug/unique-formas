@@ -218,7 +218,7 @@ function produtos(){
   <td class="l" data-full="${esc(p.n)}"><b class="pn">${esc(p.n)||'(sem nome)'}</b></td>
   <td class="calc">${brl(c.tot)}</td><td class="calc"><b>${brl(c.un)}</b></td><td class="calc"><b style="color:${c.lu<0?'#b71c1c':'inherit'}">${brl(c.lu)}</b></td>
   <td class="calc">${pc(c.mg)}</td><td class="calc">${brl(c.lh)}</td><td class="calc">${brl(c.sug)}</td><td class="calc" style="font-weight:700;color:${disp(p)<=0?'#b71c1c':'inherit'}">${disp(p)}</td><td class="calc c">${st(c.st)}</td>
-  <td class="c" style="white-space:nowrap"><button class="sm" title="Alterar os dados deste lote" data-edit="${i}">Alterar</button> <button class="del" title="Excluir este lote" data-del="${i}">Excluir</button></td></tr>`}).join('')}
+  <td class="c" style="white-space:nowrap"><button class="sm" title="Alterar os dados deste lote" data-edit="${i}">Alterar</button> <button class="del" title="Excluir este lote" data-del="${i}">Excluir</button>${p.tipo==='composto'?' <button class="sm" title="Montar este produto composto" data-montar="'+i+'">Montar</button>':''}</td></tr>`}).join('')}
   </table></div></div></div>`;
 }
 
@@ -729,6 +729,7 @@ document.addEventListener('click',async e=>{
     catch(x){if(x.message!='login')toast(x.message)}return}
   if(d.clone!==undefined){openPF('lot',+d.clone);return}
   if(d.edit!==undefined){openPF('edit',+d.edit);return}
+  if(d.montar!==undefined){openMontarModal(+d.montar);return}
   if(t.id=='pfcancel'){closePF();return}
   if(t.id=='pfsave'){await savePF();return}
 
