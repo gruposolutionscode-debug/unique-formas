@@ -776,12 +776,13 @@ document.addEventListener('click',async e=>{
   if(t.id=='vadd'){
     const p=S.prod.find(x=>x.id==V.pid),q=Math.floor(+V.q||0);
     if(!p)return toast('Escolha um produto da lista de resultados.');if(q<=0)return toast('Informe a quantidade.');
-    if(q>dispV(p))return toast(`Disponível de "${p.n}": ${dispV(p)}.`);
-    const ex=V.it.find(i=>i.pid==p.id);if(ex)ex.q+=q;else V.it.push({pid:p.id,n:p.n,q,p:p.v});
+    const isKit=p.tipo==='composto'&&p.tb==='kit_virtual';
+    if(!isKit&&q>dispV(p))return toast(`Disponível de "${p.n}": ${dispV(p)}.`);
+    const ex=V.it.find(i=>i.pid==p.id);if(ex)ex.q+=q;else V.it.push({pid:p.id,n:p.n,q,p:p.v,kit:isKit});
     V.pid='';V.pn='';V.q='';render();const nx=document.getElementById('vpq');if(nx)nx.focus();return}
   if(t.id=='vreg'){
     if(!V.cid)return toast('Escolha um cliente cadastrado na lista ou cadastre o novo cliente.');if(!V.dt)return toast('Informe a data.');if(!V.it.length)return toast('Adicione ao menos um item.');
-    for(const it of V.it){const p=S.prod.find(x=>x.id==it.pid);if(!(it.q>0))return toast('Quantidade inválida em "'+it.n+'".');if(p&&it.q>disp(p))return toast(`Estoque insuficiente de "${it.n}" (disponível: ${disp(p)}).`)}
+    for(const it of V.it){const p=S.prod.find(x=>x.id==it.pid);if(!(it.q>0))return toast('Quantidade inválida em "'+it.n+'".');if(p&&!it.kit&&it.q>disp(p))return toast(`Estoque insuficiente de "${it.n}" (disponível: ${disp(p)}).`)}
     try{const r=await api('venda',{t:V.t,cid:V.cid,cl:V.cl.trim(),dt:V.dt,obs:V.obs,it:V.it});okSale=r.id;V={t:V.t,cid:0,cl:'',dt:hoje(),obs:'',it:[],pid:'',pn:'',q:''};await carregar()}
     catch(x){if(x.message!='login')toast(x.message)}return}
   if(d.vop){
