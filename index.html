@@ -739,7 +739,7 @@ document.addEventListener('change',async e=>{
 });
 document.addEventListener('click',async e=>{
   const t=e.target,d=t.dataset,pk=t.closest&&t.closest('[data-pick]');
-  document.querySelectorAll('.sres').forEach(r=>{if(!r.closest('.sbar').contains(t))r.innerHTML=''});
+  document.querySelectorAll('.sres').forEach(r=>{const sb=r.closest('.sbar');if(!sb||!sb.contains(t))r.innerHTML=''});
   const pc=t.closest&&t.closest('[data-vpc]'),pp=t.closest&&t.closest('[data-vpp]');
   const pn=t.closest&&t.closest('[data-vpn]');
   if(pc){const c=S.cli.find(x=>x.id==+pc.dataset.vpc);if(c){V.cid=c.id;V.cl=c.n;document.getElementById('vcl').value=c.n;document.getElementById('vrescl').innerHTML='';document.getElementById('vpq').focus()}return}
