@@ -44,7 +44,7 @@ function loadVendas($db) {
         foreach (VENDAS_DDL as $q) $db->exec($q);
         $its = [];
         foreach ($db->query('SELECT * FROM venda_itens ORDER BY id')->fetchAll() as $r)
-            $its[$r['venda_id']][] = ['pid' => $r['produto_id'] === null ? null : (int) $r['produto_id'], 'n' => $r['produto_nome'], 'q' => (int) $r['qtd'], 'p' => (float) $r['preco_unit']];
+            $its[$r['venda_id']][] = ['id' => (int) $r['id'], 'pid' => $r['produto_id'] === null ? null : (int) $r['produto_id'], 'n' => $r['produto_nome'], 'q' => (int) $r['qtd'], 'p' => (float) $r['preco_unit']];
         $v = array_map(fn($r) => ['id' => (int) $r['id'], 't' => $r['tipo'], 'st' => $r['status'], 'cid' => $r['cliente_id'] === null ? null : (int) $r['cliente_id'], 'cl' => $r['cliente'], 'dt' => $r['data_operacao'], 'obs' => $r['obs'], 'it' => $its[$r['id']] ?? []],
             $db->query('SELECT * FROM vendas ORDER BY data_operacao DESC, id DESC')->fetchAll());
         return [$v, true];
@@ -61,6 +61,7 @@ function getCliId($db, $nome, $x = null) {
     return (int) $db->lastInsertId();
 }
 const EXCLUSOES_DDL = "CREATE TABLE IF NOT EXISTS exclusoes (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, produto_id INT UNSIGNED NULL, codigo VARCHAR(12) NOT NULL DEFAULT '', nome VARCHAR(150) NOT NULL DEFAULT '', qtd INT UNSIGNED NOT NULL DEFAULT 0, data_impressao DATE NULL, vendas_qtd INT NOT NULL DEFAULT 0, motivo VARCHAR(255) NOT NULL, excluido_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
+const HIST_EXC_VENDAS_DDL = "CREATE TABLE IF NOT EXISTS historico_exclusoes_vendas (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, venda_id INT UNSIGNED NOT NULL, tipo ENUM('venda','consignacao') NOT NULL DEFAULT 'venda', cliente VARCHAR(120) NOT NULL DEFAULT '', data_operacao DATE NULL, itens_json TEXT NOT NULL DEFAULT '', motivo VARCHAR(255) NOT NULL, excluido_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, KEY idx_hev_venda (venda_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
 function nextCode($db) {
     $m = (int) $db->query("SELECT COALESCE(MAX(CAST(SUBSTRING(codigo,2) AS UNSIGNED)),0) FROM produtos WHERE codigo REGEXP '^P[0-9]+$'")->fetchColumn();
     return 'P' . str_pad($m + 1, 4, '0', STR_PAD_LEFT);
@@ -91,6 +92,7 @@ function ensureSchema($db) {
         }
         $db->exec(AJUSTES_DDL);
         $db->exec(EXCLUSOES_DDL);
+        $db->exec(HIST_EXC_VENDAS_DDL);
         // nome do produto sempre em maiusculas (padroniza os que ja existem; nao altera nada se ja estiverem)
         $db->exec("UPDATE produtos SET nome=UPPER(nome) WHERE BINARY nome<>BINARY UPPER(nome)");
         $db->exec("UPDATE venda_itens SET produto_nome=UPPER(produto_nome) WHERE BINARY produto_nome<>BINARY UPPER(produto_nome)");
@@ -144,13 +146,14 @@ try {
         try { $aj = array_map(fn($r) => ['id' => (int) $r['id'], 'pid' => (int) $r['produto_id'], 'dt' => $r['data_ajuste'], 'q' => (int) $r['qtd'], 'm' => $r['motivo']], $db->query('SELECT * FROM estoque_ajustes ORDER BY data_ajuste DESC, id DESC')->fetchAll()); } catch (PDOException $e) { $aj = []; }
         try { $cli = array_map(fn($r) => ['id' => (int) $r['id'], 'n' => $r['nome'], 'tel' => $r['telefones'], 'em' => $r['email'], 'end' => $r['endereco']], $db->query('SELECT * FROM clientes ORDER BY nome')->fetchAll()); } catch (PDOException $e) { $cli = []; }
         try { $ex = array_map(fn($r) => ['id' => (int) $r['id'], 'cod' => $r['codigo'], 'n' => $r['nome'], 'q' => (int) $r['qtd'], 'dt' => $r['data_impressao'] ?? '', 'v' => (int) $r['vendas_qtd'], 'm' => $r['motivo'], 'at' => substr((string) $r['excluido_em'], 0, 10)], $db->query('SELECT * FROM exclusoes ORDER BY id DESC LIMIT 200')->fetchAll()); } catch (PDOException $e) { $ex = []; }
+        try { $hev = array_map(fn($r) => ['id' => (int) $r['id'], 'vid' => (int) $r['venda_id'], 't' => $r['tipo'], 'cl' => $r['cliente'], 'dt' => $r['data_operacao'] ?? '', 'it' => json_decode($r['itens_json'] ?? '[]', true) ?? [], 'm' => $r['motivo'], 'at' => substr((string) $r['excluido_em'], 0, 10)], $db->query('SELECT * FROM historico_exclusoes_vendas ORDER BY id DESC LIMIT 200')->fetchAll()); } catch (PDOException $e) { $hev = []; }
         $c = $db->query('SELECT * FROM configuracao WHERE id=1')->fetch() ?: ['energia_dia' => 7, 'deprec_dia' => 15, 'taxa_venda' => 0, 'margem_alvo' => 50, 'margem_min' => 30];
         $fil = array_map(fn($r) => ['n' => $r['nome'], 'p' => (float) $r['preco_kg']], $db->query('SELECT nome, preco_kg FROM filamentos ORDER BY id')->fetchAll());
         $prod = array_map(fn($r) => ['id' => (int) $r['id'], 'cod' => $r['codigo'] ?? '', 'cr' => substr((string) $r['criado_em'], 0, 10), 'dt' => $r['data_impressao'] ?? '', 'n' => $r['nome'], 'f' => $r['filamento'],
             'q' => (int) $r['qtd'], 'g' => (float) $r['gramas'], 'h' => (float) $r['horas'], 'o' => (float) $r['outros'], 'v' => (float) $r['preco'], 'obs' => $r['obs']],
             $db->query('SELECT * FROM produtos ORDER BY id')->fetchAll());
         out(['cfg' => ['ed' => (float) $c['energia_dia'], 'dd' => (float) $c['deprec_dia'], 'tx' => (float) $c['taxa_venda'], 'ma' => (float) $c['margem_alvo'], 'mm' => (float) $c['margem_min']],
-             'fil' => $fil, 'prod' => $prod, 'vendas' => $vendas, 'vok' => $vok, 'aj' => $aj, 'cli' => $cli, 'ex' => $ex]);
+             'fil' => $fil, 'prod' => $prod, 'vendas' => $vendas, 'vok' => $vok, 'aj' => $aj, 'cli' => $cli, 'ex' => $ex, 'hev' => $hev]);
     case 'cfg':
         saveCfg($db, $in); out(['ok' => 1]);
     case 'fil':
@@ -240,11 +243,100 @@ try {
         if ($info['disp'] + $q < 0) { $db->rollBack(); out(['erro' => 'A saída é maior que o saldo do lote (disponível: ' . max(0, $info['disp']) . ').'], 409); }
         $db->prepare('INSERT INTO estoque_ajustes (produto_id, data_ajuste, qtd, motivo) VALUES (?,?,?,?)')->execute([$pid, $dt, $q, $m]);
         $db->commit(); out(['ok' => 1]);
-    case 'venda_op': // converter consignacao em venda | devolver consignacao (volta ao estoque) | excluir
+    case 'venda_op': // converter consignacao em venda | devolver consignacao | excluir | converter_parcial | devolver_parcial | venda_excluir
         $id = (int) ($in['id'] ?? 0); $op = $in['op'] ?? '';
-        if ($op === 'excluir') $db->prepare('DELETE FROM vendas WHERE id=?')->execute([$id]);
-        elseif ($op === 'converter') $db->prepare("UPDATE vendas SET tipo='venda' WHERE id=? AND tipo='consignacao' AND status='ativa'")->execute([$id]);
-        elseif ($op === 'devolver') $db->prepare("UPDATE vendas SET status='devolvida' WHERE id=? AND tipo='consignacao' AND status='ativa'")->execute([$id]);
+        if ($op === 'venda_excluir') {
+            $m = s($in['m'] ?? '', 255);
+            if (strlen($m) < 3) out(['erro' => 'O motivo da exclusão é obrigatório.'], 422);
+            $st = $db->prepare('SELECT tipo,cliente,data_operacao FROM vendas WHERE id=?'); $st->execute([$id]); $cv = $st->fetch();
+            if (!$cv) { out(['erro' => 'Venda não encontrada.'], 404); }
+            $itens = [];
+            foreach ($db->query('SELECT produto_id,produto_nome,qtd,preco_unit FROM venda_itens WHERE venda_id='.$id) as $r) {
+                $itens[] = ['pid' => $r['produto_id'] === null ? null : (int) $r['produto_id'], 'n' => $r['produto_nome'], 'q' => (int) $r['qtd'], 'p' => (float) $r['preco_unit']];
+            }
+            $db->beginTransaction();
+            $db->prepare('INSERT INTO historico_exclusoes_vendas (venda_id,tipo,cliente,data_operacao,itens_json,motivo) VALUES (?,?,?,?,?,?)')
+                ->execute([$id, $cv['tipo'], $cv['cliente'], $cv['data_operacao'], json_encode($itens, JSON_UNESCAPED_UNICODE), $m]);
+            $db->prepare('DELETE FROM vendas WHERE id=?')->execute([$id]);
+            $db->commit();
+            out(['ok' => 1]);
+        }
+        if (in_array($op, ['converter','converter_parcial','devolver','devolver_parcial'])) {
+            $st = $db->prepare('SELECT tipo,status FROM vendas WHERE id=?'); $st->execute([$id]);
+            $cur = $st->fetch();
+            if (!$cur) out(['erro' => 'Venda/consignação não encontrada.'], 404);
+            if ($cur['tipo'] !== 'consignacao' || $cur['status'] !== 'ativa') out(['erro' => 'Operação só permite consignações ativas.'], 409);
+        }
+        if ($op === 'excluir') {
+            $db->prepare('DELETE FROM vendas WHERE id=?')->execute([$id]);
+        }
+        elseif ($op === 'converter') {
+            $db->prepare("UPDATE vendas SET tipo='venda' WHERE id=? AND tipo='consignacao' AND status='ativa'")->execute([$id]);
+        }
+        elseif ($op === 'devolver') {
+            $db->prepare("UPDATE vendas SET status='devolvida' WHERE id=? AND tipo='consignacao' AND status='ativa'")->execute([$id]);
+        }
+        elseif ($op === 'converter_parcial') {
+            $itens = $in['itens'] ?? [];
+            if (!is_array($itens) || !$itens) out(['erro' => 'Informe ao menos um item para converter.'], 422);
+            $db->beginTransaction();
+            $curItensMap = [];
+            foreach ($db->query('SELECT id,produto_id,qtd FROM venda_itens WHERE venda_id='.$id) as $r) {
+                $curItensMap[(int)$r['id']] = ['pid' => (int)$r['produto_id'], 'q' => (int)$r['qtd']];
+            }
+            $newVenda = null;
+            foreach ($itens as $ii) {
+                $iiid = (int) ($ii['id'] ?? 0); $iiq = (int) n($ii['q'] ?? 0, 1000000);
+                if (!$iiid || !$iiq || !isset($curItensMap[$iiid])) continue;
+                if ($iiq > $curItensMap[$iiid]['q']) { $db->rollBack(); out(['erro' => 'Quantidade excede o disponível na consignação para o item #'.$iiid.'.'], 409); }
+                if (!$newVenda) {
+                    $st = $db->prepare('SELECT cliente_id,cliente,data_operacao,obs FROM vendas WHERE id=?'); $st->execute([$id]); $cv = $st->fetch();
+                    $db->prepare('INSERT INTO vendas (tipo,status,cliente_id,cliente,data_operacao,obs) VALUES (\'venda\',\'ativa\',?,?,?,?)')
+                        ->execute([$cv['cliente_id'], $cv['cliente'], $cv['data_operacao'], $cv['obs']]);
+                    $newVenda = (int) $db->lastInsertId();
+                }
+                $si = $db->prepare('INSERT INTO venda_itens (venda_id,produto_id,produto_nome,qtd,preco_unit) SELECT ?,produto_id,produto_nome,?,preco_unit FROM venda_itens WHERE id='.$iiid);
+                $si->execute([$newVenda, $iiq]);
+                if ($iiq >= $curItensMap[$iiid]['q']) {
+                    $db->prepare('DELETE FROM venda_itens WHERE id='.$iiid)->execute();
+                } else {
+                    $db->prepare('UPDATE venda_itens SET qtd=qtd-? WHERE id='.$iiid)->execute([$iiq]);
+                }
+            }
+            if (!$newVenda) { $db->rollBack(); out(['erro' => 'Nenhum item válido para conversão.'], 422); }
+            $st = $db->prepare('SELECT COUNT(*) FROM venda_itens WHERE venda_id='.$id); $st->execute();
+            if ((int) $st->fetchColumn() === 0) {
+                $db->prepare("UPDATE vendas SET status='devolvida' WHERE id=".$id)->execute();
+            }
+            $db->commit();
+        }
+        elseif ($op === 'devolver_parcial') {
+            $itens = $in['itens'] ?? [];
+            if (!is_array($itens) || !$itens) out(['erro' => 'Informe ao menos um item para devolver.'], 422);
+            $db->beginTransaction();
+            $curItensMap = [];
+            foreach ($db->query('SELECT id,qtd FROM venda_itens WHERE venda_id='.$id) as $r) {
+                $curItensMap[(int)$r['id']] = (int)$r['qtd'];
+            }
+            $totalDevolvido = 0;
+            foreach ($itens as $ii) {
+                $iiid = (int) ($ii['id'] ?? 0); $iiq = (int) n($ii['q'] ?? 0, 1000000);
+                if (!$iiid || !$iiq || !isset($curItensMap[$iiid])) continue;
+                if ($iiq > $curItensMap[$iiid]) { $db->rollBack(); out(['erro' => 'Quantidade excede o disponível na consignação para o item #'.$iiid.'.'], 409); }
+                if ($iiq >= $curItensMap[$iiid]) {
+                    $db->prepare('DELETE FROM venda_itens WHERE id='.$iiid)->execute();
+                } else {
+                    $db->prepare('UPDATE venda_itens SET qtd=qtd-? WHERE id='.$iiid)->execute([$iiq]);
+                }
+                $totalDevolvido++;
+            }
+            if ($totalDevolvido === 0) { $db->rollBack(); out(['erro' => 'Nenhum item válido para devolução.'], 422); }
+            $st = $db->prepare('SELECT COUNT(*) FROM venda_itens WHERE venda_id='.$id); $st->execute();
+            if ((int) $st->fetchColumn() === 0) {
+                $db->prepare("UPDATE vendas SET status='devolvida' WHERE id=".$id)->execute();
+            }
+            $db->commit();
+        }
         else out(['erro' => 'Operação desconhecida'], 400);
         out(['ok' => 1]);
     case 'import': // substitui tudo pelo conteudo de um backup
