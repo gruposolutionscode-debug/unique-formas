@@ -208,12 +208,13 @@ function produtos(){
   <label>até<input id="fd2" type="date" value="${esc(F.b)}"></label>
   <button class="g" id="fclr">Limpar filtros</button><span id="fcount" class="hint"></span></div>
   <div class="ptb"><div></div><div class="hs" id="hsTop"><div id="hsIn"></div></div><div class="vs" id="vsLeft"><div id="vsIn"></div></div>
-  <div class="wrap pt"><table class="rt pt"><tr><th>Ações</th><th>Data de impressão</th><th>Código</th><th>Produto</th>
+  <div class="wrap pt"><table class="rt pt"><tr><th>Ações</th><th>Data de impressão</th><th>Código</th><th>Tipo</th><th>Produto</th>
   <th>Custo bandeja</th><th>Custo/un</th><th>Lucro/un</th><th>Margem</th><th>Lucro/hora</th><th>Preço sugerido</th><th>Disponível</th><th>Status</th><th>Alterar / Excluir</th></tr>
   ${S.prod.map((p,i)=>{const c=calc(p);return `<tr>
   <td style="white-space:nowrap"><button class="sm" title="Nova produção (lote) deste mesmo produto, mantendo o código" data-clone="${i}">+ Novo lote</button></td>
   <td class="c">${p.dt?fmtD(p.dt):'-'}</td>
   <td class="c"><b>${esc(p.cod)}</b></td>
+  <td class="c"><span class="st ${p.tipo==='composto'?'ATENÇÃO':'OK'}">${p.tipo==='composto'?'Composto':'Simples'}</span></td>
   <td class="l" data-full="${esc(p.n)}"><b class="pn">${esc(p.n)||'(sem nome)'}</b></td>
   <td class="calc">${brl(c.tot)}</td><td class="calc"><b>${brl(c.un)}</b></td><td class="calc"><b style="color:${c.lu<0?'#b71c1c':'inherit'}">${brl(c.lu)}</b></td>
   <td class="calc">${pc(c.mg)}</td><td class="calc">${brl(c.lh)}</td><td class="calc">${brl(c.sug)}</td><td class="calc" style="font-weight:700;color:${disp(p)<=0?'#b71c1c':'inherit'}">${disp(p)}</td><td class="calc c">${st(c.st)}</td>
