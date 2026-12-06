@@ -305,7 +305,7 @@ function setupPFComp(){
   const m=document.getElementById('pmodal');if(!m||!PF)return;
   m.querySelectorAll('[data-pf=tipo]').forEach(r=>{r.onchange=()=>{PF.d.tipo=r.value;document.getElementById('pfcomp').style.display=r.value==='composto'?'block':'none';renderPFComp();updPF();}});
   const inp=m.querySelector('[data-pfc=n]');if(inp){inp.oninput=function(){buscaPFComp(this.value);}}
-  const btn=m.querySelector('#pfaddcomp');if(btn){btn.onclick=()=>{const ni=m.querySelector('[data-pfc=n]').value.trim();const nq=Math.floor(+m.querySelector('[data-pfc=q]').value||0);const p=S.prod.find(x=>x.cod&&norm(x.n+' '+x.cod).includes(norm(ni)));if(!p)return mqerr('Selecione um produto da lista.');if(nq<1)return mqerr('Informe a quantidade.');if(PF.comp.find(c=>c.cod===p.cod))return mqerr('Este componente já foi adicionado.');const dp=disp(p);if(dp<nq)return mqerr(`Sem saldo suficiente de "${esc(p.n)}" para montagem (disponível: ${dp}).`);PF.comp.push({cod:p.cod,q:nq});m.querySelector('[data-pfc=n]').value='';m.querySelector('[data-pfc=q]').value='1';document.getElementById('pfcompres').innerHTML='';renderPFComp();}}
+  const btn=m.querySelector('#pfaddcomp');if(btn){btn.onclick=()=>{const ni=m.querySelector('[data-pfc=n]').value.trim();const nq=Math.floor(+m.querySelector('[data-pfc=q]').value||0);const p=S.prod.find(x=>x.cod&&norm(x.n+' '+x.cod).includes(norm(ni)));if(!p)return mqerr('Selecione um produto da lista.');if(nq<1)return mqerr('Informe a quantidade.');if(PF.comp.find(c=>c.cod===p.cod))return mqerr('Este componente já foi adicionado.');const dp=disp(p);if(dp<nq)return showErrModal(`Sem saldo suficiente de "${esc(p.n)}" para montagem (disponível: ${dp}).`);PF.comp.push({cod:p.cod,q:nq});m.querySelector('[data-pfc=n]').value='';m.querySelector('[data-pfc=q]').value='1';document.getElementById('pfcompres').innerHTML='';renderPFComp();}}
   renderPFComp();
 }
 function renderPFComp(){
@@ -321,9 +321,17 @@ function buscaPFComp(v){
   const terms=norm(v).split(/\s+/).filter(Boolean);if(!terms.length){el.innerHTML='';return}
   const L=S.prod.filter(p=>terms.every(t=>norm(p.n+' '+p.cod).includes(t))).slice(0,8);
   el.innerHTML=L.length?L.map(p=>`<button class="sit" data-pfcp="${p.cod}"><span><b>${esc(p.n)}</b><small>${esc(p.cod)} · disp: ${disp(p)}</small></span></button>`).join(''):'<div class="sno">Nenhum produto encontrado</div>';
-  el.querySelectorAll('[data-pfcp]').forEach(b=>{b.onclick=function(){const cod=this.dataset.pfcp;const p=S.prod.find(x=>x.cod===cod);if(PF.comp.find(c=>c.cod===p.cod))return mqerr('Este componente já foi adicionado.');const dp=disp(p);if(dp<1)return mqerr(`Sem saldo de "${esc(p.n)}" para montagem (disponível: ${dp}).`);PF.comp.push({cod:p.cod,q:1});m.querySelector('[data-pfc=n]').value='';document.getElementById('pfcompres').innerHTML='';renderPFComp();}});
+  el.querySelectorAll('[data-pfcp]').forEach(b=>{b.onclick=function(){const cod=this.dataset.pfcp;const p=S.prod.find(x=>x.cod===cod);if(PF.comp.find(c=>c.cod===p.cod))return mqerr('Este componente já foi adicionado.');const dp=disp(p);if(dp<1)return showErrModal(`Sem saldo de "${esc(p.n)}" para montagem (disponível: ${dp}).`);PF.comp.push({cod:p.cod,q:1});m.querySelector('[data-pfc=n]').value='';document.getElementById('pfcompres').innerHTML='';renderPFComp();}});
 }
 function mqerr(msg){const e=document.getElementById('pferr');if(e){e.textContent=msg;e.style.display='block';e.style.visibility='visible';e.scrollIntoView({block:'nearest'});}else{toast(msg);}setTimeout(()=>{if(e)e.style.display='none';},5000);}
+function showErrModal(msg,ms=3000){
+  let el=document.getElementById('errModal');
+  if(!el){el=document.createElement('div');el.id='errModal';el.style.position='fixed';el.style.inset='0';el.style.zIndex='200';el.style.display='flex';el.style.alignItems='center';el.style.justifyContent='center';document.body.appendChild(el);}
+  el.innerHTML=`<div style="background:#b71c1c;color:#fff;border-radius:8px;padding:18px 24px;max-width:420px;width:90vw;box-shadow:0 8px 24px rgba(0,0,0,.3);text-align:center"><div style="font-size:13px;line-height:1.4;margin-bottom:10px">${msg}</div><div style="font-size:11px;color:#ffcdd2">Fecha automaticamente em ${Math.round(ms/1000)}s</div></div>`;
+  el.style.display='flex';
+  clearTimeout(showErrModal.t);
+  showErrModal.t=setTimeout(()=>{el.style.display='none';},ms);
+}
 function closePF(){const m=document.getElementById('pmodal');m.style.display='none';m.innerHTML='';PF=null}
 function updPF(){
   const el=document.getElementById('pfprev');if(!el||!PF)return;
