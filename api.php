@@ -225,14 +225,16 @@ try {
             $db->commit(); out(['id' => $id, 'cod' => $old['codigo'] ?? '']);
         }
         $cod = s($in['cod'] ?? '', 12);
+        $reusoCod = false;
         if ($cod !== '') { // novo lote de um produto ja cadastrado: mantem codigo e nome
             $st = $db->prepare('SELECT nome FROM produtos WHERE codigo=? LIMIT 1'); $st->execute([$cod]); $r0 = $st->fetch();
-            if ($r0) $v[1] = $r0['nome']; else $cod = '';
+            if ($r0) { $v[1] = $r0['nome']; $reusoCod = true; } else $cod = '';
         }
         if ($cod === '') $cod = nextCode($db);
         $db->prepare('INSERT INTO produtos SET ' . COLS . ', codigo=?')->execute([...$v, $cod]);
         $nid = (int) $db->lastInsertId();
         if ($v[9] === 'composto') {
+            if ($reusoCod) $db->prepare('DELETE FROM produto_componentes WHERE produto_pai=?')->execute([$cod]); // nao duplicar componentes do lote anterior
             $stc = $db->prepare('INSERT INTO produto_componentes (produto_pai, produto_componente, quantidade) VALUES (?,?,?)');
             foreach ($comp as $c) {
                 $cc = s($c['cod'] ?? '', 12); $cq = (int) n($c['q'] ?? 1, 1000000);
@@ -278,7 +280,8 @@ try {
             $st = $db->prepare('SELECT tipo, tipo_baixa, codigo, nome FROM produtos WHERE id=?'); $st->execute([$pid]); $pinfo = $st->fetch();
             if ($pinfo && $pinfo['tipo'] === 'composto' && $pinfo['tipo_baixa'] === 'kit_virtual') {
                 $kitDeps[$pid] = ['q' => $q, 'p' => n($it['p'] ?? 0), 'nome' => $pinfo['nome'], 'cod' => $pinfo['codigo'], 'comps' => []];
-                foreach ($db->query('SELECT produto_componente as cod, quantidade FROM produto_componentes WHERE produto_pai="'.$pinfo['codigo'].'"') as $r)
+                $sc = $db->prepare('SELECT produto_componente as cod, quantidade FROM produto_componentes WHERE produto_pai=?'); $sc->execute([$pinfo['codigo']]);
+                foreach ($sc->fetchAll() as $r)
                     $kitDeps[$pid]['comps'][] = ['cod' => $r['cod'], 'qPerUnit' => (int) $r['quantidade'], 'totalQ' => (int) $r['quantidade'] * $q];
             } else {
                 $need[$pid] = ($need[$pid] ?? 0) + $q; $price[] = [$pid, $q, n($it['p'] ?? 0)];
@@ -298,7 +301,8 @@ try {
         foreach ($kitDeps as $pid => $k) {
             foreach ($k['comps'] as $comp) {
                 $remaining = $comp['totalQ'];
-                foreach ($db->query("SELECT id FROM produtos WHERE codigo='".$comp['cod']."' ORDER BY data_impressao ASC, id ASC") as $r) {
+                $sl = $db->prepare("SELECT id FROM produtos WHERE codigo=? ORDER BY data_impressao ASC, id ASC"); $sl->execute([$comp['cod']]);
+                foreach ($sl->fetchAll() as $r) {
                     $lid = (int) $r['id'];
                     $info = loteInfo($db, $lid);
                     $avail = max(0, $info['disp']);
@@ -332,7 +336,6 @@ try {
     case 'montar': // montagem de produto composto: baixa componentes, adiciona estoque do composto
         $pid = (int) ($in['pid'] ?? 0); $q = (int) n($in['q'] ?? 0, 1000000);
         $dt = dataOk($in['dt'] ?? ''); $m = s($in['m'] ?? '', 255);
-        $componentes = is_array($in['componentes'] ?? null) ? $in['componentes'] : [];
         if ($pid <= 0 || $q <= 0 || !$dt) out(['erro' => 'Informe produto, quantidade e data.'], 422);
         if (strlen($m) < 3) out(['erro' => 'O motivo da montagem é obrigatório.'], 422);
         $db->beginTransaction();
@@ -341,7 +344,8 @@ try {
         if ($cp['tipo'] !== 'composto') { $db->rollBack(); out(['erro' => 'Somente produtos compostos podem ser montados.'], 409); }
         // Busca componentes definidos para este produto composto
         $defComp = [];
-        foreach ($db->query('SELECT produto_componente as cod, quantidade FROM produto_componentes WHERE produto_pai="'.$cp['codigo'].'"') as $r)
+        $sc = $db->prepare('SELECT produto_componente as cod, quantidade FROM produto_componentes WHERE produto_pai=?'); $sc->execute([$cp['codigo']]);
+        foreach ($sc->fetchAll() as $r)
             $defComp[$r['cod']] = (int) $r['quantidade'];
         if (!$defComp) { $db->rollBack(); out(['erro' => 'Este produto composto não tem componentes definidos.'], 409); }
         // Insere montagem primeiro para obter o id
@@ -356,7 +360,8 @@ try {
             $need = $needPerUnit * $q;
             $remaining = $need;
             // Buscar lotes ordenados por data (mais antigo primeiro)
-            foreach ($db->query("SELECT id, qtd FROM produtos WHERE codigo='".$ccod."' ORDER BY data_impressao ASC, id ASC") as $r) {
+            $sl = $db->prepare("SELECT id, qtd FROM produtos WHERE codigo=? ORDER BY data_impressao ASC, id ASC"); $sl->execute([$ccod]);
+            foreach ($sl->fetchAll() as $r) {
                 $lid = (int) $r['id']; $lq = (int) $r['qtd'];
                 $info = loteInfo($db, $lid);
                 $avail = max(0, $info['disp']);
