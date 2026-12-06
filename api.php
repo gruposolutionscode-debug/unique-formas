@@ -120,6 +120,32 @@ function loteInfo($db, $pid) {
     $st = $db->prepare("SELECT COALESCE(SUM(vi.qtd),0) FROM venda_itens vi JOIN vendas v ON v.id=vi.venda_id WHERE vi.produto_id=? AND v.status='ativa'"); $st->execute([$pid]); $out = (int) $st->fetchColumn();
     return ['nome' => $row['nome'], 'disp' => (int) $row['qtd'] + $aj - $out];
 }
+// Custo unitario de um lote: espelha o calc() do frontend
+// fil = gramas * preco_kg / 1000; en = horas * energia_dia / 24;
+// dep = horas * deprec_dia / 24; out = outros * qtd;
+// tot = fil + en + dep + out; un = tot / qtd
+function loteCustoUnitario($db, $lid) {
+    $st = $db->prepare('SELECT qtd, gramas, horas, outros, filamento FROM produtos WHERE id=?');
+    $st->execute([$lid]);
+    $row = $st->fetch();
+    if (!$row || (int) $row['qtd'] <= 0) return 0;
+    $cfg = $db->query('SELECT energia_dia, deprec_dia FROM configuracao WHERE id=1')->fetch();
+    $ed = (float) ($cfg['energia_dia'] ?? 7);
+    $dd = (float) ($cfg['deprec_dia'] ?? 15);
+    $filPrice = 0;
+    if ($row['filamento']) {
+        $sf = $db->prepare('SELECT preco_kg FROM filamentos WHERE nome=?');
+        $sf->execute([$row['filamento']]);
+        $fr = $sf->fetch();
+        if ($fr) $filPrice = (float) $fr['preco_kg'];
+    }
+    $fil = (float) $row['gramas'] * $filPrice / 1000;
+    $en = (float) $row['horas'] * $ed / 24;
+    $dep = (float) $row['horas'] * $dd / 24;
+    $out = (float) $row['outros'] * (int) $row['qtd'];
+    $tot = $fil + $en + $dep + $out;
+    return $tot > 0 ? $tot / (int) $row['qtd'] : 0;
+}
 // Maiusculas (com acentos), mesmo se a hospedagem nao tiver a extensao mbstring
 function up($t) {
     if (function_exists('mb_strtoupper')) return mb_strtoupper($t, 'UTF-8');
@@ -307,7 +333,7 @@ try {
         if ($pid <= 0 || $q <= 0 || !$dt) out(['erro' => 'Informe produto, quantidade e data.'], 422);
         if (strlen($m) < 3) out(['erro' => 'O motivo da montagem é obrigatório.'], 422);
         $db->beginTransaction();
-        $st = $db->prepare('SELECT tipo, codigo, nome FROM produtos WHERE id=? FOR UPDATE'); $st->execute([$pid]); $cp = $st->fetch();
+        $st = $db->prepare('SELECT tipo, codigo, nome, custo_adicional FROM produtos WHERE id=? FOR UPDATE'); $st->execute([$pid]); $cp = $st->fetch();
         if (!$cp) { $db->rollBack(); out(['erro' => 'Produto não encontrado.'], 404); }
         if ($cp['tipo'] !== 'composto') { $db->rollBack(); out(['erro' => 'Somente produtos compostos podem ser montados.'], 409); }
         // Busca componentes definidos para este produto composto
@@ -322,6 +348,7 @@ try {
         // Para cada componente, buscar lotes com estoque disponível (FIFO)
         $stc = $db->prepare('INSERT INTO estoque_ajustes (produto_id, data_ajuste, qtd, motivo) VALUES (?,?,?,?)');
         $stm = $db->prepare('INSERT INTO montagem_itens (montagem_id, produto_codigo, quantidade, lote_id) VALUES (?,?,?,?)');
+        $custoTotal = 0;
         foreach ($defComp as $ccod => $needPerUnit) {
             $need = $needPerUnit * $q;
             $remaining = $need;
@@ -335,6 +362,7 @@ try {
                 if ($take <= 0) continue;
                 $stc->execute([$lid, $dt, -$take, 'Montagem: '.$m]);
                 $stm->execute([$mid, $ccod, $take, $lid]);
+                $custoTotal += loteCustoUnitario($db, $lid) * $take;
                 $remaining -= $take;
                 if ($remaining <= 0) break;
             }
@@ -342,7 +370,12 @@ try {
         }
         // Adiciona estoque do composto (ajuste positivo)
         $stc->execute([$pid, $dt, $q, 'Montagem: '.$m]);
-        $db->commit(); out(['ok' => 1, 'montagem_id' => $mid]);
+        // Calcula custo unitario do composto: soma dos custos dos componentes + custo_adicional, dividido pela qtd montada
+        $custoAdicional = (float) ($cp['custo_adicional'] ?? 0);
+        $custoUnitario = $q > 0 ? ($custoTotal + $custoAdicional) / $q : 0;
+        $db->prepare('UPDATE montagens SET custo_unitario=? WHERE id=?')
+            ->execute([round($custoUnitario, 2), $mid]);
+        $db->commit(); out(['ok' => 1, 'montagem_id' => $mid, 'custo_unitario' => $custoUnitario]);
     case 'venda_op': // converter consignacao em venda | devolver consignacao | excluir | converter_parcial | devolver_parcial | venda_excluir
         $id = (int) ($in['id'] ?? 0); $op = $in['op'] ?? '';
         if ($op === 'venda_excluir') {
