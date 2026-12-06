@@ -13,6 +13,8 @@
   --input-bg: #fff8e1;
   --calc-bg: #f5f5f5;
   --overlay: rgba(0, 0, 0, 0.55);
+  --header-bg: #1f1f1f;
+  --header-text: #ffffff;
 }
 
 [data-theme="dark"] {
@@ -30,6 +32,8 @@
   --input-bg: #333333;
   --calc-bg: #2a2a2a;
   --overlay: rgba(0, 0, 0, 0.75);
+  --header-bg: #121212;
+  --header-text: #e0e0e0;
 }
 
 * {
@@ -44,8 +48,8 @@ body {
 }
 
 header {
-  background: var(--text);
-  color: var(--surface);
+  background: var(--header-bg);
+  color: var(--header-text);
   padding: 12px 24px;
   display: flex;
   gap: 24px;
@@ -88,7 +92,7 @@ nav button.on {
 }
 
 nav button:hover {
-  color: var(--text);
+  color: var(--header-text);
 }
 
 main {
