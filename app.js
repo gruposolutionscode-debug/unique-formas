@@ -513,7 +513,7 @@ function openFilModal(){
       <label style="font-size:12px;color:var(--muted);margin:0">Buscar</label>
       <input id="filq" type="search" placeholder="nome ou cor" value="${esc(FIL.q)}" style="width:170px;font-size:12px;padding:4px 6px;border:1px solid var(--border);border-radius:4px">
     </div>
-    <div style="border:1px solid var(--border);border-radius:4px;overflow:auto;max-height:48vh">
+    <div style="border:1px solid var(--border);border-radius:4px">
       <table style="width:100%;border-collapse:collapse;font-size:12px">
         <thead><tr style="border-bottom:2px solid #f57c00;background:var(--calc-bg)">
           <th style="text-align:left;padding:7px 10px;font-size:12px">Nome</th>
@@ -544,6 +544,8 @@ function openFilModal(){
   });
   const onEsc=(e)=>{if(e.key=='Escape'){closeFilModal();render();document.removeEventListener('keydown',onEsc);}};
   document.addEventListener('keydown',onEsc);
+  const fq=document.getElementById('filq');
+  if(fq){fq.value=FIL.q;fq.focus();try{fq.setSelectionRange(FIL.q.length,FIL.q.length)}catch(e){}}
 }
 function closeFilModal(){const m=document.getElementById('modal');m.style.display='none';m.innerHTML='';FIL={page:0,q:''};}
 // ---- Modal: converter consignacao em venda (parcial) ----
