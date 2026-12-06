@@ -174,7 +174,7 @@ function openPF(mode,i){
     tipo:b?b.tipo:'simples',ca:b&&b.ca?b.ca:0,tb:b?b.tb:'kit_virtual'}};
   const d=PF.d,lock=mode=='lot',tit={new:'Novo produto',lot:'Novo lote do produto',edit:'Alterar lote'}[mode];
   const fselSel=S.fil.find(x=>x.n===d.f)||S.fil[0];
-  const fselTxt=fselSel?`${esc(fselSel.n)}${fselSel.cn?' · '+esc(fselSel.cn):''}`:'';
+  const fselTxt=mode=='new'?'':(fselSel?`${fselSel.n}${fselSel.cn?' · '+fselSel.cn:''}`:'');
   const f=(k,l,ex='',w='')=>`<label class="${w}">${l}<input data-pf="${k}" value="${esc(d[k])}" ${ex} autocomplete="off"></label>`;
   const nx='type="number" step="any" min="0" placeholder="0"';
   const m=document.getElementById('pmodal');
