@@ -97,6 +97,9 @@ function ensureSchema($db) {
         if (!$db->query("SHOW COLUMNS FROM produtos LIKE 'tipo'")->fetch())
             $db->exec("ALTER TABLE produtos ADD COLUMN tipo ENUM('simples','composto') DEFAULT 'simples' AFTER codigo, ADD COLUMN custo_adicional DECIMAL(10,2) DEFAULT 0.00 AFTER tipo, ADD COLUMN tipo_baixa ENUM('montagem','kit_virtual') DEFAULT 'kit_virtual' AFTER custo_adicional, ADD KEY idx_tipo (tipo)");
         $db->exec("CREATE TABLE IF NOT EXISTS produto_componentes (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, produto_pai VARCHAR(12) NOT NULL DEFAULT '', produto_componente VARCHAR(12) NOT NULL DEFAULT '', quantidade INT UNSIGNED NOT NULL DEFAULT 1, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, KEY idx_pai (produto_pai), KEY idx_comp (produto_componente)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        // Cores dos filamentos
+        if (!$db->query("SHOW COLUMNS FROM filamentos LIKE 'cor'")->fetch())
+            $db->exec("ALTER TABLE filamentos ADD COLUMN cor VARCHAR(7) NOT NULL DEFAULT '#f57c00' AFTER preco_kg, ADD COLUMN nome_cor VARCHAR(60) NOT NULL DEFAULT '' AFTER cor");
         $db->exec("CREATE TABLE IF NOT EXISTS montagens (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, produto_pai VARCHAR(12) NOT NULL DEFAULT '', quantidade INT UNSIGNED NOT NULL DEFAULT 0, data_montagem DATE NOT NULL, motivo VARCHAR(255) NOT NULL DEFAULT '', custo_unitario DECIMAL(10,2) NOT NULL DEFAULT 0.00, criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, KEY idx_pai (produto_pai), KEY idx_data (data_montagem)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         $db->exec("CREATE TABLE IF NOT EXISTS montagem_itens (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, montagem_id INT UNSIGNED NOT NULL, produto_codigo VARCHAR(12) NOT NULL DEFAULT '', quantidade INT UNSIGNED NOT NULL DEFAULT 0, lote_id INT UNSIGNED NULL, KEY idx_mont (montagem_id), KEY idx_comp (produto_codigo)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         // nome do produto sempre em maiusculas (padroniza os que ja existem; nao altera nada se ja estiverem)
@@ -167,8 +170,8 @@ function saveCfg($db, $c) {
 }
 function saveFil($db, $list) {
     $db->exec('DELETE FROM filamentos');
-    $st = $db->prepare('INSERT INTO filamentos (nome, preco_kg) VALUES (?, ?)');
-    foreach ($list as $f) $st->execute([s($f['n'] ?? '', 60), n($f['p'] ?? 0)]);
+    $st = $db->prepare('INSERT INTO filamentos (nome, preco_kg, cor, nome_cor) VALUES (?, ?, ?, ?)');
+    foreach ($list as $f) $st->execute([s($f['n'] ?? '', 60), n($f['p'] ?? 0), s($f['c'] ?? '#f57c00', 7), s($f['cn'] ?? '', 60)]);
 }
 
 try {
@@ -181,7 +184,7 @@ try {
         try { $ex = array_map(fn($r) => ['id' => (int) $r['id'], 'cod' => $r['codigo'], 'n' => $r['nome'], 'q' => (int) $r['qtd'], 'dt' => $r['data_impressao'] ?? '', 'v' => (int) $r['vendas_qtd'], 'm' => $r['motivo'], 'at' => substr((string) $r['excluido_em'], 0, 10)], $db->query('SELECT * FROM exclusoes ORDER BY id DESC LIMIT 200')->fetchAll()); } catch (PDOException $e) { $ex = []; }
         try { $hev = array_map(fn($r) => ['id' => (int) $r['id'], 'vid' => (int) $r['venda_id'], 't' => $r['tipo'], 'cl' => $r['cliente'], 'dt' => $r['data_operacao'] ?? '', 'it' => json_decode($r['itens_json'] ?? '[]', true) ?? [], 'm' => $r['motivo'], 'at' => substr((string) $r['excluido_em'], 0, 10)], $db->query('SELECT * FROM historico_exclusoes_vendas ORDER BY id DESC LIMIT 200')->fetchAll()); } catch (PDOException $e) { $hev = []; }
         $c = $db->query('SELECT * FROM configuracao WHERE id=1')->fetch() ?: ['energia_dia' => 7, 'deprec_dia' => 15, 'taxa_venda' => 0, 'margem_alvo' => 50, 'margem_min' => 30];
-        $fil = array_map(fn($r) => ['n' => $r['nome'], 'p' => (float) $r['preco_kg']], $db->query('SELECT nome, preco_kg FROM filamentos ORDER BY id')->fetchAll());
+        $fil = array_map(fn($r) => ['n' => $r['nome'], 'p' => (float) $r['preco_kg'], 'c' => $r['cor'] ?? '#f57c00', 'cn' => $r['nome_cor'] ?? ''], $db->query('SELECT nome, preco_kg, cor, nome_cor FROM filamentos ORDER BY id')->fetchAll());
         $prod = array_map(fn($r) => ['id' => (int) $r['id'], 'cod' => $r['codigo'] ?? '', 'cr' => substr((string) $r['criado_em'], 0, 10), 'dt' => $r['data_impressao'] ?? '', 'n' => $r['nome'], 'f' => $r['filamento'],
             'q' => (int) $r['qtd'], 'g' => (float) $r['gramas'], 'h' => (float) $r['horas'], 'o' => (float) $r['outros'], 'v' => (float) $r['preco'], 'obs' => $r['obs'],
             'tipo' => $r['tipo'] ?? 'simples', 'ca' => (float) ($r['custo_adicional'] ?? 0), 'tb' => $r['tipo_baixa'] ?? 'kit_virtual'],

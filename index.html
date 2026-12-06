@@ -552,8 +552,8 @@ function config(){
   ${r('Taxa de venda / marketplace (%)','tx','Preencha se a plataforma cobra comissão')}
   ${r('Margem desejada (%)','ma','Usada no preço sugerido')}
   ${r('Margem mínima (%)','mm','Abaixo disso o status vira ATENÇÃO')}</div>
-  <div class="card"><h2>Filamentos</h2><table><tr><th class="in">Nome</th><th class="in">Preço do kg (R$)</th><th></th></tr>
-  ${S.fil.map((x,i)=>`<tr><td>${inp(`fil.${i}.n`,x.n,'s')}</td><td>${inp(`fil.${i}.p`,x.p)}</td><td><button class="x" data-delf="${i}">✕</button></td></tr>`).join('')}</table>
+  <div class="card"><h2>Filamentos</h2><table><tr><th class="in">Nome</th><th class="in">Preço do kg (R$)</th><th class="in">Cor</th><th class="in">Nome da cor</th><th></th></tr>
+  ${S.fil.map((x,i)=>`<tr><td>${inp(`fil.${i}.n`,x.n,'s')}</td><td>${inp(`fil.${i}.p`,x.p)}</td><td><input type="color" data-pf="fil.${i}.c" value="${x.c||'#f57c00'}" style="width:40px;height:30px;border:none;cursor:pointer"></td><td>${inp(`fil.${i}.cn`,x.cn||'','s')}</td><td><button class="x" data-delf="${i}">✕</button></td></tr>`).join('')}</table>
   <p><button class="b" id="addf">+ Novo filamento</button></p>
   <h2 style="margin-top:18px">Backup dos dados</h2>
   <p class="hint">Os dados ficam no banco de dados do servidor. Exporte um arquivo de vez em quando para guardar uma cópia extra. Importar substitui tudo pelo conteúdo do backup.</p>
@@ -877,6 +877,7 @@ document.addEventListener('input',e=>{
   if(t.dataset.c)C[t.dataset.c]=t.value;
   if(t.dataset.pf=='n'&&!t.readOnly){const p0=t.selectionStart;t.value=t.value.toUpperCase();try{t.setSelectionRange(p0,p0)}catch(x){}}
   if(t.dataset.pf&&PF){PF.d[t.dataset.pf]=t.value;updPF()}
+  if(t.dataset.pf&&t.dataset.pf.startsWith('fil.')){const path=t.dataset.pf.split('.'),k=path.pop();S.fil[+path[1]][k]=t.value;}
   if(t.id=='cq'){C.q=t.value;renderCli()}
   const vk={vfq:'q',vft:'t',vfa:'a',vfb:'b'}[t.id];if(vk){VF[vk]=t.value;applyVFilter()}
   if(t.dataset.v){const k=t.dataset.v;V[k]=t.value;if(k=='cl'){V.cid=0;buscaVC(t.value)}if(k=='pn'){V.pid='';buscaVP(t.value)}}
