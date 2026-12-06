@@ -1,0 +1,13 @@
+<?php
+// Exemplo de configuracao. Copie este arquivo para config.php e preencha com
+// os dados do seu banco de dados (painel da hospedagem) e uma senha de acesso.
+
+// ===== EDITE ESTES 5 VALORES =====
+// Dados do banco MySQL (aparecem no painel da hospedagem ao criar o banco)
+define('DB_HOST', 'localhost');
+define('DB_NAME', 'seu_banco');
+define('DB_USER', 'seu_usuario');
+define('DB_PASS', 'sua_senha');
+
+// Senha para entrar no sistema. TROQUE antes de publicar.
+define('ADMIN_SENHA', 'mude_esta_senha');

@@ -3,3 +3,6 @@ config.php
 
 # Backup de banco de dados (contem dados de producao) - NAO commitar
 backup_hostinger.sql
+
+# Backups antigos de arquivos (historico, nao afetam o funcionamento) - NAO commitar
+old_files/

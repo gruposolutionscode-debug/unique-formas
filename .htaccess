@@ -1,0 +1,15 @@
+# Unique Formas | Custos 3D - protecoes basicas (Apache)
+
+# Desabilita listagem de diretorios
+Options -Indexes
+
+# Bloqueia acesso direto a arquivos sensiveis
+<FilesMatch "(config\.php|config\.php\.example|\.sql$|backup_hostinger\.sql|database\.sql|\.gitignore|\.dockerignore|Dockerfile|docker-compose\.yml)">
+    Require all denied
+</FilesMatch>
+
+# Bloqueia acesso a backups antigos
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^old_files/ - [F,L]
+</IfModule>
