@@ -15,6 +15,12 @@ h2{font-size:15px;margin:0 0 12px;padding-left:10px;border-left:4px solid #f57c0
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:16px}
 .kpi{background:#fff;border-top:4px solid #f57c00;border-radius:6px;padding:14px;text-align:center}
 .kpi b{display:block;font-size:26px;margin:4px 0}.kpi small{color:#777}
+.kpis2{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-bottom:14px}
+.kpi2{background:#fff;border-top:4px solid #f57c00;border-radius:6px;padding:10px;display:flex;flex-direction:column;gap:4px}
+.k2i{font-size:16px}
+.k2v{font-size:20px;font-weight:700;color:#1f1f1f}
+.k2l{font-size:11px;font-weight:600;color:#555;text-transform:uppercase;letter-spacing:.4px}
+.k2s{font-size:10px;color:#999}
 table{border-collapse:collapse;width:100%}th,td{border:1px solid #d9d9d9;padding:5px 7px;text-align:right;white-space:nowrap}
 th{background:#1f1f1f;color:#fff;font-size:12px;text-align:center;white-space:normal}th.in{background:#f57c00}
 td.l{text-align:left}td.c{text-align:center}.wrap{overflow-x:auto}
@@ -196,16 +202,27 @@ function painel(){
   const valorVendasHoje=vendasHoje.reduce((s,v)=>s+vtot(v),0);
   const totalProdutosVendidos=vendasAtivas.reduce((s,v)=>s+v.it.reduce((a,i)=>a+i.q,0),0);
   const totalConsignados=S.vendas.filter(v=>v.t==='consignacao'&&v.st==='ativa').reduce((s,v)=>s+vtot(v),0);
-  const totalVendas=vendasAtivas.reduce((s,v)=>s+vtot(v),0);
-  return `<div class="kpis">
-  <div class="kpi"><small>Produtos cadastrados</small><b>${L.length}</b></div>
-  <div class="kpi"><small>Margem média</small><b>${pc(avg)}</b></div>
-  <div class="kpi"><small>Melhor lucro por hora</small><b>${top[0]?brl(top[0].c.lh):'-'}</b><small>${top[0]?esc(top[0].p.n):'sem produtos'}</small></div>
-  <div class="kpi"><small>Produtos em alerta</small><b>${alert}</b></div>
-  <div class="kpi"><small>Valor vendas hoje</small><b>${brl(valorVendasHoje)}</b></div>
-  <div class="kpi"><small>Total produtos vendidos</small><b>${totalProdutosVendidos}</b></div>
-  <div class="kpi"><small>Total consignado</small><b>${brl(totalConsignados)}</b></div>
-  <div class="kpi"><small>Total vendas</small><b>${brl(totalVendas)}</b></div></div>
+  const totalVendas=vendasAtivas.filter(v=>v.t==='venda').reduce((s,v)=>s+vtot(v),0);
+  let lucroTotal=0;
+  vendasAtivas.forEach(v=>{v.it.forEach(i=>{const p=S.prod.find(x=>x.id===i.pid);if(p){const c=calc(p);lucroTotal+=i.q*(i.p-c.un);}})});
+  const estoqueTotal=L.reduce((s,x)=>s+x.p.q+ajSum(x.p.id)-saidas(x.p.id),0);
+  const corLucro=lucroTotal>=0?'#2e7d32':'#b71c1c';
+  const icone=(code)=>`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${code}</svg>`;
+  const IC={'produto':'<circle cx="12" cy="12" r="10"></circle><path d="M12 8v4l3 3"></circle>','venda':'<path d="M1 12h4l5 5"></path><circle cx="19" cy="12" r="1"></circle>','lucro':'<path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></circle>','estoque':'<line x1="7" x2="21" y1="7" y2="7"></line><line x1="7" x2="21" y1="17" y2="17"></line><line x1="7" x2="14" y1="7" y2="17"></line><line x1="14" x2="7" y1="14" y2="17"></line>'};
+  const cards=[
+    {t:'Produtos cadastrados',v:L.length,ic:IC.produto,cl:'#f57c00',sub:'Lotes no estoque'},
+    {t:'Margem média',v:pc(avg),ic:IC.lucro,cl:avg>=C.mm?'#2e7d32':'#b71c1c',sub:'Meta: '+pc(C.mm)+'%'},
+    {t:'Melhor lucro/hora',v:top[0]?brl(top[0].c.lh):'-',ic:IC.venda,cl:'#f57c00',sub:top[0]?esc(top[0].p.n):'sem produtos'},
+    {t:'Produtos em alerta',v:alert,ic:IC.produto,cl:alert?'#b71c1c':'#2e7d32',sub:'Fora da meta ou prejuízo'},
+    {t:'Vendas hoje',v:brl(valorVendasHoje),ic:IC.venda,cl:'#1f1f1f',sub:vendasHoje.length+' venda(s)'},
+    {t:'Itens vendidos',v:totalProdutosVendidos,ic:IC.venda,cl:'#1f1f1f',sub:'Quantidade total'},
+    {t:'Total em vendas',v:brl(totalVendas),ic:IC.venda,cl:'#1f1f1f',sub:'Receita (não devolvida)'},
+    {t:'Total consignado',v:brl(totalConsignados),ic:IC.venda,cl:'#f57c00',sub:'Consignações ativas'},
+    {t:'Lucro total',v:brl(lucroTotal),ic:IC.lucro,cl:corLucro,sub:'Receita − custo dos itens'},
+    {t:'Estoque disponível',v:estoqueTotal,ic:IC.estoque,cl:'#1f1f1f',sub:'Saldo total de lotes'},
+  ];
+  const cardsHtml=cards.map(c=>`<div class="kpi2" style="border-top-color:${c.cl}"><div class="k2i" style="color:${c.cl}">${c.ic}</div><div class="k2v">${c.v}</div><div class="k2l">${c.t}</div><div class="k2s">${c.sub}</div></div>`).join('');
+  return `<div class="kpis2">${cardsHtml}</div>
   <div class="card"><h2>Quem dá mais lucro por hora de impressora</h2><div class="wrap"><table class="rt">
   <tr><th>#</th><th>Produto</th><th>Custo/un</th><th>Preço/un</th><th>Lucro/un</th><th>Margem</th><th>Lucro/hora</th><th>Status</th></tr>
   ${top.map((x,i)=>`<tr><td class="c">${i+1}</td><td class="l"><b>${esc(x.p.n)}</b></td><td>${brl(x.c.un)}</td><td>${brl(x.p.v)}</td><td>${brl(x.c.lu)}</td><td>${pc(x.c.mg)}</td><td><b>${brl(x.c.lh)}</b></td><td class="c">${st(x.c.st)}</td></tr>`).join('')||'<tr><td colspan="8" class="c">Cadastre produtos na aba Produtos.</td></tr>'}
