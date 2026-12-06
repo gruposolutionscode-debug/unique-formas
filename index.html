@@ -300,7 +300,7 @@ function openPF(mode,i){
     g:b?b.g:'',h:b?b.h:'',o:b&&b.o?b.o:'',v:b?b.v:'',obs:mode=='edit'?(b.obs||''):'',
     tipo:b?b.tipo:'simples',ca:b&&b.ca?b.ca:0,tb:b?b.tb:'kit_virtual'}};
   const d=PF.d,lock=mode=='lot',tit={new:'Novo produto',lot:'Novo lote do produto',edit:'Alterar lote'}[mode];
-  const fopts=S.fil.map(x=>`<option ${x.n==d.f?'selected':''}>${esc(x.n)}</option>`).join('')+(S.fil.some(x=>x.n==d.f)?'':`<option selected>${esc(d.f)}</option>`);
+  const fopts=S.fil.map(x=>`<option ${x.n==d.f?'selected':''} style="color:#1f1f1f"><span style="display:flex;align-items:center;gap:8px"><span style="width:12px;height:12px;background:${x.c||'#f57c00'};border-radius:2px;display:inline-block"></span>${esc(x.n)}${x.cn?' · '+esc(x.cn):''}</span></option>`).join('')+(S.fil.some(x=>x.n==d.f)?'':`<option selected style="color:#1f1f1f"><span style="display:flex;align-items:center;gap:8px"><span style="width:12px;height:12px;background:${(S.fil.find(f=>f.n===d.f)||{c:'#f57c00'}).c||'#f57c00'};border-radius:2px;display:inline-block"></span>${esc(d.f)}${(S.fil.find(f=>f.n===d.f)||{cn:''}).cn?' · '+(S.fil.find(f=>f.n===d.f)||{cn:''}).cn:''}</span></option>`);
   const f=(k,l,ex='',w='')=>`<label class="${w}">${l}<input data-pf="${k}" value="${esc(d[k])}" ${ex} autocomplete="off"></label>`;
   const nx='type="number" step="any" min="0" placeholder="0"';
   const m=document.getElementById('pmodal');
