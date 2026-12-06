@@ -331,7 +331,10 @@ function updPF(){
   const c=calc({q,g:NUM(d.g),h:NUM(d.h),o:NUM(d.o),v:NUM(d.v),f:d.f});
   let compCusto=0;
   if(d.tipo==='composto')PF.comp.forEach(cx=>{const p=S.prod.find(x=>x.cod===cx.cod);if(p)compCusto+=calc(p).un*cx.q;});
-  el.innerHTML=`Custo por unidade: <b>${brl(c.un)}</b>${d.tipo==='composto'?` · Custo componentes: <b>${brl(compCusto)}</b>`:''}${NUM(d.v)>0?` · Lucro por unidade: <b style="color:${c.lu<0?'#b71c1c':'inherit'}">${brl(c.lu)}</b> · Margem: <b>${pc(c.mg)}</b>`:''}`;
+  const custoTotalUn=c.un+compCusto;
+  const lu=d.v>0?d.v-custoTotalUn-c.tx:0;
+  const mg=d.v>0?lu/d.v:0;
+  el.innerHTML=`Custo por unidade: <b>${brl(custoTotalUn)}</b>${d.tipo==='composto'?` (produção ${brl(c.un)} + componentes ${brl(compCusto)})`:''}${NUM(d.v)>0?` · Lucro por unidade: <b style="color:${lu<0?'#b71c1c':'inherit'}">${brl(lu)}</b> · Margem: <b>${pc(mg)}</b>`:''}`;
 }
 async function savePF(){
   const d=PF.d,er=document.getElementById('pferr'),bad=m=>{er.textContent=m};
