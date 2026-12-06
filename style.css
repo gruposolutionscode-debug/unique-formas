@@ -1221,6 +1221,7 @@ table.rt tr:focus-within td select {
     align-items: flex-start;
     justify-content: flex-start;
     overflow-y: auto;
+    overflow-x: hidden;
     -webkit-overflow-scrolling: touch;
   }
 
@@ -1232,6 +1233,7 @@ table.rt tr:focus-within td select {
     padding: 16px;
     margin: 0;
     overflow: visible;
+    overflow-x: hidden;
   }
 
   .mbox.pfbox {
@@ -1254,6 +1256,23 @@ table.rt tr:focus-within td select {
   .pfprev {
     font-size: 13px;
     padding: 8px 10px;
+  }
+
+  /* Inputs dentro do modal: nunca transbordam */
+  .mbox input,
+  .mbox select {
+    max-width: 100%;
+    width: auto !important;
+  }
+
+  /* Tabelinha de componentes dentro do modal de produto */
+  .mbox table {
+    font-size: 12px;
+  }
+
+  .mbox table input {
+    width: 60px !important;
+    max-width: 100%;
   }
 
   /* Toasts em mobile */
