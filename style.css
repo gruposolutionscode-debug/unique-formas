@@ -589,6 +589,7 @@ table.pt th:last-child {
 table.rt tbody tr:hover td,
 table.rt tr:focus-within td {
   background: #ffe0b2 !important;
+  color: #1f1f1f !important;
 }
 
 table.rt tr:hover td input,
@@ -597,6 +598,7 @@ table.rt tr:focus-within td input,
 table.rt tr:focus-within td select {
   background: #fff3d6;
   border-color: var(--accent);
+  color: #1f1f1f !important;
 }
 
 /* Barra de busca e filtros */
