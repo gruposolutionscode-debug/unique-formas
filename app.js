@@ -805,4 +805,11 @@ document.addEventListener('focusin',e=>{
   if(t.id=='vpq'&&!V.pid)buscaVP(t.value);
 });
 document.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.id=='pw')document.getElementById('login').click()});
+document.addEventListener('scroll',()=>{
+  document.querySelectorAll('.sres').forEach(r=>r.innerHTML='');
+  document.getElementById('tip')&&(document.getElementById('tip').style.display='none');
+},true);
+document.addEventListener('click',e=>{
+  if(e.target.classList.contains('modal')){document.getElementById('modal').style.display='none';document.getElementById('modal').innerHTML='';DEL=0;}
+});
 boot();
