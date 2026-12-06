@@ -323,7 +323,7 @@ function buscaPFComp(v){
   el.innerHTML=L.length?L.map(p=>`<button class="sit" data-pfcp="${p.cod}"><span><b>${esc(p.n)}</b><small>${esc(p.cod)} · disp: ${disp(p)}</small></span></button>`).join(''):'<div class="sno">Nenhum produto encontrado</div>';
   el.querySelectorAll('[data-pfcp]').forEach(b=>{b.onclick=function(){const cod=this.dataset.pfcp;const p=S.prod.find(x=>x.cod===cod);if(PF.comp.find(c=>c.cod===p.cod))return mqerr('Este componente já foi adicionado.');const dp=disp(p);if(dp<1)return mqerr(`Sem saldo de "${esc(p.n)}" para montagem (disponível: ${dp}).`);PF.comp.push({cod:p.cod,q:1});m.querySelector('[data-pfc=n]').value='';document.getElementById('pfcompres').innerHTML='';renderPFComp();}});
 }
-function mqerr(msg){const m=document.getElementById('pmodal');const e=document.getElementById('pferr');if(e){e.textContent=msg;e.style.display='block';}setTimeout(()=>{if(e)e.style.display='none';},5000);}
+function mqerr(msg){const e=document.getElementById('pferr');if(e){e.textContent=msg;e.style.display='block';e.style.visibility='visible';e.scrollIntoView({block:'nearest'});}else{toast(msg);}setTimeout(()=>{if(e)e.style.display='none';},5000);}
 function closePF(){const m=document.getElementById('pmodal');m.style.display='none';m.innerHTML='';PF=null}
 function updPF(){
   const el=document.getElementById('pfprev');if(!el||!PF)return;
