@@ -90,6 +90,8 @@ function ensureSchema($db) {
             }
             $db->commit();
         }
+        if (!$db->query("SHOW COLUMNS FROM configuracao LIKE 'energia_mensal'")->fetch())
+            $db->exec("ALTER TABLE configuracao ADD COLUMN energia_mensal DECIMAL(10,2) NOT NULL DEFAULT 0 AFTER energia_dia");
         $db->exec(AJUSTES_DDL);
         $db->exec(EXCLUSOES_DDL);
         $db->exec(HIST_EXC_VENDAS_DDL);
@@ -132,8 +134,9 @@ function loteCustoUnitario($db, $lid) {
     $st->execute([$lid]);
     $row = $st->fetch();
     if (!$row || (int) $row['qtd'] <= 0) return 0;
-    $cfg = $db->query('SELECT energia_dia, deprec_dia FROM configuracao WHERE id=1')->fetch();
-    $ed = (float) ($cfg['energia_dia'] ?? 7);
+    $cfg = $db->query('SELECT energia_dia, deprec_dia, energia_mensal FROM configuracao WHERE id=1')->fetch();
+    $em = (float) ($cfg['energia_mensal'] ?? 0);
+    $ed = (float) ($cfg['energia_dia'] ?? ($em ? $em / 30 : 7));
     $dd = (float) ($cfg['deprec_dia'] ?? 15);
     $filPrice = 0;
     if ($row['filamento']) {
@@ -165,8 +168,8 @@ function prodVals($p) {
 }
 const COLS = 'data_impressao=?, nome=?, filamento=?, qtd=?, gramas=?, horas=?, outros=?, preco=?, obs=?, tipo=?, custo_adicional=?, tipo_baixa=?';
 function saveCfg($db, $c) {
-    $db->prepare('UPDATE configuracao SET energia_dia=?, deprec_dia=?, taxa_venda=?, margem_alvo=?, margem_min=? WHERE id=1')
-       ->execute([n($c['ed'] ?? 0), n($c['dd'] ?? 0), n($c['tx'] ?? 0, 100), n($c['ma'] ?? 0, 99), n($c['mm'] ?? 0, 100)]);
+    $db->prepare('UPDATE configuracao SET energia_dia=?, deprec_dia=?, taxa_venda=?, margem_alvo=?, margem_min=?, energia_mensal=? WHERE id=1')
+       ->execute([n($c['ed'] ?? 0), n($c['dd'] ?? 0), n($c['tx'] ?? 0, 100), n($c['ma'] ?? 0, 99), n($c['mm'] ?? 0, 100), n($c['em'] ?? 0)]);
 }
 function saveFil($db, $list) {
     $db->exec('DELETE FROM filamentos');
@@ -183,7 +186,7 @@ try {
         try { $cli = array_map(fn($r) => ['id' => (int) $r['id'], 'n' => $r['nome'], 'tel' => $r['telefones'], 'em' => $r['email'], 'end' => $r['endereco']], $db->query('SELECT * FROM clientes ORDER BY nome')->fetchAll()); } catch (PDOException $e) { $cli = []; }
         try { $ex = array_map(fn($r) => ['id' => (int) $r['id'], 'cod' => $r['codigo'], 'n' => $r['nome'], 'q' => (int) $r['qtd'], 'dt' => $r['data_impressao'] ?? '', 'v' => (int) $r['vendas_qtd'], 'm' => $r['motivo'], 'at' => substr((string) $r['excluido_em'], 0, 10)], $db->query('SELECT * FROM exclusoes ORDER BY id DESC LIMIT 200')->fetchAll()); } catch (PDOException $e) { $ex = []; }
         try { $hev = array_map(fn($r) => ['id' => (int) $r['id'], 'vid' => (int) $r['venda_id'], 't' => $r['tipo'], 'cl' => $r['cliente'], 'dt' => $r['data_operacao'] ?? '', 'it' => json_decode($r['itens_json'] ?? '[]', true) ?? [], 'm' => $r['motivo'], 'at' => substr((string) $r['excluido_em'], 0, 10)], $db->query('SELECT * FROM historico_exclusoes_vendas ORDER BY id DESC LIMIT 200')->fetchAll()); } catch (PDOException $e) { $hev = []; }
-        $c = $db->query('SELECT * FROM configuracao WHERE id=1')->fetch() ?: ['energia_dia' => 7, 'deprec_dia' => 15, 'taxa_venda' => 0, 'margem_alvo' => 50, 'margem_min' => 30];
+        $c = $db->query('SELECT * FROM configuracao WHERE id=1')->fetch() ?: ['energia_dia' => 7, 'deprec_dia' => 15, 'taxa_venda' => 0, 'margem_alvo' => 50, 'margem_min' => 30, 'energia_mensal' => 0];
         $fil = array_map(fn($r) => ['n' => $r['nome'], 'p' => (float) $r['preco_kg'], 'c' => $r['cor'] ?? '#f57c00', 'cn' => $r['nome_cor'] ?? ''], $db->query('SELECT nome, preco_kg, cor, nome_cor FROM filamentos ORDER BY id')->fetchAll());
         $prod = array_map(fn($r) => ['id' => (int) $r['id'], 'cod' => $r['codigo'] ?? '', 'cr' => substr((string) $r['criado_em'], 0, 10), 'dt' => $r['data_impressao'] ?? '', 'n' => $r['nome'], 'f' => $r['filamento'],
             'q' => (int) $r['qtd'], 'g' => (float) $r['gramas'], 'h' => (float) $r['horas'], 'o' => (float) $r['outros'], 'v' => (float) $r['preco'], 'obs' => $r['obs'],
@@ -195,7 +198,7 @@ try {
             $comp[$r['produto_pai']][] = ['cod' => $r['produto_componente'], 'q' => (int) $r['quantidade']];
         foreach ($prod as &$p) $p['comp'] = $comp[$p['cod']] ?? [];
         unset($p);
-        out(['cfg' => ['ed' => (float) $c['energia_dia'], 'dd' => (float) $c['deprec_dia'], 'tx' => (float) $c['taxa_venda'], 'ma' => (float) $c['margem_alvo'], 'mm' => (float) $c['margem_min']],
+        out(['cfg' => ['ed' => (float) $c['energia_dia'], 'dd' => (float) $c['deprec_dia'], 'tx' => (float) $c['taxa_venda'], 'ma' => (float) $c['margem_alvo'], 'mm' => (float) $c['margem_min'], 'em' => (float) ($c['energia_mensal'] ?? 0)],
              'fil' => $fil, 'prod' => $prod, 'vendas' => $vendas, 'vok' => $vok, 'aj' => $aj, 'cli' => $cli, 'ex' => $ex, 'hev' => $hev]);
     case 'cfg':
         saveCfg($db, $in); out(['ok' => 1]);

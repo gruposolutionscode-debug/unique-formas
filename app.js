@@ -1,5 +1,5 @@
 const API='api.php';
-let S={cfg:{ed:7,dd:15,tx:0,ma:50,mm:30},fil:[],prod:[],vendas:[],aj:[],cli:[],ex:[],hev:[],vok:true,sel:0,sp:'',sq:0},tab='painel';
+let S={cfg:{ed:7,dd:15,tx:0,ma:50,mm:30,em:0},fil:[],prod:[],vendas:[],aj:[],cli:[],ex:[],hev:[],vok:true,sel:0,sp:'',sq:0},tab='painel';
 let F={q:'',a:'',b:''},keep=-1;
 let sortCol=null, sortDir='asc';
 let tema=localStorage.getItem('tema')||(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
@@ -22,7 +22,7 @@ async function persist(g,i,ren){
     else if(g=='prod'){const p=S.prod[+i],r=await api('prod',p);p.id=r.id;if(r.cod)p.cod=r.cod}
   }catch(e){fail(e)}
 }
-async function carregar(){const loading=document.getElementById('loading');if(loading)loading.classList.add('visible');try{const d=await api('load');S.cfg=d.cfg;S.fil=d.fil;S.prod=d.prod.sort((a,b)=>b.id-a.id);S.vendas=d.vendas||[];S.aj=d.aj||[];S.cli=d.cli||[];S.ex=d.ex||[];S.hev=d.hev||[];S.vok=d.vok!==false;const cc=S.cli.find(x=>x.id==V.cid);if(V.cid&&!cc)V.cid=0;else if(cc)V.cl=cc.n;render()}finally{if(loading)loading.classList.remove('visible');}}
+async function carregar(){const loading=document.getElementById('loading');if(loading)loading.classList.add('visible');try{const d=await api('load');S.cfg=d.cfg;if(!S.cfg.em && S.cfg.ed)S.cfg.em=S.cfg.ed*30;S.fil=d.fil;S.prod=d.prod.sort((a,b)=>b.id-a.id);S.vendas=d.vendas||[];S.aj=d.aj||[];S.cli=d.cli||[];S.ex=d.ex||[];S.hev=d.hev||[];S.vok=d.vok!==false;const cc=S.cli.find(x=>x.id==V.cid);if(V.cid&&!cc)V.cid=0;else if(cc)V.cl=cc.n;render()}finally{if(loading)loading.classList.remove('visible');}}
 function showLogin(){
   document.getElementById('nav').innerHTML='';
   document.getElementById('app').innerHTML='<div class="card" style="max-width:360px;margin:60px auto"><h2>Entrar</h2><p><input type="password" id="pw" placeholder="Senha" style="color:#000"></p><p><button class="b" id="login">Entrar</button> <span id="lerr" style="color:#b71c1c"></span></p></div>';
@@ -434,15 +434,13 @@ function simulador(){
 function config(){
   const C=S.cfg,r=(l,k,h)=>`<div class="row"><span>${l}<br><span class="hint">${h}</span></span>${inp('cfg.'+k,C[k])}</div>`;
   return `<div class="grid"><div class="card"><h2>Custos da máquina</h2>
-  ${r('Energia por dia, 24h (R$)','ed','Valor da planilha original: R$ 7,00')}<div class="row"><span>Energia por hora</span><span>${brl(C.ed/24)}</span></div>
+  ${r('Energia mensal (R$)','em','Dividido por 30 preenche a energia por dia abaixo')}${r('Energia por dia, 24h (R$)','ed','Valor da planilha original: R$ 7,00')}<div class="row"><span>Energia por hora</span><span>${brl(C.ed/24)}</span></div>
   ${r('Depreciação + perda por dia (R$)','dd','Valor da planilha original: R$ 15,00')}<div class="row"><span>Depreciação + perda por hora</span><span>${brl(C.dd/24)}</span></div>
   <h2 style="margin-top:18px">Preço e metas</h2>
   ${r('Taxa de venda / marketplace (%)','tx','Preencha se a plataforma cobra comissão')}
   ${r('Margem desejada (%)','ma','Usada no preço sugerido')}
   ${r('Margem mínima (%)','mm','Abaixo disso o status vira ATENÇÃO')}</div>
-  <div class="card"><h2>Filamentos</h2><table><tr><th class="in">Nome</th><th class="in">Preço do kg (R$)</th><th class="in">Cor</th><th class="in">Nome da cor</th><th></th></tr>
-  ${S.fil.map((x,i)=>`<tr><td>${inp(`fil.${i}.n`,x.n,'s')}</td><td>${inp(`fil.${i}.p`,x.p)}</td><td><input type="color" data-pf="fil.${i}.c" value="${x.c||'#f57c00'}" style="width:40px;height:30px;border:none;cursor:pointer"></td><td><input data-pf="fil.${i}.cn" value="${x.cn||''}" style="width:100%"></td><td><button class="x" data-delf="${i}">✕</button></td></tr>`).join('')}</table>
-  <p><button class="b" id="addf">+ Novo filamento</button></p>
+  <div class="card"><h2>Filamentos</h2><p><button class="b" id="openfil">Gerenciar filamentos</button></p>
   <h2 style="margin-top:18px">Backup dos dados</h2>
   <p class="hint">Os dados ficam no banco de dados do servidor. Exporte um arquivo de vez em quando para guardar uma cópia extra. Importar substitui tudo pelo conteúdo do backup.</p>
   <button class="g" id="exp">Exportar backup</button> <button class="g" id="imp">Importar backup</button>
@@ -489,6 +487,65 @@ function openDel(i){
   m.style.display='flex';DEL=p.id;document.getElementById('dmot').focus();
 }
 function closeDel(){const m=document.getElementById('modal');m.style.display='none';m.innerHTML='';DEL=0}
+// ---- Modal: gerenciar filamentos (máx 10 por tela) ----
+let FIL={page:0,q:''};
+const FIL_PAGE=10;
+function openFilModal(){
+  const m=document.getElementById('modal');
+  const fil=S.fil.filter(x=>!FIL.q||norm(x.n+' '+(x.cn||'')+' '+(x.c||'')).includes(norm(FIL.q)));
+  const start=FIL.page*FIL_PAGE;
+  const slice=fil.slice(start,start+FIL_PAGE);
+  const rows=slice.map((x,i)=>{
+    const idx=S.fil.findIndex(f=>f.n===x.n&&f.p===x.p&&f.c===x.c&&f.cn===x.cn);
+    return `<tr style="font-size:12px">
+      <td style="padding:5px 8px"><input data-p="fil.${idx}.n" data-t="s" value="${esc(x.n||'')}" style="width:100%;font-size:12px;padding:2px 4px"></td>
+      <td class="c" style="padding:5px 8px;width:110px"><input data-p="fil.${idx}.p" value="${x.p||0}" style="width:90px;font-size:12px;padding:2px 4px"></td>
+      <td class="c" style="padding:5px 8px;width:40px"><input type="color" data-p="fil.${idx}.c" value="${x.c||'#f57c00'}" style="width:30px;height:24px;border:none;cursor:pointer"></td>
+      <td style="padding:5px 8px"><input data-p="fil.${idx}.cn" data-t="s" value="${esc(x.cn||'')}" style="width:100%;font-size:12px;padding:2px 4px"></td>
+      <td class="c" style="padding:5px 8px"><button class="x" data-delfil="${idx}">✕</button></td>
+    </tr>`;
+  }).join('');
+  const prev=FIL.page>0;
+  const next=start+FIL_PAGE<fil.length;
+  m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:760px;width:95vw;max-height:82vh;overflow:visible;padding:12px">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+      <h2 style="border-color:#f57c00;margin:0;font-size:15px">Filamentos</h2>
+      <label style="font-size:12px;color:var(--muted);margin:0">Buscar</label>
+      <input id="filq" type="search" placeholder="nome ou cor" value="${esc(FIL.q)}" style="width:170px;font-size:12px;padding:4px 6px;border:1px solid var(--border);border-radius:4px">
+    </div>
+    <div style="border:1px solid var(--border);border-radius:4px;overflow:auto;max-height:48vh">
+      <table style="width:100%;border-collapse:collapse;font-size:12px">
+        <thead><tr style="border-bottom:2px solid #f57c00;background:var(--calc-bg)">
+          <th style="text-align:left;padding:7px 10px;font-size:12px">Nome</th>
+          <th class="c" style="padding:7px 10px;font-size:12px;width:110px">Preço kg (R$)</th>
+          <th class="c" style="padding:7px 10px;font-size:12px;width:40px">Cor</th>
+          <th style="text-align:left;padding:7px 10px;font-size:12px">Nome da cor</th>
+          <th class="c" style="padding:7px 10px;font-size:12px"></th>
+        </tr></thead>
+        <tbody>${rows||`<tr><td class="c" colspan="5" style="padding:20px">Nenhum filamento encontrado.</td></tr>`}</tbody>
+      </table>
+    </div>
+    <p style="margin:10px 0 4px;font-size:12px;color:var(--muted)">${fil.length} filamento(s) · exibindo ${start+1}-${Math.min(start+slice.length,fil.length)} de ${fil.length}</p>
+    <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:10px">
+      <button class="g" id="filprev" ${!prev?'disabled':''} style="padding:7px 16px;font-size:13px">Anterior</button>
+      <button class="g" id="filnext" ${!next?'disabled':''} style="padding:7px 16px;font-size:13px">Próximo</button>
+      <button class="b" id="filadd" style="padding:7px 18px;font-size:13px;margin-left:auto">+ Novo filamento</button>
+      <button class="g" id="filclose" style="padding:7px 18px;font-size:13px">Fechar</button>
+    </div>
+  </div>`;
+  m.style.display='flex';
+  document.getElementById('filclose').onclick=()=>{closeFilModal();render();};
+  document.getElementById('filq').oninput=function(){FIL.q=this.value;FIL.page=0;openFilModal();};
+  document.getElementById('filprev').onclick=()=>{if(FIL.page>0){FIL.page--;openFilModal();}};
+  document.getElementById('filnext').onclick=()=>{if(start+FIL_PAGE<fil.length){FIL.page++;openFilModal();}};
+  document.getElementById('filadd').onclick=()=>{S.fil.push({n:'',p:0});FIL.page=Math.ceil(fil.length/FIL_PAGE)-1;if(FIL.page<0)FIL.page=0;openFilModal();persist('fil');};
+  m.querySelectorAll('[data-delfil]').forEach(b=>{
+    b.onclick=function(){const idx=+this.dataset.delfil;if(confirm(`Excluir o filamento "${S.fil[idx].n||'(sem nome)'}"?`)){S.fil.splice(idx,1);if(FIL.page*FIL_PAGE>=S.fil.length&&FIL.page>0)FIL.page--;openFilModal();persist('fil');}};
+  });
+  const onEsc=(e)=>{if(e.key=='Escape'){closeFilModal();render();document.removeEventListener('keydown',onEsc);}};
+  document.addEventListener('keydown',onEsc);
+}
+function closeFilModal(){const m=document.getElementById('modal');m.style.display='none';m.innerHTML='';FIL={page:0,q:''};}
 // ---- Modal: converter consignacao em venda (parcial) ----
 let CONV={vid:0,itens:[]};
 function vnumStr(id){return String(id).padStart(4,'0')}
@@ -671,6 +728,8 @@ document.addEventListener('change',async e=>{
   const path=t.dataset.p.split('.'),k=path.pop();let o=S;path.forEach(x=>o=o[x]);
   const ty=t.dataset.t;let v=t.value;
   if(ty=='n')v=parseFloat(String(v).replace(',','.'))||0;else if(ty=='i')v=parseInt(v);
+  // Energia mensal divide por 30 e preenche a energia por dia automaticamente
+  if(path[0]=='cfg' && k=='em'){S.cfg.em=v;S.cfg.ed=v/30;}
   if(k=='sel'&&!path.length){S.sq=0;S.sp=''}
   let ren=null;
   if(k=='n'&&path[0]=='fil'){const old=o[k];ren=[old,v];S.prod.forEach(p=>{if(p.f==old)p.f=v})}
@@ -755,7 +814,7 @@ document.addEventListener('click',async e=>{
   if(d.delf!==undefined){if(confirm('Excluir este filamento?')){S.fil.splice(+d.delf,1);render();persist('fil')}return}
   if(t.id=='fclr'){F={q:'',a:'',b:''};keep=-1;render();return}
   if(t.id=='add'){openPF('new');return}
-  if(t.id=='addf'){S.fil.push({n:'Novo filamento',p:0});render();persist('fil')}
+  if(t.id=='openfil'){FIL.page=0;openFilModal();return}
   if(t.id=='exp'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download='backup_custos_unique_formas.json';a.click()}
   if(t.id=='imp')document.getElementById('file').click();
 });
