@@ -327,14 +327,26 @@ function closePF(){const m=document.getElementById('pmodal');m.style.display='no
 function updPF(){
   const el=document.getElementById('pfprev');if(!el||!PF)return;
   const d=PF.d,q=Math.floor(NUM(d.q));
-  if(q<1||!(NUM(d.g)||NUM(d.h))){el.textContent='Preencha quantidade, gramas e horas para ver o custo por unidade.';return}
-  const c=calc({q,g:NUM(d.g),h:NUM(d.h),o:NUM(d.o),v:NUM(d.v),f:d.f});
-  let compCusto=0;
-  if(d.tipo==='composto')PF.comp.forEach(cx=>{const p=S.prod.find(x=>x.cod===cx.cod);if(p)compCusto+=calc(p).un*cx.q;});
-  const custoTotalUn=c.un+compCusto;
-  const lu=d.v>0?d.v-custoTotalUn-c.tx:0;
+  if(q<1){el.textContent='Preencha a quantidade por bandeja para ver o custo por unidade.';return}
+  const custoAdicional=NUM(d.ca);
+  let compCusto=0, custoProducaoUn=0;
+  if(d.tipo==='composto'){
+    if(!PF.comp.length){el.textContent='Adicione ao menos um componente para ver o custo por unidade.';return}
+    PF.comp.forEach(cx=>{const p=S.prod.find(x=>x.cod===cx.cod);if(p)compCusto+=calc(p).un*cx.q;});
+  } else {
+    if(!(NUM(d.g)||NUM(d.h))){el.textContent='Preencha gramas e horas para ver o custo por unidade.';return}
+    const c=calc({q,g:NUM(d.g),h:NUM(d.h),o:NUM(d.o),v:NUM(d.v),f:d.f});
+    custoProducaoUn=c.un;
+  }
+  const custoTotalUn=custoProducaoUn+compCusto+custoAdicional;
+  const tx=d.v>0?d.v*S.cfg.tx/100:0;
+  const lu=d.v>0?d.v-custoTotalUn-tx:0;
   const mg=d.v>0?lu/d.v:0;
-  el.innerHTML=`Custo por unidade: <b>${brl(custoTotalUn)}</b>${d.tipo==='composto'?` (produção ${brl(c.un)} + componentes ${brl(compCusto)})`:''}${NUM(d.v)>0?` · Lucro por unidade: <b style="color:${lu<0?'#b71c1c':'inherit'}">${brl(lu)}</b> · Margem: <b>${pc(mg)}</b>`:''}`;
+  let texto=`Custo por unidade: <b>${brl(custoTotalUn)}</b>`;
+  if(d.tipo==='composto')texto+=` (componentes ${brl(compCusto)}${custoAdicional>0?' + montagem '+brl(custoAdicional):''})`;
+  else texto+=` (produção ${brl(custoProducaoUn)}${custoAdicional>0?' + montagem '+brl(custoAdicional):''})`;
+  if(NUM(d.v)>0)texto+=` · Lucro por unidade: <b style="color:${lu<0?'#b71c1c':'inherit'}">${brl(lu)}</b> · Margem: <b>${pc(mg)}</b>`;
+  el.innerHTML=texto;
 }
 async function savePF(){
   const d=PF.d,er=document.getElementById('pferr'),bad=m=>{er.textContent=m};
