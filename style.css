@@ -51,6 +51,9 @@ header {
   gap: 24px;
   align-items: center;
   flex-wrap: wrap;
+  position: sticky;
+  top: 0;
+  z-index: 10;
 }
 
 h1 {
