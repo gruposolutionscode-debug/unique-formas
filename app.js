@@ -846,8 +846,9 @@ document.addEventListener('click',async e=>{
     const m={converter_parcial:'Converter itens selecionados em venda?',devolver_parcial:'Devolver itens selecionados ao estoque?',venda_excluir:'Excluir este registro? O motivo ficarÃ¡ no histÃ³rico.'}[d.vop];
     if(!confirm(m))return;
     try{await api('venda_op',{id:+d.vid,op:d.vop});okSale=0;await carregar()}catch(x){if(x.message!='login')notify(x.message)}return}
-  if(d.tab==='alertas'){openAlertasModal();return}
-  if(d.tab||(ct&&ct.dataset.tab)){tab=d.tab||ct.dataset.tab;okSale=0;E.adj=null;render();return}
+  const tabTarget=d.tab||(ct&&ct.dataset.tab);
+  if(tabTarget==='alertas'){openAlertasModal();return}
+  if(tabTarget){tab=tabTarget;okSale=0;E.adj=null;render();return}
   if(d.logout){await api('logout',{});S.prod=[];showLogin();return}
   if(t.id=='login'){try{await api('login',{senha:document.getElementById('pw').value});await carregar()}catch(x){document.getElementById('lerr').textContent=x.message}return}
   if(t.id=='fpsave'){
