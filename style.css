@@ -15,6 +15,7 @@
   --calc-bg: #f5f5f5;
   --overlay: rgba(0, 0, 0, 0.55);
   --header-bg: #1f1f1f;
+  --header-bg-light: #3a3a3a;
   --header-text: #ffffff;
 }
 
@@ -35,6 +36,7 @@
   --calc-bg: #2a2a2a;
   --overlay: rgba(0, 0, 0, 0.75);
   --header-bg: #121212;
+  --header-bg-light: #2a2a2a;
   --header-text: #e0e0e0;
 }
 
@@ -50,12 +52,13 @@ body {
 }
 
 header {
-  background: var(--header-bg);
+  background: var(--header-bg-light);
   color: var(--header-text);
   padding: 12px 24px;
   display: flex;
   gap: 24px;
   align-items: center;
+  justify-content: center;
   flex-wrap: wrap;
   position: sticky;
   top: 0;
