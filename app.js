@@ -121,7 +121,7 @@ function painel(){
 }
 function openAlertasModal(){
   const m=document.getElementById('modal');
-  const lista=L.filter(x=>x.c.st!=='OK');
+  const lista=[...S.prod].filter(p=>p.n).map(p=>({p,c:calc(p)})).filter(x=>x.c.st!=='OK');
   if(!lista.length){
     m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:520px;width:92vw;max-height:none;overflow:visible;padding:14px"><h2 style="border-color:#2e7d32;margin:0 0 8px 0;font-size:15px">Produtos em alerta</h2><p style="font-size:13px;color:var(--muted);margin:0 0 10px">Nenhum produto em alerta.</p><div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="g" id="acancel" style="padding:6px 16px;font-size:13px">Fechar</button></div></div>`;
     m.style.display='flex';document.getElementById('acancel').onclick=()=>{closeAlertas();render();};return;
