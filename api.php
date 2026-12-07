@@ -153,6 +153,13 @@ function loteCustoUnitario($db, $lid) {
     $tot = $fil + $en + $dep + $out;
     return $tot > 0 ? $tot / (int) $row['qtd'] : 0;
 }
+// Ajusta o historico diario de vendas (KPI "Vendas hoje") para uma data.
+// Usado por venda_op ao converter/devolver/excluir vendas para manter o historico sincronizado.
+function ajusteKpiVendaDia($db, $data, $deltaValor, $deltaQtd) {
+    $db->prepare("INSERT INTO kpi_vendas_dia (data, valor_vendas, qtd_vendas) VALUES (?, ?, ?)
+        ON DUPLICATE KEY UPDATE valor_vendas = GREATEST(0, valor_vendas + ?), qtd_vendas = GREATEST(0, qtd_vendas + ?)")
+        ->execute([$data, $deltaValor, $deltaQtd, $deltaValor, $deltaQtd]);
+}
 // Maiusculas (com acentos), mesmo se a hospedagem nao tiver a extensao mbstring
 function up($t) {
     if (function_exists('mb_strtoupper')) return mb_strtoupper($t, 'UTF-8');
@@ -408,6 +415,8 @@ try {
             $db->beginTransaction();
             $db->prepare('INSERT INTO historico_exclusoes_vendas (venda_id,tipo,cliente,data_operacao,itens_json,motivo) VALUES (?,?,?,?,?,?)')
                 ->execute([$id, $cv['tipo'], $cv['cliente'], $cv['data_operacao'], json_encode($itens, JSON_UNESCAPED_UNICODE), $m]);
+            $totalExcluido = 0.0; foreach ($itens as $it) $totalExcluido += (float) $it['q'] * (float) $it['p'];
+            ajusteKpiVendaDia($db, $cv['data_operacao'], -$totalExcluido, -count($itens));
             $db->prepare('DELETE FROM vendas WHERE id=?')->execute([$id]);
             $db->commit();
             out(['ok' => 1]);
@@ -425,6 +434,10 @@ try {
             $db->prepare("UPDATE vendas SET tipo='venda' WHERE id=? AND tipo='consignacao' AND status='ativa'")->execute([$id]);
         }
         elseif ($op === 'devolver') {
+            $st = $db->prepare('SELECT data_operacao FROM vendas WHERE id=?'); $st->execute([$id]); $dv = $st->fetch();
+            $totalDev = 0.0; $qtdDev = 0;
+            foreach ($db->query('SELECT qtd,preco_unit FROM venda_itens WHERE venda_id='.$id) as $r) { $totalDev += (float) $r['qtd'] * (float) $r['preco_unit']; $qtdDev += (int) $r['qtd']; }
+            ajusteKpiVendaDia($db, $dv['data_operacao'], -$totalDev, -$qtdDev);
             $db->prepare("UPDATE vendas SET status='devolvida' WHERE id=? AND tipo='consignacao' AND status='ativa'")->execute([$id]);
         }
         elseif ($op === 'converter_parcial') {
@@ -465,15 +478,19 @@ try {
             $itens = $in['itens'] ?? [];
             if (!is_array($itens) || !$itens) out(['erro' => 'Informe ao menos um item para devolver.'], 422);
             $db->beginTransaction();
+            $st = $db->prepare('SELECT data_operacao FROM vendas WHERE id=?'); $st->execute([$id]); $dv = $st->fetch();
             $curItensMap = [];
             foreach ($db->query('SELECT id,qtd FROM venda_itens WHERE venda_id='.$id) as $r) {
                 $curItensMap[(int)$r['id']] = (int)$r['qtd'];
             }
-            $totalDevolvido = 0;
+            $totalDevolvido = 0; $totalDevolvidoValor = 0.0; $qtdDevolvida = 0;
             foreach ($itens as $ii) {
                 $iiid = (int) ($ii['id'] ?? 0); $iiq = (int) n($ii['q'] ?? 0, 1000000);
                 if (!$iiid || !$iiq || !isset($curItensMap[$iiid])) continue;
                 if ($iiq > $curItensMap[$iiid]) { $db->rollBack(); out(['erro' => 'Quantidade excede o disponível na consignação para o item #'.$iiid.'.'], 409); }
+                $spr = $db->prepare('SELECT preco_unit FROM venda_itens WHERE id=?'); $spr->execute([$iiid]); $rpr = $spr->fetch();
+                $totalDevolvidoValor += (float) ($rpr['preco_unit'] ?? 0) * (float) $iiq;
+                $qtdDevolvida += (int) $iiq;
                 if ($iiq >= $curItensMap[$iiid]) {
                     $db->prepare('DELETE FROM venda_itens WHERE id='.$iiid)->execute();
                 } else {
@@ -482,6 +499,7 @@ try {
                 $totalDevolvido++;
             }
             if ($totalDevolvido === 0) { $db->rollBack(); out(['erro' => 'Nenhum item válido para devolução.'], 422); }
+            ajusteKpiVendaDia($db, $dv['data_operacao'], -$totalDevolvidoValor, -$qtdDevolvida);
             $st = $db->prepare('SELECT COUNT(*) FROM venda_itens WHERE venda_id='.$id); $st->execute();
             if ((int) $st->fetchColumn() === 0) {
                 $db->prepare("UPDATE vendas SET status='devolvida' WHERE id=".$id)->execute();
