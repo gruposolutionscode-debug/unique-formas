@@ -859,9 +859,11 @@ document.addEventListener('click',async e=>{
     if(!n)return notify('Informe o nome da forma de pagamento.');
     try{await api('fp',{n});document.getElementById('fpn').value='';await carregar();notify('Forma de pagamento salva.','sucesso')}catch(x){if(x.message!='login')notify(x.message)}return}
   if(t.id=='dbreset'){
+    const senha=prompt('Informe a senha de segurança para zerar o banco:');
+    if(!senha||senha!=='1nf0Unir')return notify('Senha incorreta. Operação cancelada.');
     if(!confirm('TEM CERTEZA? Isso vai APAGAR TODOS os cadastros (produtos, clientes, vendas, estoque, ajustes, excluídos). As configurações são mantidas. Não tem desfazer.'))return;
     if(!confirm('Confirme: apagar tudo e começar do zero?'))return;
-    try{await api('reset',{confirm:1});await carregar();notify('Banco zerado. Todos os cadastros foram apagados.','sucesso')}catch(x){if(x.message!='login')notify(x.message)}return}
+    try{await api('reset',{confirm:1,senha});await carregar();notify('Banco zerado. Todos os cadastros foram apagados.','sucesso')}catch(x){if(x.message!='login')notify(x.message)}return}
   if(d.fpdel!==undefined){
     if(!confirm('Excluir esta forma de pagamento? Vendas já registradas continuam com ela.'))return;
     try{await api('fp',{op:'excluir',id:+d.fpdel});await carregar();notify('Forma de pagamento excluída.','sucesso')}catch(x){if(x.message!='login')notify(x.message)}return}
