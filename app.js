@@ -377,9 +377,14 @@ function pdfVenda(v){
   const T=(x,yy,x2,z=10,b=0,col='0',al='l')=>{const w=wd(x2,z,b);if(al=='r')x-=w;if(al=='c')x-=w/2;c+=`${cs(col)} BT /F${b?2:1} ${z} Tf ${x.toFixed(1)} ${yy.toFixed(1)} Td (${pe(x2)}) Tj ET\n`};
   const R=(x,yy,w,h,col)=>{c+=`${cs(col)} ${x} ${yy} ${w} ${h} re f\n`};
   const L=(x1,yy,x2,col='0.8 G')=>{c+=`${col} 0.6 w ${x1} ${yy} m ${x2} ${yy} l S\n`};
-  const np=()=>{if(c)pages.push(c);c='';y=792};
+  const np=()=>{if(c)pages.push(c);c='';y=792;c+='q 200 0 0 166 40 740 cm /Im1 Do Q\n';};
   const cons=v.t=='consignacao',titulo=cons?'COMPROVANTE DE CONSIGNAÇÃO':'COMPROVANTE DE VENDA';
-  np();R(0,772,595,70,'0.12');R(0,768,595,4,OR);
+  // Logo Unique Formas embutido no PDF (imagem RGB bruta)
+  const logoImg=Uint8Array.from(atob(LOGO_PDF.data),c=>c.charCodeAt(0));
+  const logoW=LOGO_PDF.width,logoH=LOGO_PDF.height;
+  const logoObj=`<< /Type /XObject /Subtype /Image /Width ${logoW} /Height ${logoH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Length ${logoImg.length} >>\nstream\n`;
+  const logoStreamEnd=`\nendstream`;
+  np();R(0,772,595,70,'0.12');R(0,768,595,4,OR);c+='q 200 0 0 166 40 740 cm /Im1 Do Q\n';
   T(40,797,'UNIQUE FORMAS',20,1,'1');T(555,799,titulo,11,1,'1','r');T(555,783,'Nº '+vnum(v),10,0,'1','r');
   y=740;T(40,y,'Cliente:',11,1);T(92,y,fit(v.cl,330,11),11);T(555,y,'Data: '+fmtD(v.dt),11,1,'0','r');const cc=S.cli.find(x=>x.id==v.cid);if(cc&&(cc.tel||cc.em||cc.end)){y-=16;T(40,y,fit([cc.tel,cc.em,cc.end].filter(Boolean).join('  ·  '),515,9),9,0,'0.35')}
   y-=18;T(40,y,'Situação:',11,1);T(98,y,v.st=='devolvida'?'Consignação devolvida':cons?'Em consignação (sujeita a acerto ou devolução)':'Venda concluída',11);
@@ -402,11 +407,12 @@ function pdfVenda(v){
   let out='%PDF-1.4\n',off=[];
   const put=(n,body)=>{off[n]=out.length;out+=n+' 0 obj\n'+body+'\nendobj\n'};
   put(1,'<< /Type /Catalog /Pages 2 0 R >>');
-  put(2,`<< /Type /Pages /Kids [${pg.map((_,k)=>(5+2*k)+' 0 R').join(' ')}] /Count ${pg.length} >>`);
+  put(2,`<< /Type /Pages /Kids [${pg.map((_,k)=>(6+2*k)+' 0 R').join(' ')}] /Count ${pg.length} >>`);
   put(3,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
   put(4,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
-  pg.forEach((p,k)=>{put(5+2*k,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${6+2*k} 0 R >>`);put(6+2*k,`<< /Length ${p.length} >>\nstream\n${p}endstream`)});
-  const n=4+2*pg.length,xr=out.length;
+  put(5,logoObj+Array.from(logoImg).map(b=>String.fromCharCode(b)).join('')+logoStreamEnd);
+  pg.forEach((p,k)=>{put(6+2*k,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << /Im1 5 0 R >> >> /Contents ${7+2*k} 0 R >>`);put(7+2*k,`<< /Length ${p.length} >>\nstream\n${p}endstream`)});
+  const n=5+2*pg.length,xr=out.length;
   out+=`xref\n0 ${n+1}\n0000000000 65535 f \n`+Array.from({length:n},(_,i)=>String(off[i+1]).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${n+1} /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF`;
   const bytes=new Uint8Array(out.length);for(let i=0;i<out.length;i++)bytes[i]=out.charCodeAt(i)&255;
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
