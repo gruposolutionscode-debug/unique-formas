@@ -479,6 +479,9 @@ function config(){
   <p class="hint">Os dados ficam no banco de dados do servidor. Exporte um arquivo de vez em quando para guardar uma cópia extra. Importar substitui tudo pelo conteúdo do backup.</p>
   <button class="g" id="exp">Exportar backup</button> <button class="g" id="imp">Importar backup</button>
   <input type="file" id="file" accept=".json" style="display:none"></div>
+  <div class="card"><h2>Zerar banco de dados</h2>
+  <p class="hint">Apaga TODOS os cadastros (produtos, clientes, vendas, estoque, ajustes, excluídos, etc.). As configurações da máquina (custos, margens, energia) são mantidas. Não tem desfazer.</p>
+  <button class="g" id="dbreset" style="background:#b71c1c">Zerar banco de dados</button></div>
   <div class="card"><h2>Formas de pagamento</h2>
   <p class="hint">Cadastre as formas de pagamento usadas nas vendas (ex.: Dinheiro, Pix, Cartão, Boleto). Elas aparecem para seleção ao registrar uma venda.</p>
   <div class="fbar"><div class="fq"><label>Nova forma de pagamento<input id="fpn" type="text" placeholder="Ex.: Dinheiro" maxlength="60" autocomplete="off"></label></div>
@@ -855,6 +858,10 @@ document.addEventListener('click',async e=>{
     const n=document.getElementById('fpn').value.trim();
     if(!n)return notify('Informe o nome da forma de pagamento.');
     try{await api('fp',{n});document.getElementById('fpn').value='';await carregar();notify('Forma de pagamento salva.','sucesso')}catch(x){if(x.message!='login')notify(x.message)}return}
+  if(t.id=='dbreset'){
+    if(!confirm('TEM CERTEZA? Isso vai APAGAR TODOS os cadastros (produtos, clientes, vendas, estoque, ajustes, excluídos). As configurações são mantidas. Não tem desfazer.'))return;
+    if(!confirm('Confirme: apagar tudo e começar do zero?'))return;
+    try{await api('reset',{confirm:1});await carregar();notify('Banco zerado. Todos os cadastros foram apagados.','sucesso')}catch(x){if(x.message!='login')notify(x.message)}return}
   if(d.fpdel!==undefined){
     if(!confirm('Excluir esta forma de pagamento? Vendas já registradas continuam com ela.'))return;
     try{await api('fp',{op:'excluir',id:+d.fpdel});await carregar();notify('Forma de pagamento excluída.','sucesso')}catch(x){if(x.message!='login')notify(x.message)}return}
