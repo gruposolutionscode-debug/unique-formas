@@ -95,7 +95,23 @@ function painel(){
     {t:'Estoque disponível',v:estoqueTotal,ic:IC.estoque,cl:'#1f1f1f',sub:'Saldo total de lotes',tb:'estoque'},
   ];
   const cardsHtml=cards.map(c=>`<div class="kpi2${c.tb?' kpi-clickable':''}" style="border-top-color:${c.cl}${c.tb?'cursor:pointer;':''}" data-tab="${c.tb||''}"><div class="k2i" style="color:${c.cl}">${c.ic}</div><div class="k2v">${c.v}</div><div class="k2l">${c.t}</div><div class="k2s">${c.sub}</div></div>`).join('');
+  // Últimas 5 vendas
+  const uv=[...S.vendas].filter(v=>v.st!=='devolvida').sort((a,b)=>(b.dt||'').localeCompare(a.dt||'')||b.id-a.id).slice(0,5);
+  const listaVendas=uv.map(v=>`<div style="display:flex;justify-content:space-between;font-size:11px;padding:3px 0;border-bottom:1px solid var(--border)"><span>${fmtD(v.dt)} · ${esc(v.cl)}</span><b>${brl(vtot(v))}</b></div>`).join('')||'<div style="font-size:11px;color:var(--muted);padding:6px 0">Nenhuma venda ainda.</div>';
+  // Últimas 5 consignações ativas
+  const uc=[...S.vendas].filter(v=>v.t==='consignacao'&&v.st==='ativa').sort((a,b)=>(b.dt||'').localeCompare(a.dt||'')||b.id-a.id).slice(0,5);
+  const listaConsignacoes=uc.map(v=>`<div style="display:flex;justify-content:space-between;font-size:11px;padding:3px 0;border-bottom:1px solid var(--border)"><span>${fmtD(v.dt)} · ${esc(v.cl)}</span><b>${brl(vtot(v))}</b></div>`).join('')||'<div style="font-size:11px;color:var(--muted);padding:6px 0">Nenhuma consignação ativa.</div>';
   return `<div class="kpis2">${cardsHtml}</div>
+  <div class="card" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">
+    <div style="border-top:4px solid var(--accent);border-radius:6px;padding:10px;display:flex;flex-direction:column;gap:6px;background:var(--card-bg)">
+      <div style="font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:0.4px">Últimas vendas</div>
+      <div style="flex:1;overflow:auto">${listaVendas}</div>
+    </div>
+    <div style="border-top:4px solid var(--warning);border-radius:6px;padding:10px;display:flex;flex-direction:column;gap:6px;background:var(--card-bg)">
+      <div style="font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:0.4px">Últimas consignações</div>
+      <div style="flex:1;overflow:auto">${listaConsignacoes}</div>
+    </div>
+  </div>
   <div class="card"><h2>Quem dá mais lucro por hora de impressora</h2><div class="wrap"><table class="rt">
   <tr><th>#</th><th>Produto</th><th>Custo/un</th><th>Preço/un</th><th>Lucro/un</th><th>Margem</th><th>Lucro/hora</th><th>Status</th></tr>
   ${top.map((x,i)=>`<tr><td class="c">${i+1}</td><td class="l"><b>${esc(x.p.n)}</b></td><td>${brl(x.c.un)}</td><td>${brl(x.p.v)}</td><td>${brl(x.c.lu)}</td><td>${pc(x.c.mg)}</td><td><b>${brl(x.c.lh)}</b></td><td class="c">${st(x.c.st)}</td></tr>`).join('')||'<tr><td colspan="8" class="c">Cadastre produtos na aba Produtos.</td></tr>'}
