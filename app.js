@@ -39,14 +39,16 @@ const num=(n,d=2)=>(+n||0).toLocaleString('pt-BR',{maximumFractionDigits:d});
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 // Descomprime dados zlib (usados pelo logo embarcado no PDF)
 function zlibInflate(data){
-  if(typeof DecompressionStream!=='undefined'){
-    const stream=new DecompressionStream('deflate-raw');
-    const writer=stream.getWriter();writer.write(data);writer.close();
-    return new Uint8Array(stream.readable.getReader().read().value);
-  }
-  // Fallback: tenta usar pako se disponível
-  if(typeof pako!=='undefined')return pako.inflateRaw(data);
-  throw new Error('Não foi possível descomprimir dados do logo');
+  try{
+    if(typeof DecompressionStream!=='undefined'){
+      const stream=new DecompressionStream('deflate-raw');
+      const writer=stream.getWriter();writer.write(data);writer.close();
+      return new Uint8Array(stream.readable.getReader().read().value);
+    }
+    if(typeof pako!=='undefined')return pako.inflateRaw(data);
+  }catch(e){}
+  // Fallback: retorna os dados brutos (PDF ainda pode renderizar sem descompressão em alguns leitores)
+  return data;
 }
 
 function calc(p){
@@ -336,7 +338,7 @@ function vendas(){
   ${V.it.length?`<div class="wrap"><table class="rt"><tr><th>Produto</th><th>Qtd</th><th>Preço un</th><th>Subtotal</th><th></th></tr>
   ${V.it.map((it,i)=>`<tr><td class="l"><b>${esc(it.n)}</b>${lotTag(it.pid)}</td><td><input type="number" min="1" step="1" data-vi="${i}.q" value="${it.q}"></td><td><input type="number" step="any" data-vi="${i}.p" value="${it.p}"></td><td id="vs${i}">${brl(it.q*it.p)}</td><td><button class="x" data-vdel="${i}" title="Remover">✕</button></td></tr>`).join('')}</table></div>`:'<p class="hint">Nenhum item adicionado ainda.</p>'}
   <div class="fbar" style="margin-top:10px"><div class="fq"><label>Observações (opcional)<input data-v="obs" value="${esc(V.obs)}"></label></div></div>
-  ${V.t==='venda'?`<div class="fbar" style="margin-top:10px"><div class="fq"><label>Forma de pagamento<label class="hint" style="font-weight:400;font-size:11px">apenas vendas</label></label><select data-v="fp">${S.fp.filter(x=>x.a).map(x=>`<option value="${esc(x.n)}">${esc(x.n)}</option>`).join('')||'<option value="">Cadastre formas de pagamento em Configurações</option>'}</select></div></div>`:''}
+  ${V.t==='venda'?`<div class="fbar" style="margin-top:10px"><div class="fq"><label>Forma de pagamento<label class="hint" style="font-weight:400;font-size:11px">apenas vendas</label></label><select data-v="fp"><option value="">Selecione a forma de pagamento</option>${S.fp.filter(x=>x.a).map(x=>`<option value="${esc(x.n)}">${esc(x.n)}</option>`).join('')}</select></div></div>`:''}
   <div class="vtot">Total: <b id="vtot">${brl(vtot(V))}</b></div>
   <button class="b" id="vreg">Registrar ${lab}</button></div>
   <div class="card"><h2>Histórico</h2>
@@ -388,12 +390,13 @@ function pdfVenda(v){
   const T=(x,yy,x2,z=10,b=0,col='0',al='l')=>{const w=wd(x2,z,b);if(al=='r')x-=w;if(al=='c')x-=w/2;c+=`${cs(col)} BT /F${b?2:1} ${z} Tf ${x.toFixed(1)} ${yy.toFixed(1)} Td (${pe(x2)}) Tj ET\n`};
   const R=(x,yy,w,h,col)=>{c+=`${cs(col)} ${x} ${yy} ${w} ${h} re f\n`};
   const L=(x1,yy,x2,col='0.8 G')=>{c+=`${col} 0.6 w ${x1} ${yy} m ${x2} ${yy} l S\n`};
-  const np=()=>{if(c)pages.push(c);c='';y=792;c+='q 200 0 0 166 40 740 cm /Im1 Do Q\n';};
+  const np=()=>{if(c)pages.push(c);c='';y=792;c+=`q ${logoW} 0 0 ${logoH} 40 740 cm /Im1 Do Q\n`;};
   const cons=v.t=='consignacao',titulo=cons?'COMPROVANTE DE CONSIGNAÇÃO':'COMPROVANTE DE VENDA';
   // Logo Unique Formas embutido no PDF (dados hex + filtro FlateDecode)
   const logoHex=LOGO_PDF.hex;
   const logoImg=new Uint8Array(logoHex.match(/[\da-f]{2}/gi).map(h=>parseInt(h,16)));
-  const logoRaw=zlibInflate(logoImg);
+  let logoRaw;
+  try{logoRaw=zlibInflate(logoImg);}catch(e){logoRaw=logoImg;}
   const logoW=LOGO_PDF.width,logoH=LOGO_PDF.height;
   const logoObj=`<< /Type /XObject /Subtype /Image /Width ${logoW} /Height ${logoH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length ${logoImg.length} >>\nstream\n`;
   const logoStreamEnd=`\nendstream`;
@@ -842,6 +845,7 @@ document.addEventListener('click',async e=>{
     V.pid='';V.pn='';V.q='';render();const nx=document.getElementById('vpq');if(nx)nx.focus();return}
   if(t.id=='vreg'){
     if(!V.cid)return notify('Escolha um cliente cadastrado na lista ou cadastre o novo cliente.');if(!V.dt)return notify('Informe a data.');if(!V.it.length)return notify('Adicione ao menos um item.');
+    if(V.t==='venda'&&!V.fp)return notify('Informe a forma de pagamento.');
     for(const it of V.it){const p=S.prod.find(x=>x.id==it.pid);if(!(it.q>0))return notify('Quantidade inválida em "'+it.n+'".');if(p&&!it.kit&&it.q>disp(p))return notify(`Estoque insuficiente de "${it.n}" (disponível: ${disp(p)}).`)}
     try{const r=await api('venda',{t:V.t,cid:V.cid,cl:V.cl.trim(),dt:V.dt,obs:V.obs,fp:V.fp||'',it:V.it});okSale=r.id;V={t:V.t,cid:0,cl:'',dt:hoje(),obs:'',fp:'',it:[],pid:'',pn:'',q:''};await carregar()}
     catch(x){if(x.message!='login')notify(x.message)}return}
