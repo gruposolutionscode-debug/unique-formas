@@ -37,19 +37,6 @@ const brl=n=>(+n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const pc=n=>((+n||0)*100).toFixed(1).replace('.',',')+'%';
 const num=(n,d=2)=>(+n||0).toLocaleString('pt-BR',{maximumFractionDigits:d});
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-// Descomprime dados zlib (usados pelo logo embarcado no PDF)
-function zlibInflate(data){
-  try{
-    if(typeof DecompressionStream!=='undefined'){
-      const stream=new DecompressionStream('deflate-raw');
-      const writer=stream.getWriter();writer.write(data);writer.close();
-      return new Uint8Array(stream.readable.getReader().read().value);
-    }
-    if(typeof pako!=='undefined')return pako.inflateRaw(data);
-  }catch(e){}
-  // Fallback: retorna os dados brutos (PDF ainda pode renderizar sem descompressão em alguns leitores)
-  return data;
-}
 
 function calc(p){
   const C=S.cfg,kg=(S.fil.find(x=>x.n===p.f)||{}).p||0,c={kg};
@@ -390,17 +377,9 @@ function pdfVenda(v){
   const T=(x,yy,x2,z=10,b=0,col='0',al='l')=>{const w=wd(x2,z,b);if(al=='r')x-=w;if(al=='c')x-=w/2;c+=`${cs(col)} BT /F${b?2:1} ${z} Tf ${x.toFixed(1)} ${yy.toFixed(1)} Td (${pe(x2)}) Tj ET\n`};
   const R=(x,yy,w,h,col)=>{c+=`${cs(col)} ${x} ${yy} ${w} ${h} re f\n`};
   const L=(x1,yy,x2,col='0.8 G')=>{c+=`${col} 0.6 w ${x1} ${yy} m ${x2} ${yy} l S\n`};
-  const np=()=>{if(c)pages.push(c);c='';y=792;c+=`q ${logoW} 0 0 ${logoH} 40 740 cm /Im1 Do Q\n`;};
+  const np=()=>{if(c)pages.push(c);c='';y=792;};
   const cons=v.t=='consignacao',titulo=cons?'COMPROVANTE DE CONSIGNAÇÃO':'COMPROVANTE DE VENDA';
-  // Logo Unique Formas embutido no PDF (dados hex + filtro FlateDecode)
-  const logoHex=LOGO_PDF.hex;
-  const logoImg=new Uint8Array(logoHex.match(/[\da-f]{2}/gi).map(h=>parseInt(h,16)));
-  let logoRaw;
-  try{logoRaw=zlibInflate(logoImg);}catch(e){logoRaw=logoImg;}
-  const logoW=LOGO_PDF.width,logoH=LOGO_PDF.height;
-  const logoObj=`<< /Type /XObject /Subtype /Image /Width ${logoW} /Height ${logoH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length ${logoImg.length} >>\nstream\n`;
-  const logoStreamEnd=`\nendstream`;
-  np();R(0,772,595,70,'0.12');R(0,768,595,4,OR);c+=`q ${logoW} 0 0 ${logoH} 40 740 cm /Im1 Do Q\n`;
+  np();R(0,772,595,70,'0.12');R(0,768,595,4,OR);
   T(40,797,'UNIQUE FORMAS',20,1,'1');T(555,799,titulo,11,1,'1','r');T(555,783,'Nº '+vnum(v),10,0,'1','r');
   y=740;T(40,y,'Cliente:',11,1);T(92,y,fit(v.cl,330,11),11);T(555,y,'Data: '+fmtD(v.dt),11,1,'0','r');const cc=S.cli.find(x=>x.id==v.cid);if(cc&&(cc.tel||cc.em||cc.end)){y-=16;T(40,y,fit([cc.tel,cc.em,cc.end].filter(Boolean).join('  ·  '),515,9),9,0,'0.35')}
   y-=18;T(40,y,'Situação:',11,1);T(98,y,v.st=='devolvida'?'Consignação devolvida':cons?'Em consignação (sujeita a acerto ou devolução)':'Venda concluída',11);
@@ -423,12 +402,11 @@ function pdfVenda(v){
   let out='%PDF-1.4\n',off=[];
   const put=(n,body)=>{off[n]=out.length;out+=n+' 0 obj\n'+body+'\nendobj\n'};
   put(1,'<< /Type /Catalog /Pages 2 0 R >>');
-  put(2,`<< /Type /Pages /Kids [${pg.map((_,k)=>(6+2*k)+' 0 R').join(' ')}] /Count ${pg.length} >>`);
+  put(2,`<< /Type /Pages /Kids [${pg.map((_,k)=>(5+2*k)+' 0 R').join(' ')}] /Count ${pg.length} >>`);
   put(3,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
   put(4,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
-  put(5,logoObj+Array.from(logoImg).map(b=>String.fromCharCode(b)).join('')+logoStreamEnd);
-  pg.forEach((p,k)=>{put(6+2*k,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << /Im1 5 0 R >> >> /Contents ${7+2*k} 0 R >>`);put(7+2*k,`<< /Length ${p.length} >>\nstream\n${p}endstream`)});
-  const n=5+2*pg.length,xr=out.length;
+  pg.forEach((p,k)=>{put(5+2*k,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${6+2*k} 0 R >>`);put(6+2*k,`<< /Length ${p.length} >>\nstream\n${p}endstream`)});
+  const n=4+2*pg.length,xr=out.length;
   out+=`xref\n0 ${n+1}\n0000000000 65535 f \n`+Array.from({length:n},(_,i)=>String(off[i+1]).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${n+1} /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF`;
   const bytes=new Uint8Array(out.length);for(let i=0;i<out.length;i++)bytes[i]=out.charCodeAt(i)&255;
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
