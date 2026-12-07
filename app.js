@@ -86,7 +86,7 @@ function painel(){
     {t:'Produtos cadastrados',v:L.length,ic:IC.produto,cl:'#f57c00',sub:'Lotes no estoque'},
     {t:'Margem média',v:pc(avg),ic:IC.lucro,cl:avg>=C.mm?'#2e7d32':'#b71c1c',sub:'Meta: '+pc(C.mm)+'%'},
     {t:'Melhor lucro/hora',v:top[0]?brl(top[0].c.lh):'-',ic:IC.venda,cl:'#f57c00',sub:top[0]?esc(top[0].p.n):'sem produtos'},
-    {t:'Produtos em alerta',v:alert,ic:IC.produto,cl:alert?'#b71c1c':'#2e7d32',sub:'Fora da meta ou prejuízo'},
+    {t:'Produtos em alerta',v:alert,ic:IC.produto,cl:alert?'#b71c1c':'#2e7d32',sub:'Fora da meta ou prejuízo',tb:'alertas'},
     {t:'Vendas hoje',v:brl(valorVendasHoje)+' '+trendHoje,ic:IC.venda,cl:'#1f1f1f',sub:vendasHoje.length+' venda(s) · '+vendasOntem.length+' ontem'},
     {t:'Itens vendidos',v:totalProdutosVendidos,ic:IC.venda,cl:'#1f1f1f',sub:'Quantidade total'},
     {t:'Total em vendas',v:brl(totalVendas),ic:IC.venda,cl:'#1f1f1f',sub:'Receita (não devolvida)',tb:'vendas'},
@@ -119,6 +119,18 @@ function painel(){
   <div class="card"><h2>Composição do preço por unidade</h2>${bars||''}
   <div class="leg"><span><i style="background:#424242"></i>Custo</span><span><i style="background:#f57c00"></i>Lucro</span></div></div>`;
 }
+function openAlertasModal(){
+  const m=document.getElementById('modal');
+  const lista=L.filter(x=>x.c.st!=='OK');
+  if(!lista.length){
+    m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:520px;width:92vw;max-height:none;overflow:visible;padding:14px"><h2 style="border-color:#2e7d32;margin:0 0 8px 0;font-size:15px">Produtos em alerta</h2><p style="font-size:13px;color:var(--muted);margin:0 0 10px">Nenhum produto em alerta.</p><div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="g" id="acancel" style="padding:6px 16px;font-size:13px">Fechar</button></div></div>`;
+    m.style.display='flex';document.getElementById('acancel').onclick=()=>{closeAlertas();render();};return;
+  }
+  const rows=lista.map(x=>`<tr style="font-size:12px"><td style="padding:6px 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><b>${esc(x.p.n)}</b><span style="color:#777;font-size:11px"> · ${esc(x.p.cod||'-')}</span></td><td class="c" style="padding:6px 8px">${st(x.c.st)}</td><td class="c" style="padding:6px 8px">${brl(x.c.un)}</td><td class="c" style="padding:6px 8px">${pc(x.c.mg)}</td><td class="c" style="padding:6px 8px">${brl(x.c.lh)}</td></tr>`).join('');
+  m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:720px;width:94vw;max-height:none;overflow:visible;padding:14px"><h2 style="border-color:#b71c1c;margin:0 0 8px 0;font-size:15px">Produtos em alerta (${lista.length})</h2><p style="font-size:12px;color:var(--muted);margin:0 0 10px">Lotes com status diferente de OK.</p><div style="border:1px solid var(--border);border-radius:4px;overflow:auto;max-height:400px"><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="border-bottom:2px solid #b71c1c;background:var(--calc-bg)"><th style="text-align:left;padding:7px 10px">Produto</th><th class="c" style="padding:7px 10px;width:110px">Status</th><th class="c" style="padding:7px 10px;width:100px">Custo/un</th><th class="c" style="padding:7px 10px;width:90px">Margem</th><th class="c" style="padding:7px 10px;width:100px">Lucro/h</th></tr></thead><tbody>${rows}</tbody></table></div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="g" id="acancel" style="padding:6px 16px;font-size:13px">Fechar</button></div></div>`;
+  m.style.display='flex';document.getElementById('acancel').onclick=()=>{closeAlertas();render();};
+}
+function closeAlertas(){const m=document.getElementById('modal');m.style.display='none';m.innerHTML='';}
 
 function produtos(){
   const prodList=[...S.prod].map(p=>({p,c:calc(p)}));
@@ -834,6 +846,7 @@ document.addEventListener('click',async e=>{
     const m={converter_parcial:'Converter itens selecionados em venda?',devolver_parcial:'Devolver itens selecionados ao estoque?',venda_excluir:'Excluir este registro? O motivo ficarÃ¡ no histÃ³rico.'}[d.vop];
     if(!confirm(m))return;
     try{await api('venda_op',{id:+d.vid,op:d.vop});okSale=0;await carregar()}catch(x){if(x.message!='login')notify(x.message)}return}
+  if(d.tab==='alertas'){openAlertasModal();return}
   if(d.tab||(ct&&ct.dataset.tab)){tab=d.tab||ct.dataset.tab;okSale=0;E.adj=null;render();return}
   if(d.logout){await api('logout',{});S.prod=[];showLogin();return}
   if(t.id=='login'){try{await api('login',{senha:document.getElementById('pw').value});await carregar()}catch(x){document.getElementById('lerr').textContent=x.message}return}
@@ -884,6 +897,7 @@ document.addEventListener('scroll',()=>{document.getElementById('tip').style.dis
 document.addEventListener('keydown',e=>{
   const t=e.target;
   if(e.key=='Escape'&&PF){closePF();return}
+  if(e.key=='Escape'&&document.getElementById('modal').style.display==='flex'){closeAlertas();render();return}
   if(e.key=='Enter'&&PF&&t.dataset&&t.dataset.pf){e.preventDefault();document.getElementById('pfsave').click();return}
   if(e.key=='Escape'&&DEL){closeDel();return}
   if(e.key=='Enter'&&t.id=='dmot'&&!e.shiftKey){e.preventDefault();document.getElementById('dok').click();return}
