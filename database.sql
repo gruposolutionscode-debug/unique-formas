@@ -116,6 +116,13 @@ CREATE TABLE IF NOT EXISTS historico_exclusoes_vendas (
   KEY idx_hev_venda (venda_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Historico diario de vendas para o KPI "Vendas hoje" do painel
+CREATE TABLE IF NOT EXISTS kpi_vendas_dia (
+  data         DATE NOT NULL PRIMARY KEY,
+  valor_vendas DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+  qtd_vendas   INT UNSIGNED NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS produto_componentes (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   produto_pai VARCHAR(12) NOT NULL DEFAULT '',
