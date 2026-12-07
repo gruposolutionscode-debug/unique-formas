@@ -482,7 +482,7 @@ function config(){
   <div class="card"><h2>Zerar banco de dados</h2>
   <p class="hint">Apaga TODOS os cadastros (produtos, clientes, vendas, estoque, ajustes, excluídos, etc.). As configurações da máquina (custos, margens, energia) são mantidas. Não tem desfazer.</p>
   <button class="g" id="dbreset" style="background:#b71c1c">Zerar banco de dados</button></div>
-  <div class="card"><h2>Formas de pagamento</h2>
+  <h2 style="margin-top:18px">Formas de pagamento</h2>
   <p class="hint">Cadastre as formas de pagamento usadas nas vendas (ex.: Dinheiro, Pix, Cartão, Boleto). Elas aparecem para seleção ao registrar uma venda.</p>
   <div class="fbar"><div class="fq"><label>Nova forma de pagamento<input id="fpn" type="text" placeholder="Ex.: Dinheiro" maxlength="60" autocomplete="off"></label></div>
   <button class="b" id="fpsave">Salvar forma</button></div>
