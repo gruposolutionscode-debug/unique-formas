@@ -84,12 +84,12 @@ function painel(){
     {t:'Produtos em alerta',v:alert,ic:IC.produto,cl:alert?'#b71c1c':'#2e7d32',sub:'Fora da meta ou prejuízo'},
     {t:'Vendas hoje',v:brl(valorVendasHoje)+' '+trend(valorVendasHoje,valorVendasOntem),ic:IC.venda,cl:'#1f1f1f',sub:vendasHoje.length+' venda(s) · '+vendasOntem.length+' ontem'},
     {t:'Itens vendidos',v:totalProdutosVendidos,ic:IC.venda,cl:'#1f1f1f',sub:'Quantidade total'},
-    {t:'Total em vendas',v:brl(totalVendas),ic:IC.venda,cl:'#1f1f1f',sub:'Receita (não devolvida)'},
+    {t:'Total em vendas',v:brl(totalVendas),ic:IC.venda,cl:'#1f1f1f',sub:'Receita (não devolvida)',tb:'vendas'},
     {t:'Total consignado',v:brl(totalConsignados),ic:IC.venda,cl:'#f57c00',sub:'Consignações ativas'},
     {t:'Lucro total',v:brl(lucroTotal),ic:IC.lucro,cl:corLucro,sub:'Receita − custo dos itens'},
-    {t:'Estoque disponível',v:estoqueTotal,ic:IC.estoque,cl:'#1f1f1f',sub:'Saldo total de lotes'},
+    {t:'Estoque disponível',v:estoqueTotal,ic:IC.estoque,cl:'#1f1f1f',sub:'Saldo total de lotes',tb:'estoque'},
   ];
-  const cardsHtml=cards.map(c=>`<div class="kpi2" style="border-top-color:${c.cl}"><div class="k2i" style="color:${c.cl}">${c.ic}</div><div class="k2v">${c.v}</div><div class="k2l">${c.t}</div><div class="k2s">${c.sub}</div></div>`).join('');
+  const cardsHtml=cards.map(c=>`<div class="kpi2${c.tb?' kpi-clickable':''}" style="border-top-color:${c.cl}${c.tb?'cursor:pointer;':''}" data-tab="${c.tb||''}"><div class="k2i" style="color:${c.cl}">${c.ic}</div><div class="k2v">${c.v}</div><div class="k2l">${c.t}</div><div class="k2s">${c.sub}</div></div>`).join('');
   return `<div class="kpis2">${cardsHtml}</div>
   <div class="card"><h2>Quem dá mais lucro por hora de impressora</h2><div class="wrap"><table class="rt">
   <tr><th>#</th><th>Produto</th><th>Custo/un</th><th>Preço/un</th><th>Lucro/un</th><th>Margem</th><th>Lucro/hora</th><th>Status</th></tr>
@@ -742,7 +742,7 @@ document.addEventListener('change',async e=>{
   render();
 });
 document.addEventListener('click',async e=>{
-  const t=e.target,d=t.dataset,pk=t.closest&&t.closest('[data-pick]');
+  const t=e.target,d=t.dataset,pk=t.closest&&t.closest('[data-pick]'),ct=t.closest&&t.closest('[data-tab]');
   if(t.id=='temaBtn'){toggleTema();return}
   const th=t.closest&&t.closest('th.sortable');
   if(th){const col=th.dataset.col;if(sortCol===col)sortDir=sortDir==='asc'?'desc':'asc';else{sortCol=col;sortDir='asc'};keep=-1;render();return}
@@ -803,7 +803,7 @@ document.addEventListener('click',async e=>{
     const m={converter_parcial:'Converter itens selecionados em venda?',devolver_parcial:'Devolver itens selecionados ao estoque?',venda_excluir:'Excluir este registro? O motivo ficarÃ¡ no histÃ³rico.'}[d.vop];
     if(!confirm(m))return;
     try{await api('venda_op',{id:+d.vid,op:d.vop});okSale=0;await carregar()}catch(x){if(x.message!='login')notify(x.message)}return}
-  if(d.tab){tab=d.tab;okSale=0;E.adj=null;render();return}
+  if(d.tab||(ct&&ct.dataset.tab)){tab=d.tab||ct.dataset.tab;okSale=0;E.adj=null;render();return}
   if(d.logout){await api('logout',{});S.prod=[];showLogin();return}
   if(t.id=='login'){try{await api('login',{senha:document.getElementById('pw').value});await carregar()}catch(x){document.getElementById('lerr').textContent=x.message}return}
   if(d.del!==undefined){openDel(+d.del);return}
