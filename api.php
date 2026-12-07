@@ -327,7 +327,12 @@ try {
         $vid = (int) $db->lastInsertId();
         $st = $db->prepare('INSERT INTO venda_itens (venda_id, produto_id, produto_nome, qtd, preco_unit) VALUES (?,?,?,?,?)');
         foreach ($price as [$pid, $q, $p]) $st->execute([$vid, $pid, $names[$pid], $q, $p]);
-        $db->commit(); out(['id' => $vid]);
+        $db->commit();
+        $total = 0.0; foreach ($price as [, $q, $p]) $total += (float) $q * (float) $p;
+        $db->prepare("INSERT INTO kpi_vendas_dia (data, valor_vendas, qtd_vendas) VALUES (?, ?, 1)
+            ON DUPLICATE KEY UPDATE valor_vendas = valor_vendas + ?, qtd_vendas = qtd_vendas + 1")
+            ->execute([$dt, $total, $total]);
+        out(['id' => $vid]);
     case 'ajuste': // ajuste de estoque de um lote: data, quantidade (+/-) e motivo obrigatorios
         $pid = (int) ($in['pid'] ?? 0); $q = (int) ($in['q'] ?? 0); $dt = dataOk($in['dt'] ?? ''); $m = s($in['m'] ?? '', 255);
         if ($pid <= 0 || $q === 0 || abs($q) > 1000000 || !$dt) out(['erro' => 'Informe a data e uma quantidade diferente de zero.'], 422);
