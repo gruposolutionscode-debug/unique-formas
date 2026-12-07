@@ -68,6 +68,11 @@ function painel(){
   const vendasOntem=S.vendas.filter(v=>v.dt===ontemStr&&v.st!=='devolvida');
   const valorVendasHoje=vendasHoje.reduce((s,v)=>s+vtot(v),0);
   const valorVendasOntem=vendasOntem.reduce((s,v)=>s+vtot(v),0);
+  // Tendencia baseada no historico diario dos ultimos 7 dias (kpi_vendas_dia), com fallback hoje vs ontem
+  const limite7dias=(()=>{const d=new Date();d.setDate(d.getDate()-6);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');})();
+  const kpi7=S.kpiVendas.filter(k=>k.data>=limite7dias).sort((a,b)=>a.data.localeCompare(b.data));
+  const temHistorico=kpi7.length>=2;
+  const trendHoje=temHistorico?trend(valorVendasHoje,kpi7[0].valor):trend(valorVendasHoje,valorVendasOntem);
   const totalProdutosVendidos=vendasAtivas.reduce((s,v)=>s+v.it.reduce((a,i)=>a+i.q,0),0);
   const totalConsignados=S.vendas.filter(v=>v.t==='consignacao'&&v.st==='ativa').reduce((s,v)=>s+vtot(v),0);
   const totalVendas=vendasAtivas.filter(v=>v.t==='venda').reduce((s,v)=>s+vtot(v),0);
@@ -82,7 +87,7 @@ function painel(){
     {t:'Margem média',v:pc(avg),ic:IC.lucro,cl:avg>=C.mm?'#2e7d32':'#b71c1c',sub:'Meta: '+pc(C.mm)+'%'},
     {t:'Melhor lucro/hora',v:top[0]?brl(top[0].c.lh):'-',ic:IC.venda,cl:'#f57c00',sub:top[0]?esc(top[0].p.n):'sem produtos'},
     {t:'Produtos em alerta',v:alert,ic:IC.produto,cl:alert?'#b71c1c':'#2e7d32',sub:'Fora da meta ou prejuízo'},
-    {t:'Vendas hoje',v:brl(valorVendasHoje)+' '+trend(valorVendasHoje,valorVendasOntem),ic:IC.venda,cl:'#1f1f1f',sub:vendasHoje.length+' venda(s) · '+vendasOntem.length+' ontem'},
+    {t:'Vendas hoje',v:brl(valorVendasHoje)+' '+trendHoje,ic:IC.venda,cl:'#1f1f1f',sub:vendasHoje.length+' venda(s) · '+vendasOntem.length+' ontem'},
     {t:'Itens vendidos',v:totalProdutosVendidos,ic:IC.venda,cl:'#1f1f1f',sub:'Quantidade total'},
     {t:'Total em vendas',v:brl(totalVendas),ic:IC.venda,cl:'#1f1f1f',sub:'Receita (não devolvida)',tb:'vendas'},
     {t:'Total consignado',v:brl(totalConsignados),ic:IC.venda,cl:'#f57c00',sub:'Consignações ativas'},
