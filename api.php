@@ -566,6 +566,23 @@ try {
             }
         }
         $db->commit(); out(['ok' => 1]);
+    case 'reset': // zera todos os cadastros (menos configuracao). Exige confirm=1.
+        if (($in['confirm'] ?? '') !== '1') out(['erro' => 'Informe confirm=1 para zerar o banco.'], 422);
+        $db->exec('SET FOREIGN_KEY_CHECKS=0');
+        $db->exec('DELETE FROM venda_itens');
+        $db->exec('DELETE FROM vendas');
+        $db->exec('DELETE FROM estoque_ajustes');
+        $db->exec('DELETE FROM historico_exclusoes_vendas');
+        $db->exec('DELETE FROM exclusoes');
+        $db->exec('DELETE FROM montagem_itens');
+        $db->exec('DELETE FROM montagens');
+        $db->exec('DELETE FROM produto_componentes');
+        $db->exec('DELETE FROM clientes');
+        $db->exec('DELETE FROM produtos');
+        $db->exec('DELETE FROM filamentos');
+        $db->exec('DELETE FROM kpi_vendas_dia');
+        $db->exec('SET FOREIGN_KEY_CHECKS=1');
+        out(['ok' => 1]);
     default:
         out(['erro' => 'Ação desconhecida'], 404);
     }
