@@ -22,7 +22,7 @@ async function persist(g,i,ren){
     else if(g=='prod'){const p=S.prod[+i],r=await api('prod',p);p.id=r.id;if(r.cod)p.cod=r.cod}
   }catch(e){fail(e)}
 }
-async function carregar(){const loading=document.getElementById('loading');if(loading)loading.classList.add('visible');try{const d=await api('load');S.cfg=d.cfg;if(!S.cfg.em && S.cfg.ed)S.cfg.em=S.cfg.ed*30;S.fil=d.fil;S.prod=d.prod.sort((a,b)=>b.id-a.id);S.vendas=d.vendas||[];S.aj=d.aj||[];S.cli=d.cli||[];S.ex=d.ex||[];S.hev=d.hev||[];S.vok=d.vok!==false;const cc=S.cli.find(x=>x.id==V.cid);if(V.cid&&!cc)V.cid=0;else if(cc)V.cl=cc.n;render()}finally{if(loading)loading.classList.remove('visible');}}
+async function carregar(){const loading=document.getElementById('loading');if(loading)loading.classList.add('visible');try{const d=await api('load');S.cfg=d.cfg;if(!S.cfg.em && S.cfg.ed)S.cfg.em=S.cfg.ed*30;S.fil=d.fil;S.prod=d.prod.sort((a,b)=>b.id-a.id);S.vendas=d.vendas||[];S.aj=d.aj||[];S.cli=d.cli||[];S.ex=d.ex||[];S.hev=d.hev||[];S.kpiVendas=d.kpiVendas||[];S.vok=d.vok!==false;const cc=S.cli.find(x=>x.id==V.cid);if(V.cid&&!cc)V.cid=0;else if(cc)V.cl=cc.n;render()}finally{if(loading)loading.classList.remove('visible');}}
 function showLogin(){
   document.getElementById('nav').innerHTML='';
   document.getElementById('app').innerHTML='<div class="card" style="max-width:360px;margin:60px auto"><h2>Entrar</h2><p><input type="password" id="pw" placeholder="Senha" style="color:#000"></p><p><button class="b" id="login">Entrar</button> <span id="lerr" style="color:#b71c1c"></span></p></div>';
