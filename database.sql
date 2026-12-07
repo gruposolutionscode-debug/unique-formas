@@ -62,11 +62,20 @@ CREATE TABLE IF NOT EXISTS vendas (
   cliente VARCHAR(120) NOT NULL,
   data_operacao DATE NOT NULL,
   obs VARCHAR(255) NOT NULL DEFAULT '',
+  forma_pagamento VARCHAR(60) NOT NULL DEFAULT '',
   criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY idx_vcliente (cliente),
   KEY idx_vdata (data_operacao),
   KEY idx_vcid (cliente_id),
   CONSTRAINT fk_v_cli FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Formas de pagamento cadastradas (ex.: Dinheiro, Pix, Cartão, Boleto)
+CREATE TABLE IF NOT EXISTS formas_pagamento (
+  id    INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  nome  VARCHAR(60)  NOT NULL,
+  ativo TINYINT(1)   NOT NULL DEFAULT 1,
+  KEY   idx_fp_ativo (ativo)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS venda_itens (

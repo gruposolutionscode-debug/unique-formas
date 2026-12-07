@@ -22,7 +22,7 @@ async function persist(g,i,ren){
     else if(g=='prod'){const p=S.prod[+i],r=await api('prod',p);p.id=r.id;if(r.cod)p.cod=r.cod}
   }catch(e){fail(e)}
 }
-async function carregar(){const loading=document.getElementById('loading');if(loading)loading.classList.add('visible');try{const d=await api('load');S.cfg=d.cfg;if(!S.cfg.em && S.cfg.ed)S.cfg.em=S.cfg.ed*30;S.fil=d.fil;S.prod=d.prod.sort((a,b)=>b.id-a.id);S.vendas=d.vendas||[];S.aj=d.aj||[];S.cli=d.cli||[];S.ex=d.ex||[];S.hev=d.hev||[];S.kpiVendas=d.kpiVendas||[];S.vok=d.vok!==false;const cc=S.cli.find(x=>x.id==V.cid);if(V.cid&&!cc)V.cid=0;else if(cc)V.cl=cc.n;render()}finally{if(loading)loading.classList.remove('visible');}}
+async function carregar(){const loading=document.getElementById('loading');if(loading)loading.classList.add('visible');try{const d=await api('load');S.cfg=d.cfg;if(!S.cfg.em && S.cfg.ed)S.cfg.em=S.cfg.ed*30;S.fil=d.fil;S.prod=d.prod.sort((a,b)=>b.id-a.id);S.vendas=d.vendas||[];S.aj=d.aj||[];S.cli=d.cli||[];S.ex=d.ex||[];S.hev=d.hev||[];S.kpiVendas=d.kpiVendas||[];S.fp=d.fp||[];S.vok=d.vok!==false;const cc=S.cli.find(x=>x.id==V.cid);if(V.cid&&!cc)V.cid=0;else if(cc)V.cl=cc.n;render()}finally{if(loading)loading.classList.remove('visible');}}
 function showLogin(){
   document.getElementById('nav').innerHTML='';
   document.getElementById('app').innerHTML='<div class="card" style="max-width:360px;margin:60px auto"><h2>Entrar</h2><p><input type="password" id="pw" placeholder="Senha" style="color:#000"></p><p><button class="b" id="login">Entrar</button> <span id="lerr" style="color:#b71c1c"></span></p></div>';
@@ -325,6 +325,7 @@ function vendas(){
   ${V.it.length?`<div class="wrap"><table class="rt"><tr><th>Produto</th><th>Qtd</th><th>Preço un</th><th>Subtotal</th><th></th></tr>
   ${V.it.map((it,i)=>`<tr><td class="l"><b>${esc(it.n)}</b>${lotTag(it.pid)}</td><td><input type="number" min="1" step="1" data-vi="${i}.q" value="${it.q}"></td><td><input type="number" step="any" data-vi="${i}.p" value="${it.p}"></td><td id="vs${i}">${brl(it.q*it.p)}</td><td><button class="x" data-vdel="${i}" title="Remover">✕</button></td></tr>`).join('')}</table></div>`:'<p class="hint">Nenhum item adicionado ainda.</p>'}
   <div class="fbar" style="margin-top:10px"><div class="fq"><label>Observações (opcional)<input data-v="obs" value="${esc(V.obs)}"></label></div></div>
+  ${V.t==='venda'?`<div class="fbar" style="margin-top:10px"><div class="fq"><label>Forma de pagamento<label class="hint" style="font-weight:400;font-size:11px">apenas vendas</label></label><select data-v="fp">${S.fp.filter(x=>x.a).map(x=>`<option value="${esc(x.n)}">${esc(x.n)}</option>`).join('')||'<option value="">Cadastre formas de pagamento em Configurações</option>'}</select></div></div>`:''}
   <div class="vtot">Total: <b id="vtot">${brl(vtot(V))}</b></div>
   <button class="b" id="vreg">Registrar ${lab}</button></div>
   <div class="card"><h2>Histórico</h2>
@@ -465,8 +466,14 @@ function config(){
   <h2 style="margin-top:18px">Backup dos dados</h2>
   <p class="hint">Os dados ficam no banco de dados do servidor. Exporte um arquivo de vez em quando para guardar uma cópia extra. Importar substitui tudo pelo conteúdo do backup.</p>
   <button class="g" id="exp">Exportar backup</button> <button class="g" id="imp">Importar backup</button>
-  <input type="file" id="file" accept=".json" style="display:none"></div></div>`;
+  <input type="file" id="file" accept=".json" style="display:none"></div>
+  <div class="card"><h2>Formas de pagamento</h2>
+  <p class="hint">Cadastre as formas de pagamento usadas nas vendas (ex.: Dinheiro, Pix, Cartão, Boleto). Elas aparecem para seleção ao registrar uma venda.</p>
+  <div class="fbar"><div class="fq"><label>Nova forma de pagamento<input id="fpn" type="text" placeholder="Ex.: Dinheiro" maxlength="60" autocomplete="off"></label></div>
+  <button class="b" id="fpsave">Salvar forma</button></div>
+  <p class="hint" id="fpsum"></p><div id="fpwrap"></div></div></div>`;
 }
+function renderFp(){const w=document.getElementById('fpwrap');if(!w)return;const L=S.fp.filter(x=>x.a);document.getElementById('fpsum').textContent=`${L.length} forma(s) ativa(s) · ${S.fp.length-L.length} inativa(s)`;w.innerHTML=L.length?`<div class="wrap"><table class="rt"><tr><th>Forma de pagamento</th><th></th></tr>${L.map(x=>`<tr><td class="l">${esc(x.n)}</td><td class="c"><button class="x" data-fpdel="${x.id}">✕</button></td></tr>`).join('')}</table></div>`:'<p class="hint">Nenhuma forma de pagamento cadastrada.</p>';labelRT()}
 
 function estRows(){
   const terms=norm(E.q).split(/\s+/).filter(Boolean);
@@ -740,6 +747,7 @@ function render(){
   labelRT();
   if(tab=='estoque')renderEst();
   if(tab=='clientes')renderCli();
+  if(tab=='config')renderFp();
   if(tab=='produtos'){applyFilter();initPT()}
   if(tab=='vendas')applyVFilter();
   scrollTo(0,y);
@@ -748,6 +756,7 @@ document.addEventListener('change',async e=>{
   const t=e.target;
   if(t.id=='file'){const r=new FileReader();r.onload=async()=>{try{const d=JSON.parse(r.result);if(!confirm('Importar vai SUBSTITUIR todos os dados atuais pelo backup. Continuar?'))return;await api('import',{cli:d.cli,aj:d.aj,vendas:d.vendas,cfg:d.cfg,fil:d.fil||[],prod:(d.prod||[]).slice().sort((a,b)=>(a.id||0)-(b.id||0))});await carregar()}catch(x){notify('Não foi possível importar: '+x.message)}};r.readAsText(t.files[0]);t.value='';return}
   if(!t.dataset.p)return;
+  if(t.dataset.v){V[t.dataset.v]=t.value;render();return;}
   const path=t.dataset.p.split('.'),k=path.pop();let o=S;path.forEach(x=>o=o[x]);
   const ty=t.dataset.t;let v=t.value;
   if(ty=='n')v=parseFloat(String(v).replace(',','.'))||0;else if(ty=='i')v=parseInt(v);
@@ -815,7 +824,7 @@ document.addEventListener('click',async e=>{
   if(t.id=='vreg'){
     if(!V.cid)return notify('Escolha um cliente cadastrado na lista ou cadastre o novo cliente.');if(!V.dt)return notify('Informe a data.');if(!V.it.length)return notify('Adicione ao menos um item.');
     for(const it of V.it){const p=S.prod.find(x=>x.id==it.pid);if(!(it.q>0))return notify('Quantidade inválida em "'+it.n+'".');if(p&&!it.kit&&it.q>disp(p))return notify(`Estoque insuficiente de "${it.n}" (disponível: ${disp(p)}).`)}
-    try{const r=await api('venda',{t:V.t,cid:V.cid,cl:V.cl.trim(),dt:V.dt,obs:V.obs,it:V.it});okSale=r.id;V={t:V.t,cid:0,cl:'',dt:hoje(),obs:'',it:[],pid:'',pn:'',q:''};await carregar()}
+    try{const r=await api('venda',{t:V.t,cid:V.cid,cl:V.cl.trim(),dt:V.dt,obs:V.obs,fp:V.fp||'',it:V.it});okSale=r.id;V={t:V.t,cid:0,cl:'',dt:hoje(),obs:'',fp:'',it:[],pid:'',pn:'',q:''};await carregar()}
     catch(x){if(x.message!='login')notify(x.message)}return}
   if(d.vop){
     if(d.vop==='converter'){openConvModal(+d.vid);return}
@@ -827,6 +836,13 @@ document.addEventListener('click',async e=>{
   if(d.tab||(ct&&ct.dataset.tab)){tab=d.tab||ct.dataset.tab;okSale=0;E.adj=null;render();return}
   if(d.logout){await api('logout',{});S.prod=[];showLogin();return}
   if(t.id=='login'){try{await api('login',{senha:document.getElementById('pw').value});await carregar()}catch(x){document.getElementById('lerr').textContent=x.message}return}
+  if(t.id=='fpsave'){
+    const n=document.getElementById('fpn').value.trim();
+    if(!n)return notify('Informe o nome da forma de pagamento.');
+    try{await api('fp',{n});document.getElementById('fpn').value='';await carregar();notify('Forma de pagamento salva.','sucesso')}catch(x){if(x.message!='login')notify(x.message)}return}
+  if(d.fpdel!==undefined){
+    if(!confirm('Excluir esta forma de pagamento? Vendas já registradas continuam com ela.'))return;
+    try{await api('fp',{op:'excluir',id:+d.fpdel});await carregar();notify('Forma de pagamento excluída.','sucesso')}catch(x){if(x.message!='login')notify(x.message)}return}
   if(d.del!==undefined){openDel(+d.del);return}
   if(t.id=='dcancel'){closeDel();return}
   if(t.id=='dok'){
