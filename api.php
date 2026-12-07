@@ -95,6 +95,7 @@ function ensureSchema($db) {
         $db->exec(AJUSTES_DDL);
         $db->exec(EXCLUSOES_DDL);
         $db->exec(HIST_EXC_VENDAS_DDL);
+        $db->exec("CREATE TABLE IF NOT EXISTS kpi_vendas_dia (data DATE NOT NULL PRIMARY KEY, valor_vendas DECIMAL(10,2) NOT NULL DEFAULT 0.00, qtd_vendas INT UNSIGNED NOT NULL DEFAULT 0) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         // Produtos compostos / kits
         if (!$db->query("SHOW COLUMNS FROM produtos LIKE 'tipo'")->fetch())
             $db->exec("ALTER TABLE produtos ADD COLUMN tipo ENUM('simples','composto') DEFAULT 'simples' AFTER codigo, ADD COLUMN custo_adicional DECIMAL(10,2) DEFAULT 0.00 AFTER tipo, ADD COLUMN tipo_baixa ENUM('montagem','kit_virtual') DEFAULT 'kit_virtual' AFTER custo_adicional, ADD KEY idx_tipo (tipo)");
@@ -152,6 +153,13 @@ function loteCustoUnitario($db, $lid) {
     $tot = $fil + $en + $dep + $out;
     return $tot > 0 ? $tot / (int) $row['qtd'] : 0;
 }
+// Ajusta o historico diario de vendas (KPI "Vendas hoje") para uma data.
+// Usado por venda_op ao converter/devolver/excluir vendas para manter o historico sincronizado.
+function ajusteKpiVendaDia($db, $data, $deltaValor, $deltaQtd) {
+    $db->prepare("INSERT INTO kpi_vendas_dia (data, valor_vendas, qtd_vendas) VALUES (?, ?, ?)
+        ON DUPLICATE KEY UPDATE valor_vendas = GREATEST(0, valor_vendas + ?), qtd_vendas = GREATEST(0, qtd_vendas + ?)")
+        ->execute([$data, $deltaValor, $deltaQtd, $deltaValor, $deltaQtd]);
+}
 // Maiusculas (com acentos), mesmo se a hospedagem nao tiver a extensao mbstring
 function up($t) {
     if (function_exists('mb_strtoupper')) return mb_strtoupper($t, 'UTF-8');
@@ -186,6 +194,7 @@ try {
         try { $cli = array_map(fn($r) => ['id' => (int) $r['id'], 'n' => $r['nome'], 'tel' => $r['telefones'], 'em' => $r['email'], 'end' => $r['endereco']], $db->query('SELECT * FROM clientes ORDER BY nome')->fetchAll()); } catch (PDOException $e) { $cli = []; }
         try { $ex = array_map(fn($r) => ['id' => (int) $r['id'], 'cod' => $r['codigo'], 'n' => $r['nome'], 'q' => (int) $r['qtd'], 'dt' => $r['data_impressao'] ?? '', 'v' => (int) $r['vendas_qtd'], 'm' => $r['motivo'], 'at' => substr((string) $r['excluido_em'], 0, 10)], $db->query('SELECT * FROM exclusoes ORDER BY id DESC LIMIT 200')->fetchAll()); } catch (PDOException $e) { $ex = []; }
         try { $hev = array_map(fn($r) => ['id' => (int) $r['id'], 'vid' => (int) $r['venda_id'], 't' => $r['tipo'], 'cl' => $r['cliente'], 'dt' => $r['data_operacao'] ?? '', 'it' => json_decode($r['itens_json'] ?? '[]', true) ?? [], 'm' => $r['motivo'], 'at' => substr((string) $r['excluido_em'], 0, 10)], $db->query('SELECT * FROM historico_exclusoes_vendas ORDER BY id DESC LIMIT 200')->fetchAll()); } catch (PDOException $e) { $hev = []; }
+        try { $kpi = array_map(fn($r) => ['data' => $r['data'], 'valor' => (float) $r['valor_vendas'], 'qtd' => (int) $r['qtd_vendas']], $db->query('SELECT * FROM kpi_vendas_dia WHERE data >= DATE_SUB(CURDATE(), INTERVAL 30 DAY) ORDER BY data')->fetchAll()); } catch (PDOException $e) { $kpi = []; }
         $c = $db->query('SELECT * FROM configuracao WHERE id=1')->fetch() ?: ['energia_dia' => 7, 'deprec_dia' => 15, 'taxa_venda' => 0, 'margem_alvo' => 50, 'margem_min' => 30, 'energia_mensal' => 0];
         $fil = array_map(fn($r) => ['n' => $r['nome'], 'p' => (float) $r['preco_kg'], 'c' => $r['cor'] ?? '#f57c00', 'cn' => $r['nome_cor'] ?? ''], $db->query('SELECT nome, preco_kg, cor, nome_cor FROM filamentos ORDER BY id')->fetchAll());
         $prod = array_map(fn($r) => ['id' => (int) $r['id'], 'cod' => $r['codigo'] ?? '', 'cr' => substr((string) $r['criado_em'], 0, 10), 'dt' => $r['data_impressao'] ?? '', 'n' => $r['nome'], 'f' => $r['filamento'],
@@ -199,7 +208,7 @@ try {
         foreach ($prod as &$p) $p['comp'] = $comp[$p['cod']] ?? [];
         unset($p);
         out(['cfg' => ['ed' => (float) $c['energia_dia'], 'dd' => (float) $c['deprec_dia'], 'tx' => (float) $c['taxa_venda'], 'ma' => (float) $c['margem_alvo'], 'mm' => (float) $c['margem_min'], 'em' => (float) ($c['energia_mensal'] ?? 0)],
-             'fil' => $fil, 'prod' => $prod, 'vendas' => $vendas, 'vok' => $vok, 'aj' => $aj, 'cli' => $cli, 'ex' => $ex, 'hev' => $hev]);
+             'fil' => $fil, 'prod' => $prod, 'vendas' => $vendas, 'vok' => $vok, 'aj' => $aj, 'cli' => $cli, 'ex' => $ex, 'hev' => $hev, 'kpiVendas' => $kpi]);
     case 'cfg':
         saveCfg($db, $in); out(['ok' => 1]);
     case 'fil':
@@ -325,7 +334,12 @@ try {
         $vid = (int) $db->lastInsertId();
         $st = $db->prepare('INSERT INTO venda_itens (venda_id, produto_id, produto_nome, qtd, preco_unit) VALUES (?,?,?,?,?)');
         foreach ($price as [$pid, $q, $p]) $st->execute([$vid, $pid, $names[$pid], $q, $p]);
-        $db->commit(); out(['id' => $vid]);
+        $db->commit();
+        $total = 0.0; foreach ($price as [, $q, $p]) $total += (float) $q * (float) $p;
+        $db->prepare("INSERT INTO kpi_vendas_dia (data, valor_vendas, qtd_vendas) VALUES (?, ?, 1)
+            ON DUPLICATE KEY UPDATE valor_vendas = valor_vendas + ?, qtd_vendas = qtd_vendas + 1")
+            ->execute([$dt, $total, $total]);
+        out(['id' => $vid]);
     case 'ajuste': // ajuste de estoque de um lote: data, quantidade (+/-) e motivo obrigatorios
         $pid = (int) ($in['pid'] ?? 0); $q = (int) ($in['q'] ?? 0); $dt = dataOk($in['dt'] ?? ''); $m = s($in['m'] ?? '', 255);
         if ($pid <= 0 || $q === 0 || abs($q) > 1000000 || !$dt) out(['erro' => 'Informe a data e uma quantidade diferente de zero.'], 422);
@@ -401,6 +415,8 @@ try {
             $db->beginTransaction();
             $db->prepare('INSERT INTO historico_exclusoes_vendas (venda_id,tipo,cliente,data_operacao,itens_json,motivo) VALUES (?,?,?,?,?,?)')
                 ->execute([$id, $cv['tipo'], $cv['cliente'], $cv['data_operacao'], json_encode($itens, JSON_UNESCAPED_UNICODE), $m]);
+            $totalExcluido = 0.0; foreach ($itens as $it) $totalExcluido += (float) $it['q'] * (float) $it['p'];
+            ajusteKpiVendaDia($db, $cv['data_operacao'], -$totalExcluido, -count($itens));
             $db->prepare('DELETE FROM vendas WHERE id=?')->execute([$id]);
             $db->commit();
             out(['ok' => 1]);
@@ -418,6 +434,10 @@ try {
             $db->prepare("UPDATE vendas SET tipo='venda' WHERE id=? AND tipo='consignacao' AND status='ativa'")->execute([$id]);
         }
         elseif ($op === 'devolver') {
+            $st = $db->prepare('SELECT data_operacao FROM vendas WHERE id=?'); $st->execute([$id]); $dv = $st->fetch();
+            $totalDev = 0.0; $qtdDev = 0;
+            foreach ($db->query('SELECT qtd,preco_unit FROM venda_itens WHERE venda_id='.$id) as $r) { $totalDev += (float) $r['qtd'] * (float) $r['preco_unit']; $qtdDev += (int) $r['qtd']; }
+            ajusteKpiVendaDia($db, $dv['data_operacao'], -$totalDev, -$qtdDev);
             $db->prepare("UPDATE vendas SET status='devolvida' WHERE id=? AND tipo='consignacao' AND status='ativa'")->execute([$id]);
         }
         elseif ($op === 'converter_parcial') {
@@ -458,15 +478,19 @@ try {
             $itens = $in['itens'] ?? [];
             if (!is_array($itens) || !$itens) out(['erro' => 'Informe ao menos um item para devolver.'], 422);
             $db->beginTransaction();
+            $st = $db->prepare('SELECT data_operacao FROM vendas WHERE id=?'); $st->execute([$id]); $dv = $st->fetch();
             $curItensMap = [];
             foreach ($db->query('SELECT id,qtd FROM venda_itens WHERE venda_id='.$id) as $r) {
                 $curItensMap[(int)$r['id']] = (int)$r['qtd'];
             }
-            $totalDevolvido = 0;
+            $totalDevolvido = 0; $totalDevolvidoValor = 0.0; $qtdDevolvida = 0;
             foreach ($itens as $ii) {
                 $iiid = (int) ($ii['id'] ?? 0); $iiq = (int) n($ii['q'] ?? 0, 1000000);
                 if (!$iiid || !$iiq || !isset($curItensMap[$iiid])) continue;
                 if ($iiq > $curItensMap[$iiid]) { $db->rollBack(); out(['erro' => 'Quantidade excede o disponível na consignação para o item #'.$iiid.'.'], 409); }
+                $spr = $db->prepare('SELECT preco_unit FROM venda_itens WHERE id=?'); $spr->execute([$iiid]); $rpr = $spr->fetch();
+                $totalDevolvidoValor += (float) ($rpr['preco_unit'] ?? 0) * (float) $iiq;
+                $qtdDevolvida += (int) $iiq;
                 if ($iiq >= $curItensMap[$iiid]) {
                     $db->prepare('DELETE FROM venda_itens WHERE id='.$iiid)->execute();
                 } else {
@@ -475,6 +499,7 @@ try {
                 $totalDevolvido++;
             }
             if ($totalDevolvido === 0) { $db->rollBack(); out(['erro' => 'Nenhum item válido para devolução.'], 422); }
+            ajusteKpiVendaDia($db, $dv['data_operacao'], -$totalDevolvidoValor, -$qtdDevolvida);
             $st = $db->prepare('SELECT COUNT(*) FROM venda_itens WHERE venda_id='.$id); $st->execute();
             if ((int) $st->fetchColumn() === 0) {
                 $db->prepare("UPDATE vendas SET status='devolvida' WHERE id=".$id)->execute();

@@ -10,6 +10,7 @@
   --error: #b71c1c;
   --warning: #e65100;
   --card-bg: #ffffff;
+  --card-hover: #f7f7f7;
   --input-bg: #fff8e1;
   --calc-bg: #f5f5f5;
   --overlay: rgba(0, 0, 0, 0.55);
@@ -29,6 +30,7 @@
   --error: #ef5350;
   --warning: #ffb74d;
   --card-bg: #252525;
+  --card-hover: #333333;
   --input-bg: #333333;
   --calc-bg: #2a2a2a;
   --overlay: rgba(0, 0, 0, 0.75);
@@ -159,6 +161,18 @@ h2 {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+.kpi-clickable {
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+.kpi-clickable:hover {
+  background: var(--card-hover);
+  transform: translateY(-2px);
+}
+.kpi-clickable:active {
+  transform: translateY(0);
 }
 
 .k2i {
