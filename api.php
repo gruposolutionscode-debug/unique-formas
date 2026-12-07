@@ -45,7 +45,7 @@ function loadVendas($db) {
         $its = [];
         foreach ($db->query('SELECT * FROM venda_itens ORDER BY id')->fetchAll() as $r)
             $its[$r['venda_id']][] = ['id' => (int) $r['id'], 'pid' => $r['produto_id'] === null ? null : (int) $r['produto_id'], 'n' => $r['produto_nome'], 'q' => (int) $r['qtd'], 'p' => (float) $r['preco_unit']];
-        $v = array_map(fn($r) => ['id' => (int) $r['id'], 't' => $r['tipo'], 'st' => $r['status'], 'cid' => $r['cliente_id'] === null ? null : (int) $r['cliente_id'], 'cl' => $r['cliente'], 'dt' => $r['data_operacao'], 'obs' => $r['obs'], 'it' => $its[$r['id']] ?? []],
+        $v = array_map(fn($r) => ['id' => (int) $r['id'], 't' => $r['tipo'], 'st' => $r['status'], 'cid' => $r['cliente_id'] === null ? null : (int) $r['cliente_id'], 'cl' => $r['cliente'], 'dt' => $r['data_operacao'], 'obs' => $r['obs'], 'fp' => $r['forma_pagamento'] ?? '', 'it' => $its[$r['id']] ?? []],
             $db->query('SELECT * FROM vendas ORDER BY data_operacao DESC, id DESC')->fetchAll());
         return [$v, true];
     } catch (PDOException $e) { return [[], false]; }
@@ -74,6 +74,8 @@ function ensureSchema($db) {
         foreach (VENDAS_DDL as $q) $db->exec($q);
         if (!$db->query("SHOW COLUMNS FROM vendas LIKE 'cliente_id'")->fetch())
             $db->exec("ALTER TABLE vendas ADD COLUMN cliente_id INT UNSIGNED NULL AFTER status, ADD KEY idx_vcid (cliente_id), ADD CONSTRAINT fk_v_cli FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE SET NULL");
+        if (!$db->query("SHOW COLUMNS FROM vendas LIKE 'forma_pagamento'")->fetch())
+            $db->exec("ALTER TABLE vendas ADD COLUMN forma_pagamento VARCHAR(60) NOT NULL DEFAULT '' AFTER obs");
         if (!$db->query("SHOW COLUMNS FROM produtos LIKE 'codigo'")->fetch())
             $db->exec("ALTER TABLE produtos ADD COLUMN codigo VARCHAR(12) NOT NULL DEFAULT '' AFTER id, ADD KEY idx_codigo (codigo)");
         $rows = $db->query("SELECT id, nome FROM produtos WHERE codigo='' ORDER BY id")->fetchAll();
@@ -96,6 +98,7 @@ function ensureSchema($db) {
         $db->exec(EXCLUSOES_DDL);
         $db->exec(HIST_EXC_VENDAS_DDL);
         $db->exec("CREATE TABLE IF NOT EXISTS kpi_vendas_dia (data DATE NOT NULL PRIMARY KEY, valor_vendas DECIMAL(10,2) NOT NULL DEFAULT 0.00, qtd_vendas INT UNSIGNED NOT NULL DEFAULT 0) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        $db->exec("CREATE TABLE IF NOT EXISTS formas_pagamento (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, nome VARCHAR(60) NOT NULL, ativo TINYINT(1) NOT NULL DEFAULT 1, KEY idx_fp_ativo (ativo)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         // Produtos compostos / kits
         if (!$db->query("SHOW COLUMNS FROM produtos LIKE 'tipo'")->fetch())
             $db->exec("ALTER TABLE produtos ADD COLUMN tipo ENUM('simples','composto') DEFAULT 'simples' AFTER codigo, ADD COLUMN custo_adicional DECIMAL(10,2) DEFAULT 0.00 AFTER tipo, ADD COLUMN tipo_baixa ENUM('montagem','kit_virtual') DEFAULT 'kit_virtual' AFTER custo_adicional, ADD KEY idx_tipo (tipo)");
@@ -195,6 +198,7 @@ try {
         try { $ex = array_map(fn($r) => ['id' => (int) $r['id'], 'cod' => $r['codigo'], 'n' => $r['nome'], 'q' => (int) $r['qtd'], 'dt' => $r['data_impressao'] ?? '', 'v' => (int) $r['vendas_qtd'], 'm' => $r['motivo'], 'at' => substr((string) $r['excluido_em'], 0, 10)], $db->query('SELECT * FROM exclusoes ORDER BY id DESC LIMIT 200')->fetchAll()); } catch (PDOException $e) { $ex = []; }
         try { $hev = array_map(fn($r) => ['id' => (int) $r['id'], 'vid' => (int) $r['venda_id'], 't' => $r['tipo'], 'cl' => $r['cliente'], 'dt' => $r['data_operacao'] ?? '', 'it' => json_decode($r['itens_json'] ?? '[]', true) ?? [], 'm' => $r['motivo'], 'at' => substr((string) $r['excluido_em'], 0, 10)], $db->query('SELECT * FROM historico_exclusoes_vendas ORDER BY id DESC LIMIT 200')->fetchAll()); } catch (PDOException $e) { $hev = []; }
         try { $kpi = array_map(fn($r) => ['data' => $r['data'], 'valor' => (float) $r['valor_vendas'], 'qtd' => (int) $r['qtd_vendas']], $db->query('SELECT * FROM kpi_vendas_dia WHERE data >= DATE_SUB(CURDATE(), INTERVAL 30 DAY) ORDER BY data')->fetchAll()); } catch (PDOException $e) { $kpi = []; }
+        try { $fp = array_map(fn($r) => ['id' => (int) $r['id'], 'n' => $r['nome'], 'a' => (int) $r['ativo']], $db->query('SELECT * FROM formas_pagamento ORDER BY nome')->fetchAll()); } catch (PDOException $e) { $fp = []; }
         $c = $db->query('SELECT * FROM configuracao WHERE id=1')->fetch() ?: ['energia_dia' => 7, 'deprec_dia' => 15, 'taxa_venda' => 0, 'margem_alvo' => 50, 'margem_min' => 30, 'energia_mensal' => 0];
         $fil = array_map(fn($r) => ['n' => $r['nome'], 'p' => (float) $r['preco_kg'], 'c' => $r['cor'] ?? '#f57c00', 'cn' => $r['nome_cor'] ?? ''], $db->query('SELECT nome, preco_kg, cor, nome_cor FROM filamentos ORDER BY id')->fetchAll());
         $prod = array_map(fn($r) => ['id' => (int) $r['id'], 'cod' => $r['codigo'] ?? '', 'cr' => substr((string) $r['criado_em'], 0, 10), 'dt' => $r['data_impressao'] ?? '', 'n' => $r['nome'], 'f' => $r['filamento'],
@@ -208,7 +212,7 @@ try {
         foreach ($prod as &$p) $p['comp'] = $comp[$p['cod']] ?? [];
         unset($p);
         out(['cfg' => ['ed' => (float) $c['energia_dia'], 'dd' => (float) $c['deprec_dia'], 'tx' => (float) $c['taxa_venda'], 'ma' => (float) $c['margem_alvo'], 'mm' => (float) $c['margem_min'], 'em' => (float) ($c['energia_mensal'] ?? 0)],
-             'fil' => $fil, 'prod' => $prod, 'vendas' => $vendas, 'vok' => $vok, 'aj' => $aj, 'cli' => $cli, 'ex' => $ex, 'hev' => $hev, 'kpiVendas' => $kpi]);
+             'fil' => $fil, 'prod' => $prod, 'vendas' => $vendas, 'vok' => $vok, 'aj' => $aj, 'cli' => $cli, 'ex' => $ex, 'hev' => $hev, 'kpiVendas' => $kpi, 'fp' => $fp]);
     case 'cfg':
         saveCfg($db, $in); out(['ok' => 1]);
     case 'fil':
@@ -217,6 +221,25 @@ try {
         if (!empty($in['ren']) && count($in['ren']) == 2)
             $db->prepare('UPDATE produtos SET filamento=? WHERE filamento=?')->execute([s($in['ren'][1], 60), s($in['ren'][0], 60)]);
         $db->commit(); out(['ok' => 1]);
+    case 'fp': // gerenciar formas de pagamento: salvar (criar/editar) e excluir
+        $op = $in['op'] ?? '';
+        if ($op === 'excluir') {
+            $id = (int) ($in['id'] ?? 0);
+            if ($id <= 0) out(['erro' => 'Informe o id da forma de pagamento.'], 422);
+            $db->prepare('DELETE FROM formas_pagamento WHERE id=?')->execute([$id]);
+            out(['ok' => 1]);
+        }
+        // salvar: criar ou editar
+        $id  = (int) ($in['id'] ?? 0);
+        $nm  = s($in['n'] ?? '', 60);
+        $at  = (int) ($in['a'] ?? 1);
+        if ($nm === '') out(['erro' => 'Informe o nome da forma de pagamento.'], 422);
+        if ($id > 0) {
+            $db->prepare('UPDATE formas_pagamento SET nome=?, ativo=? WHERE id=?')->execute([$nm, $at, $id]);
+            out(['ok' => 1, 'id' => $id]);
+        }
+        $db->prepare('INSERT INTO formas_pagamento (nome, ativo) VALUES (?,?)')->execute([$nm, $at]);
+        out(['ok' => 1, 'id' => (int) $db->lastInsertId()]);
     case 'prod':
         $v = prodVals($in); $id = (int) ($in['id'] ?? 0);
         $comp = is_array($in['comp'] ?? null) ? $in['comp'] : [];
@@ -330,7 +353,7 @@ try {
             $names[$pid] = $k['nome'];
             $price[] = [$pid, $k['q'], $k['p']];
         }
-        $db->prepare('INSERT INTO vendas (tipo, cliente_id, cliente, data_operacao, obs) VALUES (?,?,?,?,?)')->execute([$t, $cid ?: null, $cl, $dt, s($in['obs'] ?? '', 255)]);
+        $db->prepare('INSERT INTO vendas (tipo, cliente_id, cliente, data_operacao, obs, forma_pagamento) VALUES (?,?,?,?,?,?)')->execute([$t, $cid ?: null, $cl, $dt, s($in['obs'] ?? '', 255), $t==='venda' ? s($in['forma_pagamento'] ?? '', 60) : '']);
         $vid = (int) $db->lastInsertId();
         $st = $db->prepare('INSERT INTO venda_itens (venda_id, produto_id, produto_nome, qtd, preco_unit) VALUES (?,?,?,?,?)');
         foreach ($price as [$pid, $q, $p]) $st->execute([$vid, $pid, $names[$pid], $q, $p]);
