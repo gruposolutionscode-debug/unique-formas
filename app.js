@@ -76,7 +76,7 @@ function abrirRecuperar(){
   el.innerHTML='<div class="modal-conteudo"><h3>Redefinição de senha</h3><p>Informe seu usuário ou e-mail. O administrador será notificado e poderá redefinir sua senha em Configurações › Usuários e Permissões.</p><div class="fbar"><div class="fq"><label>Usuário ou e-mail <input type="text" id="rusu" placeholder="seu usuário ou e-mail"></label></div></div><div class="modal-botoes"><button class="b" id="rsolicitar">Solicitar redefinição</button> <button class="g" id="rfechar">Fechar</button></div><span id="rmsg"></span></div>';
   el.style.display='block';
   document.getElementById('rfechar').onclick=function(){el.style.display='none';};
-  document.getElementById('rsolicitar').onclick=function async(){
+  document.getElementById('rsolicitar').onclick=async function(){
     var usu=document.getElementById('rusu').value.trim();var msg=document.getElementById('rmsg');
     if(!usu){msg.textContent='Informe o usuário ou e-mail.';return;}
     api('usuarios',{op:'recuperar',usuario:usu}).then(function(){msg.textContent='Solicitação registrada. O administrador será notificado.';}).catch(function(x){msg.textContent=x.message;});
@@ -923,7 +923,7 @@ function abrirUsuarioModal(id){
   <div class="modal-botoes"><button class="b" id="usSalvar">${ed?'Salvar':'Criar'}</button> <button class="g" id="usFechar">Fechar</button></div><span id="usMsg"></span></div>`;
   el.style.display='block';
   document.getElementById('usFechar').onclick=function(){document.getElementById('modal').style.display='none';};
-  document.getElementById('usSalvar').onclick=function async(){
+  document.getElementById('usSalvar').onclick=async function(){
     const nome=document.getElementById('usNome').value.trim(),email=document.getElementById('usEmail').value.trim(),usuario=document.getElementById('usUsuario').value.trim();
     const nivel=+document.getElementById('usNivel').value,ativo=+document.getElementById('usAtivo').value;
     const msg=document.getElementById('usMsg');msg.textContent='';
@@ -970,7 +970,7 @@ function abrirNivelModal(id){
   <div class="modal-botoes"><button class="b" id="nvSalvar">${ed?'Salvar':'Criar'}</button> <button class="g" id="nvFechar">Fechar</button></div><span id="nvMsg"></span></div>`;
   el.style.display='block';
   document.getElementById('nvFechar').onclick=function(){document.getElementById('modal').style.display='none';};
-  document.getElementById('nvSalvar').onclick=function async(){
+  document.getElementById('nvSalvar').onclick=async function(){
     const nome=document.getElementById('nvNome').value.trim(),desc=document.getElementById('nvDesc').value.trim();const msg=document.getElementById('nvMsg');msg.textContent='';
     if(!nome)return msg.textContent='Informe o nome do nível.';
     try{
@@ -991,7 +991,7 @@ function renderPermissoes(w){
   const niv=(S.niveis||[]).map(n=>`<option value="${n.id}">${esc(n.nome)}</option>`).join('');
   w.innerHTML=`<div class="fbar" style="margin-top:10px"><div class="fq" style="flex:1 1 300px"><label>Nível de acesso<select id="pmNivel">${niv}</select></label></div></div>
   <div id="pmWrap"></div>`;
-  document.getElementById('pmNivel').onchange=function async(){await carregarPermissoes(+this.value);};
+  document.getElementById('pmNivel').onchange=async function(){await carregarPermissoes(+this.value);};
   if(S.niveis&&S.niveis.length){carregarPermissoes(+S.niveis[0].id);}
 }
 async function carregarPermissoes(nivel){
@@ -1002,7 +1002,8 @@ async function carregarPermissoes(nivel){
   w.innerHTML=`<table class="rt usuarios"><tr><th>Módulo</th><th>Visualizar</th><th>Criar</th><th>Editar</th><th>Excluir</th></tr>
   ${modulos.map(m=>`<tr><td class="l"><b>${rotulo[m]||m}</b></td><td class="c"><label><input type="checkbox" data-pm="${m}" data-op="ver" ${perms[m]&&perms[m].ver?'checked':''}></label></td><td class="c"><label><input type="checkbox" data-pm="${m}" data-op="criar" ${perms[m]&&perms[m].criar?'checked':''}></label></td><td class="c"><label><input type="checkbox" data-pm="${m}" data-op="editar" ${perms[m]&&perms[m].editar?'checked':''}></label></td><td class="c"><label><input type="checkbox" data-pm="${m}" data-op="excluir" ${perms[m]&&perms[m].excluir?'checked':''}></label></td></tr>`).join('')}</table>
   <div class="fbar" style="margin-top:10px"><button class="b" id="pmSalvar">Salvar permissões</button></div>`;
-  document.getElementById('pmSalvar').onclick=function async(){
+  }catch(e){w.innerHTML='<p class="hint">Não foi possível carregar as permissões.</p>';}
+  document.getElementById('pmSalvar').onclick=async function(){
     const sel=document.getElementById('pmNivel').value;const lista=[];
     document.querySelectorAll('#pmWrap input[data-pm]').forEach(cb=>{lista.push({modulo:cb.dataset.pm,[cb.dataset.op]:cb.checked?1:0});});
     try{api('permissoes',{op:'salvar',nivel_id:+sel,permissoes:lista}).then(async()=>{notify('Permissões salvas.','sucesso');await carregarPermissoes(+sel);}).catch(x=>notify(x.message));}catch(e){}
@@ -1018,9 +1019,17 @@ function renderLog(w){
 async function carregarLog(){
   const w=document.getElementById('logWrap');if(!w)return;
   const q=document.getElementById('logQ').value.trim();
-  try{const d=await api('log-atividades',{op:'listar',q});let rows=d.data||[];if(q){const t=norm(q);rows=rows.filter(r=>norm(r.usuario_nome+' '+r.acao+' '+r.detalhe).includes(t));}
-  w.innerHTML=rows.length?`<table class="rt usuarios"><tr><th>Usuário</th><th>Ação</th><th>Detalhe</th><th>IP</th><th>Data</th></tr>
-  ${rows.map(r=>`<tr><td class="l">${esc(r.usuario_nome)}</td><td class="l">${esc(r.acao)}</td><td class="l">${esc(r.detalhe)}</td><td class="l">${esc(r.ip)}</td><td class="l">${r.criado_em}</td></tr>`).join('')}</table>`:`<p class="hint">Sem atividades registradas.</p>`};}catch(e){w.innerHTML='<p class="hint">Não foi possível carregar o log.</p>';}
+  try{
+    const d=await api('log-atividades',{op:'listar',q});
+    let rows=d.data||[];
+    if(q){const t=norm(q);rows=rows.filter(r=>norm(r.usuario_nome+' '+r.acao+' '+r.detalhe).includes(t));}
+    if(rows.length){
+      w.innerHTML=`<table class="rt usuarios"><tr><th>Usuário</th><th>Ação</th><th>Detalhe</th><th>IP</th><th>Data</th></tr>
+      ${rows.map(r=>`<tr><td class="l">${esc(r.usuario_nome)}</td><td class="l">${esc(r.acao)}</td><td class="l">${esc(r.detalhe)}</td><td class="l">${esc(r.ip)}</td><td class="l">${r.criado_em}</td></tr>`).join('')}</table>`;
+    } else {
+      w.innerHTML='<p class="hint">Sem atividades registradas.</p>';
+    }
+  }catch(e){w.innerHTML='<p class="hint">Não foi possível carregar o log.</p>';}
 }
 function render(){
   const y=scrollY;
