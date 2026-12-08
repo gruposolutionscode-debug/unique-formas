@@ -495,6 +495,53 @@ function pdfVenda(v){
   a.download=(tArq)+'_'+vnum(v)+'_'+(norm(v.cl).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'cliente')+'.pdf';
   document.body.appendChild(a);a.click();a.remove();
 }
+function pdfConsignado(c){
+  const cp=x=>String(x).replace(/ /g,' ').replace(/[—–]/g,'-').replace(/[’‘]/g,"'").replace(/[“”]/g,'"').replace(/[^\x20-\xFF]/g,'?');
+  const pe=x=>cp(x).replace(/[\\()]/g,'\\$&');
+  const W={' ':278,',':278,'.':278,'-':333,'R':722,'$':556,'x':500};
+  const wd=(x,z,b)=>[...cp(x)].reduce((a,c)=>a+(W[c]||(/[0-9]/.test(c)?556:/[A-Z]/.test(c)?(b?740:690):(b?570:520))),0)*z/1000;
+  const fit=(x,max,z)=>{x=cp(x);while(wd(x,z)>max&&x.length>1)x=x.slice(0,-1);return x};
+  const OR='0.96 0.486 0',pages=[];let c2='',y=0;
+  const cs=k=>k.trim().split(/\s+/).length==1?k+' g':k+' rg';
+  const T=(x,yy,x2,z=10,b=0,col='0',al='l')=>{const w=wd(x2,z,b);if(al=='r')x-=w;if(al=='c')x-=w/2;c2+=`${cs(col)} BT /F${b?2:1} ${z} Tf ${x.toFixed(1)} ${yy.toFixed(1)} Td (${pe(x2)}) Tj ET\n`};
+  const R=(x,yy,w,h,col)=>{c2+=`${cs(col)} ${x} ${yy} ${w} ${h} re f\n`};
+  const L=(x1,yy,x2,col='0.8 G')=>{c2+=`${col} 0.6 w ${x1} ${yy} m ${x2} ${yy} l S\n`};
+  const np=()=>{if(c2)pages.push(c2);c2='';y=792;};
+  np();R(0,772,595,70,'0.12');R(0,768,595,4,OR);
+  T(40,797,'UNIQUE FORMAS',20,1,'1');T(555,799,'COMPROVANTE DE CONSIGNADO',11,1,'1','r');T(555,783,'Nº '+c.numero,10,0,'1','r');
+  y=740;T(40,y,'Cliente:',11,1);T(92,y,fit(c.cliente_nome||'-',330,11),11);T(555,y,'Data: '+fmtD(c.data_criacao),11,1,'0','r');
+  y-=18;T(40,y,'Status:',11,1);T(98,y,c.status||'ativo',11);
+  y-=18;T(40,y,'Valor total:',11,1);T(92,y,brl(c.valor_total||0),11);
+  y-=18;T(40,y,'Valor vendido:',11,1);T(92,y,brl(c.valor_vendido||0),11);
+  y-=18;T(40,y,'Pendente:',11,1);T(92,y,brl((c.valor_total||0)-(c.valor_vendido||0)),11);
+  y-=30;
+  const head=()=>{R(40,y-6,515,22,OR);T(48,y,'Produto',10,1,'1');T(390,y,'Entregue',10,1,'1','r');T(450,y,'Vendido',10,1,'1','r');T(505,y,'Restante',10,1,'1','r');T(548,y,'Subtotal',10,1,'1','r');y-=26};
+  head();
+  (c.itens||[]).forEach((i,k)=>{
+    if(y<110){np();head()}
+    if(k%2==0)R(40,y-6,515,20,'0.96');
+    T(48,y,fit(i.produto_nome||i.n||'',325,10),10);T(390,y,String(i.qtd_entregue||0),10,0,'0','r');T(450,y,String(i.qtd_vendida||0),10,0,'0','r');T(505,y,String((i.qtd_entregue||0)-(i.qtd_vendida||0)),10,0,'0','r');T(548,y,brl(i.subtotal||0),10,0,'0','r');y-=20;
+  });
+  L(40,y+8,555,'0.5 G');y-=14;T(548,y,'TOTAL VENDIDO: '+brl(c.valor_vendido||0),14,1,'0','r');y-=34;
+  if(y<170){np()}
+  T(40,y,'Link do cliente:',11,1);T(98,y,'consignado_cliente.php?token='+(c.token||''),10,0,'0');
+  pages.push(c2);
+  const pg=pages.map((p,k)=>p+`0.5 g BT /F1 8 Tf 40 24 Td (${pe('Documento gerado pelo sistema Custos Unique Formas · página '+(k+1)+'/'+pages.length)}) Tj ET\n`);
+  let out='%PDF-1.4\n',off=[];
+  const put=(n,body)=>{off[n]=out.length;out+=n+' 0 obj\n'+body+'\nendobj\n'};
+  put(1,'<< /Type /Catalog /Pages 2 0 R >>');
+  put(2,`<< /Type /Pages /Kids [${pg.map((_,k)=>(5+2*k)+' 0 R').join(' ')}] /Count ${pg.length} >>`);
+  put(3,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+  put(4,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+  pg.forEach((p,k)=>{put(5+2*k,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${6+2*k} 0 R >>`);put(6+2*k,`<< /Length ${p.length} >>\nstream\n${p}endstream`)});
+  const n=4+2*pg.length,xr=out.length;
+  out+=`xref\n0 ${n+1}\n0000000000 65535 f \n`+Array.from({length:n},(_,i)=>String(off[i+1]).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${n+1} /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF`;
+  const bytes=new Uint8Array(out.length);for(let i=0;i<out.length;i++)bytes[i]=out.charCodeAt(i)&255;
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
+  const clienteSlug=norm(c.cliente_nome||'cliente').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+  a.download='consignado_'+c.numero+'_'+clienteSlug+'.pdf';
+  document.body.appendChild(a);a.click();a.remove();
+}
 const fmtD=d=>d?d.split('-').reverse().join('/'):'';
 function buscaSim(v){
   const el=document.getElementById('sres'),terms=norm(v).split(/\s+/).filter(Boolean);
@@ -1151,7 +1198,7 @@ document.addEventListener('click',async e=>{
   const t=e.target,d=t.dataset;
   if(d.cpp){const p=S.prod.find(x=>x.id==+d.cpp);if(p){document.getElementById('cprod').value=p.n;document.getElementById('cqtd').value='1';document.getElementById('cpu').value=p.v;document.getElementById('cres').innerHTML='';}return}
   if(d.cdet){const c=CONS.consignados.find(x=>x.id==+d.cdet);if(c){try{const dd=await api('consignado',{op:'detalhar',id:c.id});openConsignadoModalDetalhe(dd.consignado)}catch(x){notify(x.message)}}return}
-  if(d.cpdf){const a=document.createElement('a');a.href='consignado_pdf.php?id='+d.cpdf;a.target='_blank';a.click();return}
+  if(d.cpdf){const cc=CONS.consignados.find(x=>x.id==+d.cpdf);if(cc){try{const dd=await api('consignado',{op:'detalhar',id:cc.id});pdfConsignado(dd.consignado||cc)}catch(x){pdfConsignado(cc)}}return}
   if(d.cqr){const c=CONS.consignados.find(x=>x.id==+d.cqr);if(c)openQrModal(c.numero,c.token);return}
   if(d.cid){openConsignadoModal(+d.cid);return}
   if(d.cnread){try{await api('consignado',{op:'marcar_lida',id:+d.cnread});await carregarConsignados();render()}catch(x){notify(x.message)}return}
@@ -1169,7 +1216,7 @@ function openConsignadoModalDetalhe(c){
   m.style.display='flex';
   document.getElementById('cdclose').onclick=()=>{m.style.display='none';m.innerHTML='';render();};
   document.getElementById('cdqr').onclick=()=>{openQrModal(c.numero,c.token);};
-  document.getElementById('cdpdf').onclick=()=>{const a=document.createElement('a');a.href='consignado_pdf.php?id='+c.id;a.target='_blank';a.click();m.style.display='none';m.innerHTML='';render();};
+  document.getElementById('cdpdf').onclick=()=>{pdfConsignado(c);m.style.display='none';m.innerHTML='';render();};
 }
 function openQrModal(numero,token){
   const m=document.getElementById('modal');
