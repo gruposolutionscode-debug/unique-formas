@@ -45,7 +45,7 @@ function loadVendas($db) {
         $its = [];
         foreach ($db->query('SELECT * FROM venda_itens ORDER BY id')->fetchAll() as $r)
             $its[$r['venda_id']][] = ['id' => (int) $r['id'], 'pid' => $r['produto_id'] === null ? null : (int) $r['produto_id'], 'n' => $r['produto_nome'], 'q' => (int) $r['qtd'], 'p' => (float) $r['preco_unit']];
-        $v = array_map(fn($r) => ['id' => (int) $r['id'], 't' => $r['tipo'], 'st' => $r['status'], 'cid' => $r['cliente_id'] === null ? null : (int) $r['cliente_id'], 'cl' => $r['cliente'], 'dt' => $r['data_operacao'], 'obs' => $r['obs'], 'fp' => $r['forma_pagamento'] ?? '', 'it' => $its[$r['id']] ?? []],
+        $v = array_map(fn($r) => ['id' => (int) $r['id'], 't' => $r['tipo'], 'st' => $r['status'], 'cid' => $r['cliente_id'] === null ? null : (int) $r['cliente_id'], 'cl' => $r['cliente'], 'dt' => $r['data_operacao'], 'obs' => $r['obs'], 'fp' => $r['forma_pagamento'] ?? '', 'cr' => $r['criado_em'], 'it' => $its[$r['id']] ?? []],
             $db->query('SELECT * FROM vendas ORDER BY data_operacao DESC, id DESC')->fetchAll());
         return [$v, true];
     } catch (PDOException $e) { return [[], false]; }
