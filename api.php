@@ -9,7 +9,17 @@ session_start();
 function out($d, $c = 200) { http_response_code($c); echo json_encode($d, JSON_UNESCAPED_UNICODE); exit; }
 
 $a  = $_GET['a'] ?? '';
-$in = json_decode(file_get_contents('php://input'), true) ?: [];
+$in = [];
+$raw = @file_get_contents('php://input');
+if ($raw !== false && $raw !== '') {
+    $decoded = json_decode($raw, true);
+    if (is_array($decoded)) $in = $decoded;
+}
+// Fallback para $_POST quando o corpo nao chega como JSON (ex.: alguns servidores
+// nao expõem php://input com Content-Type application/json)
+if (empty($in) && !empty($_POST)) {
+    $in = $_POST;
+}
 
 // Protecao contra requisicoes forjadas: todo POST precisa deste cabecalho (so o nosso site envia)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') !== 'fetch') out(['erro' => 'Requisição inválida'], 400);
