@@ -242,12 +242,14 @@ try {
              'fil' => $fil, 'prod' => $prod, 'vendas' => $vendas, 'vok' => $vok, 'aj' => $aj, 'cli' => $cli, 'ex' => $ex, 'hev' => $hev, 'kpiVendas' => $kpi, 'fp' => $fp]);
     case 'cfg':
         saveCfg($db, $in); out(['ok' => 1]);
-    case 'fil':
+    case 'fil': // salvar filamentos
         $db->beginTransaction();
-        saveFil($db, $in['fil'] ?? []);
+        $filIn = $in['fil'] ?? [];
+        saveFil($db, $filIn);
+        $filCount = count($filIn);
         if (!empty($in['ren']) && count($in['ren']) == 2)
             $db->prepare('UPDATE produtos SET filamento=? WHERE filamento=?')->execute([s($in['ren'][1], 60), s($in['ren'][0], 60)]);
-        $db->commit(); out(['ok' => 1]);
+        $db->commit(); out(['ok' => 1, 'debug' => ['fil_recebido' => $filCount, 'fil' => $filIn]]);
     case 'fp': // gerenciar formas de pagamento: salvar (criar/editar) e excluir
         $op = $in['op'] ?? '';
         if ($op === 'excluir') {
