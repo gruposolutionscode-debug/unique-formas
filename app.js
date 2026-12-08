@@ -67,6 +67,8 @@ function showLogin(){
   m.onclick=function(){const show=s.type==='password';s.type=show?'text':'password';m.textContent=show?'🙈':'👁️';};
   document.getElementById('lusu').focus();
   document.getElementById('lrecuperar').onclick=function(e){e.preventDefault();abrirRecuperar();};
+  document.getElementById('lusu').addEventListener('keydown',function(e){if(e.key==='Enter')document.getElementById('lsenha').focus();});
+  document.getElementById('lsenha').addEventListener('keydown',function(e){if(e.key==='Enter')document.getElementById('login').click();});
 }
 function abrirRecuperar(){
   var el=document.getElementById('modal');
@@ -79,8 +81,6 @@ function abrirRecuperar(){
     api('usuarios',{op:'recuperar',usuario:usu}).then(function(){msg.textContent='Solicitação registrada. O administrador será notificado.';}).catch(function(x){msg.textContent=x.message;});
   };
 }
-document.getElementById('lusu').addEventListener('keydown',function(e){if(e.key==='Enter')document.getElementById('lsenha').focus();});
-document.getElementById('lsenha').addEventListener('keydown',function(e){if(e.key==='Enter')document.getElementById('login').click();});
 async function boot(){
   aplicarTema();
   try{
