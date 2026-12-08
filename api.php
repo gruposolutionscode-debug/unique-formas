@@ -14,6 +14,7 @@ if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
 $csrf_token = $_SESSION['csrf_token'];
+$a = $_GET['a'] ?? '';
 
 // Lista de ações que só devem ser chamadas via POST com CSRF válido
 $csrfRequiredActions = [
@@ -30,6 +31,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($a, $csrfRequiredActions))
 }
 
 function out($d, $c = 200) { http_response_code($c); echo json_encode($d, JSON_UNESCAPED_UNICODE); exit; }
+
+// Conexão ao banco (necessária antes do rate-limit e de qualquer ação)
+try {
+    $db = new PDO('mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4', DB_USER, DB_PASS, [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::ATTR_EMULATE_PREPARES => false,
+    ]);
+} catch (PDOException $e) {
+    out(['erro' => 'Não consegui conectar ao banco. Confira os dados no config.php.'], 500);
+}
 
 // Rate limit para ações destrutivas (por IP + ação)
 $rateLimitActions = ['usuarios','reset','import','permissoes'];
@@ -63,7 +75,6 @@ if ($a === 'csrf-token') {
     out(['csrf_token' => $csrf_token]);
 }
 
-$a  = $_GET['a'] ?? '';
 $in = [];
 $raw = @file_get_contents('php://input');
 if ($raw !== false && $raw !== '') {
@@ -79,18 +90,6 @@ if (empty($in) && !empty($_POST)) {
 
 // Protecao contra requisicoes forjadas: todo POST precisa deste cabecalho (so o nosso site envia)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') !== 'fetch') out(['erro' => 'Requisição inválida'], 400);
-
-// Conecta ao banco ANTES de processar qualquer acao (incluindo login) para
-// garantir que as tabelas de autenticacao existam e $db esteja disponível.
-try {
-    $db = new PDO('mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4', DB_USER, DB_PASS, [
-        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-        PDO::ATTR_EMULATE_PREPARES => false,
-    ]);
-} catch (PDOException $e) {
-    out(['erro' => 'Não consegui conectar ao banco. Confira os dados no config.php.'], 500);
-}
 
 // Garante que as tabelas de auth existam antes de exigir sessao (evita deadlock)
 ensureAuthSchema($db);
