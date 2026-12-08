@@ -817,8 +817,15 @@ try {
         out(['ok' => 1]);
     // ===== Usuarios, níveis de acesso, permissoes, redefinicao de senha e log =====
     case 'usuarios': // CRUD e listagem de usuarios (RBAC)
-        requirePerm($db, 'usuarios', 'ver');
         $op = $in['op'] ?? 'listar';
+        if ($op === 'recuperar') { // solicitacao de redefinicao de senha: acessivel sem sessao
+            $usu = s($in['usuario'] ?? '', 120);
+            $st = $db->prepare('SELECT id FROM usuarios WHERE usuario=? OR email=? LIMIT 1'); $st->execute([$usu, $usu]); $r = $st->fetch();
+            if ($r) registrarLog($db, (int) $r['id'], 'senha_solicitar', 'Solicitou redefinicao de senha');
+            else registrarLog($db, null, 'senha_solicitar', 'Solicitou redefinicao de senha (usuario nao encontrado)');
+            out(['ok' => 1]);
+        }
+        requirePerm($db, 'usuarios', 'ver');
         if ($op === 'listar') {
             $q = s($in['q'] ?? '', 120);
             $nivel = (int) ($in['nivel_id'] ?? 0);

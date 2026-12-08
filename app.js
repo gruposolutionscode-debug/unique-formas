@@ -30,7 +30,10 @@ async function persist(g,i,ren){
     else if(g=='prod'){const p=S.prod[+i],r=await api('prod',p);p.id=r.id;if(r.cod)p.cod=r.cod}
   }catch(e){fail(e)}
 }
-async function carregar(){const loading=document.getElementById('loading');if(loading)loading.classList.add('visible');try{const d=await api('load');S.cfg=d.cfg;if(!S.cfg.em && S.cfg.ed)S.cfg.em=S.cfg.ed*30;S.fil=d.fil;S.prod=d.prod.sort((a,b)=>b.id-a.id);S.vendas=d.vendas||[];S.aj=d.aj||[];S.cli=d.cli||[];S.ex=d.ex||[];S.hev=d.hev||[];S.kpiVendas=d.kpiVendas||[];S.fp=d.fp||[];S.vok=d.vok!==false;const cc=S.cli.find(x=>x.id==V.cid);if(V.cid&&!cc)V.cid=0;else if(cc)V.cl=cc.n;render()}finally{if(loading)loading.classList.remove('visible');}}
+async function carregar(){const loading=document.getElementById('loading');if(loading)loading.classList.add('visible');try{const d=await api('load');S.cfg=d.cfg;if(!S.cfg.em && S.cfg.ed)S.cfg.em=S.cfg.ed*30;S.fil=d.fil;S.prod=d.prod.sort((a,b)=>b.id-a.id);S.vendas=d.vendas||[];S.aj=d.aj||[];S.cli=d.cli||[];S.ex=d.ex||[];S.hev=d.hev||[];S.kpiVendas=d.kpiVendas||[];S.fp=d.fp||[];S.vok=d.vok!==false;
+        try{S.usuarios=(await api('usuarios',{op:'listar',pagina:1})).data||[];}catch(e){S.usuarios=[];}
+        try{S.niveis=(await api('niveis-acesso',{op:'listar'})).data||[];}catch(e){S.niveis=[];}
+        const cc=S.cli.find(x=>x.id==V.cid);if(V.cid&&!cc)V.cid=0;else if(cc)V.cl=cc.n;render()}finally{if(loading)loading.classList.remove('visible');}}
 function showLogin(){
   document.getElementById('nav').innerHTML='';
   document.getElementById('app').innerHTML=''
@@ -847,7 +850,178 @@ function renderCli(){
   ${L.map(c=>`<tr><td class="l"><b>${esc(c.n)}</b></td><td class="l" style="white-space:normal">${esc(c.tel)||'-'}</td><td class="l">${esc(c.em)||'-'}</td><td class="l" style="white-space:normal;min-width:200px">${esc(c.end)||'-'}</td><td class="c">${S.vendas.filter(v=>v.cid==c.id).length}</td><td class="c" style="white-space:nowrap"><button class="sm" data-cedit="${c.id}">Editar</button><button class="sm" data-cdel="${c.id}">Excluir</button></td></tr>`).join('')}</table></div>`:'<p class="hint">Nenhum cliente encontrado.</p>';
   labelRT();
 }
-const TABS={painel:['Painel',painel],produtos:['Produtos',produtos],clientes:['Clientes',clientes],estoque:['Estoque',estoque],vendas:['Vendas',vendas],simulador:['Simulador',simulador],config:['Configurações',config]};
+let usuSubTab='listar',usuPagina=1,usuQ='',usuNivel=0,usuAtivo='';
+let usuEditId=0,nivEditId=0;
+function usuarios(){
+  return `<div class="card"><h2>Usuários e Permissões</h2>
+  <p class="hint">Gerencie usuários, níveis de acesso e permissões. As alterações valem imediatamente.</p>
+  <div class="fbar"><div class="fq" style="flex:1 1 260px"><label>Área<select id="usuSub">
+    <option value="listar">Usuários</option>
+    <option value="niveis">Níveis de acesso</option>
+    <option value="permissoes">Permissões</option>
+    <option value="log">Log de atividades</option>
+  </select></label></div></div>
+  <div id="usuWrap"></div></div>`;
+}
+function renderUsuarios(){
+  const w=document.getElementById('usuWrap');if(!w)return;
+  const el=document.getElementById('usuSub');if(el)usuSubTab=el.value;
+  if(usuSubTab==='listar')renderUsuariosList(w);
+  else if(usuSubTab==='niveis')renderNiveis(w);
+  else if(usuSubTab==='permissoes')renderPermissoes(w);
+  else renderLog(w);
+}
+function renderUsuariosList(w){
+  const terms=norm(usuQ).split(/\s+/).filter(Boolean);
+  let lista=S.usuarios||[];
+  lista=lista.filter(u=>terms.every(t=>norm(u.nome+' '+u.usuario+' '+u.email).includes(t)));
+  if(usuNivel>0)lista=lista.filter(u=>u.nivel_id==usuNivel);
+  if(usuAtivo!=='')lista=lista.filter(u=>u.ativo==(+usuAtivo));
+  const total=lista.length;
+  const ini=(usuPagina-1)*20,fim=ini+20;const page=lista.slice(ini,fim);
+  const niveis={};
+  (S.niveis||[]).forEach(n=>{niveis[n.id]=n.nome;});
+  const ativos=lista.filter(u=>u.ativo==1).length;
+  const inativos=total-ativos;
+  w.innerHTML=`
+  <div class="fbar" style="margin-top:10px">
+    <div class="fq" style="flex:1 1 300px"><label>Buscar<input id="usuQ" type="search" value="${esc(usuQ)}" placeholder="Nome, usuário ou e-mail"></label></div>
+    <div class="fq"><label>Nível<select id="usuFiltroNivel"><option value="">Todos</option>${Object.entries(niveis).map(([id,n])=>`<option value="${id}" ${usuNivel==+id?'selected':''}>${esc(n)}</option>`).join('')}</select></label></div>
+    <div class="fq"><label>Status<select id="usuFiltroAtivo"><option value="">Todos</option><option value="1" ${usuAtivo=='1'?'selected':''}>Ativo</option><option value="0" ${usuAtivo=='0'?'selected':''}>Inativo</option></select></label></div>
+  </div>
+  <div class="fbar" style="gap:6px">
+    <span class="badge ${ativos?'badge-ativo':'badge-inativo'}">${ativos} ativo(s)</span>
+    <span class="badge ${inativos?'badge-inativo':'badge-ativo'}">${inativos} inativo(s)</span>
+    <span class="badge">Total ${total}</span>
+    <button class="b" id="usuNovo">+ Novo usuário</button>
+  </div>
+  ${page.length?`<table class="rt usuarios"><tr><th>Nome</th><th>Usuário</th><th>E-mail</th><th>Nível</th><th>Status</th><th>Último acesso</th><th>Cadastro</th><th>Ações</th></tr>
+  ${page.map(u=>`<tr><td class="l"><b>${esc(u.nome)}</b></td><td class="l">${esc(u.usuario)}</td><td class="l">${esc(u.email)||'-'}</td><td class="l">${esc(niveis[u.nivel_id]||'-')}</td><td class="c"><span class="badge ${u.ativo==1?'badge-ativo':'badge-inativo'}">${u.ativo==1?'Ativo':'Inativo'}</span></td><td class="l">${u.ultimo_acesso||'-'}</td><td class="l">${u.criado_em||'-'}</td><td class="c" style="white-space:nowrap">
+    <button class="sm" data-uedit="${u.id}">Editar</button>
+    <button class="sm" data-ublock="${u.id}">${u.ativo==1?'Bloquear':'Desbloquear'}</button>
+    <button class="sm" data-uexcluir="${u.id}" style="color:var(--error)">Excluir</button>
+  </td></tr>`).join('')}</table>
+  <div style="margin-top:8px;display:flex;gap:6px;align-items:center">
+    <button class="sm" ${usuPagina<=1?'disabled':''} data-upag="${usuPagina-1}">Anterior</button>
+    <span class="hint">Página ${usuPagina} de ${Math.ceil(total/20)||1}</span>
+    <button class="sm" ${fim>=total?'disabled':''} data-upag="${usuPagina+1}">Próximo</button>
+  </div>`:`<p class="hint">Nenhum usuário encontrado.</p>`};
+  labelRT();
+}
+function abrirUsuarioModal(id){
+  usuEditId=id||0;
+  const ed=usuEditId>0;const u=(S.usuarios||[]).find(x=>x.id==usuEditId)||{};
+  const niveisOpt=(S.niveis||[]).map(n=>`<option value="${n.id}" ${ed&&u.nivel_id==n.id?'selected':''}>${esc(n.nome)}</option>`).join('');
+  const el=document.getElementById('modal');
+  el.innerHTML=`<div class="modal-conteudo"><h3>${ed?'Editar usuário':'Novo usuário'}</h3>
+  <div class="fbar"><div class="fq" style="flex:1 1 100%"><label>Nome completo <input type="text" id="usNome" value="${esc(ed?u.nome:'')}" maxlength="120"></label></div></div>
+  <div class="fbar"><div class="fq" style="flex:1 1 100%"><label>E-mail <input type="email" id="usEmail" value="${esc(ed?u.email:'')}" maxlength="150"></label></div></div>
+  <div class="fbar"><div class="fq" style="flex:1 1 100%"><label>Nome de usuário <input type="text" id="usUsuario" value="${esc(ed?u.usuario:'')}" maxlength="60"></label></div></div>
+  ${!ed?`<div class="fbar"><div class="fq" style="flex:1 1 100%"><label>Senha inicial <input type="password" id="usSenha" placeholder="Mínimo 6 caracteres"></label></div><div class="fq" style="flex:1 1 100%"><label>Confirmar senha <input type="password" id="usSenha2" placeholder="Repita a senha"></label></div></div>`:''}
+  <div class="fbar"><div class="fq" style="flex:1 1 100%"><label>Nível de acesso <select id="usNivel">${niveisOpt}</select></label></div></div>
+  <div class="fbar"><div class="fq"><label>Status<select id="usAtivo"><option value="1" ${ed&&u.ativo? 'selected':''}>Ativo</option><option value="0" ${ed&&!u.ativo?'selected':''}>Inativo</option></select></label></div></div>
+  <div class="modal-botoes"><button class="b" id="usSalvar">${ed?'Salvar':'Criar'}</button> <button class="g" id="usFechar">Fechar</button></div><span id="usMsg"></span></div>`;
+  el.style.display='block';
+  document.getElementById('usFechar').onclick=function(){document.getElementById('modal').style.display='none';};
+  document.getElementById('usSalvar').onclick=function async(){
+    const nome=document.getElementById('usNome').value.trim(),email=document.getElementById('usEmail').value.trim(),usuario=document.getElementById('usUsuario').value.trim();
+    const nivel=+document.getElementById('usNivel').value,ativo=+document.getElementById('usAtivo').value;
+    const msg=document.getElementById('usMsg');msg.textContent='';
+    if(!nome)return msg.textContent='Informe o nome.';
+    if(email!==''&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return msg.textContent='E-mail inválido.';
+    if(!usuario)return msg.textContent='Informe o nome de usuário.';
+    if(!ed){const s1=document.getElementById('usSenha').value,s2=document.getElementById('usSenha2').value;if(s1!==s2)return msg.textContent='Senha e confirmação não coincidem.';if(s1.length<6)return msg.textContent='A senha deve ter pelo menos 6 caracteres.';}
+    try{
+      if(ed){await api('usuarios',{op:'editar',id:usuEditId,nome,email,usuario,nivel,ativo});}
+      else {await api('usuarios',{op:'criar',nome,email,usuario,senha:document.getElementById('usSenha').value,confirma_senha:document.getElementById('usSenha2').value,nivel,ativo});}
+      document.getElementById('modal').style.display='none';await carregarUsuarios();notify(ed?'Usuário atualizado.':'Usuário criado.','sucesso');renderUsuarios();
+    }catch(x){msg.textContent=x.message;}
+  };
+}
+async function carregarUsuarios(){
+  try{const d=await api('usuarios',{op:'listar',q:usuQ,nivel_id:usuNivel,ativo:usuAtivo,pagina:usuPagina});S.usuarios=d.data||[];}catch(e){S.usuarios=[];}
+}
+function excluirUsuario(id){
+  const u=(S.usuarios||[]).find(x=>x.id==id);if(!u)return;
+  if(!confirm(`Excluir o usuário "${u.nome}"? Esta ação não pode ser desfeita.`))return;
+  try{api('usuarios',{op:'excluir',id}).then(async()=>{notify('Usuário excluído.','sucesso');await carregarUsuarios();renderUsuarios();}).catch(x=>notify(x.message));}catch(e){}
+}
+function bloquearUsuario(id,ativo){
+  const u=(S.usuarios||[]).find(x=>x.id==id);
+  if(!confirm((ativo?'Desbloquear':'Bloquear')+` o usuário "${esc(u.nome)}"?`))return;
+  try{api('usuarios',{op:ativo?'desbloquear':'bloquear',id}).then(async()=>{notify(ativo?'Usuário desbloqueado.':'Usuário bloqueado.','sucesso');await carregarUsuarios();renderUsuarios();}).catch(x=>notify(x.message));}catch(e){}
+}
+
+// ----- Níveis de acesso -----
+function renderNiveis(w){
+  w.innerHTML=`<div class="fbar" style="margin-top:10px;gap:6px"><button class="b" id="nivNovo">+ Novo nível</button></div>
+  <table class="rt usuarios"><tr><th>Nome</th><th>Descrição</th><th>Tipo</th><th>Ações</th></tr>
+  ${(S.niveis||[]).map(n=>`<tr><td class="l"><b>${esc(n.nome)}</b></td><td class="l">${esc(n.descricao)}</td><td class="c">${n.tipo_sistema==='sistema'?'Sistema':'Personalizado'}</td><td class="c" style="white-space:nowrap">
+    ${n.tipo_sistema==='sistema'?'<span class="hint">sistema</span>':`<button class="sm" data-nedit="${n.id}">Editar</button><button class="sm" data-nexcluir="${n.id}" style="color:var(--error)">Excluir</button>`}
+  </td></tr>`).join('')}</table>`;
+  labelRT();
+}
+function abrirNivelModal(id){
+  nivEditId=id||0;const ed=nivEditId>0;const n=(S.niveis||[]).find(x=>x.id==nivEditId)||{};
+  const el=document.getElementById('modal');
+  el.innerHTML=`<div class="modal-conteudo"><h3>${ed?'Editar nível':'Novo nível de acesso'}</h3>
+  <div class="fbar"><div class="fq" style="flex:1 1 100%"><label>Nome <input type="text" id="nvNome" value="${esc(ed?n.nome:'')}" maxlength="60"></label></div></div>
+  <div class="fbar"><div class="fq" style="flex:1 1 100%"><label>Descrição <input type="text" id="nvDesc" value="${esc(ed?n.descricao:'')}" maxlength="255"></label></div></div>
+  <div class="modal-botoes"><button class="b" id="nvSalvar">${ed?'Salvar':'Criar'}</button> <button class="g" id="nvFechar">Fechar</button></div><span id="nvMsg"></span></div>`;
+  el.style.display='block';
+  document.getElementById('nvFechar').onclick=function(){document.getElementById('modal').style.display='none';};
+  document.getElementById('nvSalvar').onclick=function async(){
+    const nome=document.getElementById('nvNome').value.trim(),desc=document.getElementById('nvDesc').value.trim();const msg=document.getElementById('nvMsg');msg.textContent='';
+    if(!nome)return msg.textContent='Informe o nome do nível.';
+    try{
+      if(ed){await api('niveis-acesso',{op:'editar',id:nivEditId,nome,descricao:desc});}
+      else {await api('niveis-acesso',{op:'criar',nome,descricao:desc});}
+      document.getElementById('modal').style.display='none';await carregarNiveis();notify(ed?'Nível atualizado.':'Nível criado.','sucesso');renderUsuarios();
+    }catch(x){msg.textContent=x.message;}
+  };
+}
+async function carregarNiveis(){try{const d=await api('niveis-acesso',{op:'listar'});S.niveis=d.data||[];}catch(e){S.niveis=[];}}
+function excluirNivel(id){
+  if(!confirm('Excluir este nível de acesso? Usuários vinculados impedirão a exclusão.'))return;
+  try{api('niveis-acesso',{op:'excluir',id}).then(async()=>{notify('Nível excluído.','sucesso');await carregarNiveis();renderUsuarios();}).catch(x=>notify(x.message));}catch(e){}
+}
+
+// ----- Permissões -----
+function renderPermissoes(w){
+  const niv=(S.niveis||[]).map(n=>`<option value="${n.id}">${esc(n.nome)}</option>`).join('');
+  w.innerHTML=`<div class="fbar" style="margin-top:10px"><div class="fq" style="flex:1 1 300px"><label>Nível de acesso<select id="pmNivel">${niv}</select></label></div></div>
+  <div id="pmWrap"></div>`;
+  document.getElementById('pmNivel').onchange=function async(){await carregarPermissoes(+this.value);};
+  if(S.niveis&&S.niveis.length){carregarPermissoes(+S.niveis[0].id);}
+}
+async function carregarPermissoes(nivel){
+  const w=document.getElementById('pmWrap');if(!w)return;
+  try{const d=await api('permissoes',{op:'listar',nivel_id:nivel});const perms={};(d.data||[]).forEach(p=>{perms[p.modulo]={ver:!!p.ver,criar:!!p.criar,editar:!!p.editar,excluir:!!p.excluir};});
+  const modulos=['dashboard','produtos','pedidos','clientes','estoque','producao','financeiro','relatorios','configuracoes','usuarios'];
+  const rotulo={dashboard:'Dashboard',produtos:'Produtos',pedidos:'Pedidos',clientes:'Clientes',estoque:'Estoque',producao:'Produção',financeiro:'Financeiro',relatorios:'Relatórios',configuracoes:'Configurações',usuarios:'Usuários'};
+  w.innerHTML=`<table class="rt usuarios"><tr><th>Módulo</th><th>Visualizar</th><th>Criar</th><th>Editar</th><th>Excluir</th></tr>
+  ${modulos.map(m=>`<tr><td class="l"><b>${rotulo[m]||m}</b></td><td class="c"><label><input type="checkbox" data-pm="${m}" data-op="ver" ${perms[m]&&perms[m].ver?'checked':''}></label></td><td class="c"><label><input type="checkbox" data-pm="${m}" data-op="criar" ${perms[m]&&perms[m].criar?'checked':''}></label></td><td class="c"><label><input type="checkbox" data-pm="${m}" data-op="editar" ${perms[m]&&perms[m].editar?'checked':''}></label></td><td class="c"><label><input type="checkbox" data-pm="${m}" data-op="excluir" ${perms[m]&&perms[m].excluir?'checked':''}></label></td></tr>`).join('')}</table>
+  <div class="fbar" style="margin-top:10px"><button class="b" id="pmSalvar">Salvar permissões</button></div>`;
+  document.getElementById('pmSalvar').onclick=function async(){
+    const sel=document.getElementById('pmNivel').value;const lista=[];
+    document.querySelectorAll('#pmWrap input[data-pm]').forEach(cb=>{lista.push({modulo:cb.dataset.pm,[cb.dataset.op]:cb.checked?1:0});});
+    try{api('permissoes',{op:'salvar',nivel_id:+sel,permissoes:lista}).then(async()=>{notify('Permissões salvas.','sucesso');await carregarPermissoes(+sel);}).catch(x=>notify(x.message));}catch(e){}
+  };
+}
+
+// ----- Log de atividades -----
+function renderLog(w){
+  w.innerHTML=`<div class="fbar" style="margin-top:10px"><div class="fq" style="flex:1 1 300px"><label>Buscar<input id="logQ" type="search" placeholder="Ação ou usuário"></label></div></div><div id="logWrap"></div>`;
+  document.getElementById('logQ').oninput=function(){carregarLog();};
+  carregarLog();
+}
+async function carregarLog(){
+  const w=document.getElementById('logWrap');if(!w)return;
+  const q=document.getElementById('logQ').value.trim();
+  try{const d=await api('log-atividades',{op:'listar',q});let rows=d.data||[];if(q){const t=norm(q);rows=rows.filter(r=>norm(r.usuario_nome+' '+r.acao+' '+r.detalhe).includes(t));}
+  w.innerHTML=rows.length?`<table class="rt usuarios"><tr><th>Usuário</th><th>Ação</th><th>Detalhe</th><th>IP</th><th>Data</th></tr>
+  ${rows.map(r=>`<tr><td class="l">${esc(r.usuario_nome)}</td><td class="l">${esc(r.acao)}</td><td class="l">${esc(r.detalhe)}</td><td class="l">${esc(r.ip)}</td><td class="l">${r.criado_em}</td></tr>`).join('')}</table>`:`<p class="hint">Sem atividades registradas.</p>`};}catch(e){w.innerHTML='<p class="hint">Não foi possível carregar o log.</p>';}
+}
 function render(){
   const y=scrollY;
   document.getElementById('nav').innerHTML=Object.entries(TABS).map(([k,[n]])=>`<button class="${k==tab?'on':''}" data-tab="${k}">${n}</button>`).join('')+'<button id="temaBtn" style="margin-left:24px" title="Alternar tema">'+(tema==='dark'?'☀️':'🌙')+'</button><button data-logout="1" style="margin-left:24px">Sair</button>';
@@ -855,6 +1029,7 @@ function render(){
   labelRT();
   if(tab=='estoque')renderEst();
   if(tab=='clientes')renderCli();
+  if(tab=='usuarios')usuarios();
   if(tab=='config')renderFp();
   if(tab=='produtos'){applyFilter()}
   if(tab=='vendas')applyVFilter();
@@ -866,6 +1041,9 @@ document.addEventListener('change',async e=>{
   if(t.id=='pftipo'){FP.tipo=t.value;FP.a='';FP.b='';render();return}
   if(t.id=='pfdataa'){FP.a=t.value;render();return}
   if(t.id=='pfdatab'){FP.b=t.value;render();return}
+  if(t.id=='usuQ'){usuQ=t.value;usuPagina=1;renderUsuarios();return}
+  if(t.id=='usuFiltroNivel'){usuNivel=+t.value||0;usuPagina=1;renderUsuarios();return}
+  if(t.id=='usuFiltroAtivo'){usuAtivo=t.value;usuPagina=1;renderUsuarios();return}
   if(!t.dataset.p)return;
   if(t.dataset.v){V[t.dataset.v]=t.value;render();return;}
   const path=t.dataset.p.split('.'),k=path.pop();let o=S;path.forEach(x=>o=o[x]);
@@ -958,6 +1136,14 @@ document.addEventListener('click',async e=>{
   if(tabTarget==='alertas'){openAlertasModal();return}
   if(tabTarget){tab=tabTarget;okSale=0;E.adj=null;render();return}
   if(t.id=='pftipo'||t.id=='pfdataa'||t.id=='pfdatab')return
+  if(d.uedit){abrirUsuarioModal(+d.uedit);return}
+  if(d.ublock){const u=(S.usuarios||[]).find(x=>x.id==+d.ublock);bloquearUsuario(+d.ublock,u&&u.ativo==1?0:1);return}
+  if(d.uexcluir){excluirUsuario(+d.uexcluir);return}
+  if(t.id=='usuNovo'){abrirUsuarioModal();return}
+  if(d.upag){usuPagina=+d.upag;carregarUsuarios();renderUsuarios();return}
+  if(d.nedit){abrirNivelModal(+d.nedit);return}
+  if(d.nexcluir){excluirNivel(+d.nexcluir);return}
+  if(t.id=='nivNovo'){abrirNivelModal();return}
   if(d.logout){await api('logout',{});S.prod=[];showLogin();return}
   if(t.id=='login'){var bt=document.getElementById('login'),sp=document.getElementById('lspinner');bt.disabled=true;sp.style.display='inline-block';document.getElementById('lerr').textContent='';document.getElementById('lok').textContent='';try{await api('login',{usuario:document.getElementById('lusu').value.trim(),senha:document.getElementById('lsenha').value,lembrar:document.getElementById('lembrar').checked?1:0});bt.disabled=false;sp.style.display='none';await carregar();}catch(x){bt.disabled=false;sp.style.display='none';document.getElementById('lerr').textContent=x.message}return}
   if(t.id=='fpsave'){
