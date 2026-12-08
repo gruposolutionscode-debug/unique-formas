@@ -132,6 +132,7 @@ btn.addEventListener('click', async () => {
     const data = await resp.json();
     if (data.ok) {
       form.innerHTML = '<div class="msg ok">Venda confirmada com sucesso! O administrador foi notificado.</div>';
+      setTimeout(()=>location.reload(), 1500);
     } else {
       alert(data.erro || 'Erro ao confirmar venda.');
       btn.disabled = false; btn.textContent = 'Confirmar venda';
