@@ -864,9 +864,9 @@ document.addEventListener('click',async e=>{
   const tabTarget=d.tab||(ct&&ct.dataset.tab);
   if(tabTarget==='alertas'){openAlertasModal();return}
   if(tabTarget){tab=tabTarget;okSale=0;E.adj=null;render();return}
-  if(t.id=='pftipo'){FP.tipo=t.value;FP.a='';FP.b='';render();return}
-  if(t.id=='pfdataa'){FP.a=t.value;render();return}
-  if(t.id=='pfdatab'){FP.b=t.value;render();return}
+  if(t.id=='pftipo'){FP.tipo=t.value;FP.a='';FP.b='';setTimeout(()=>render(),0);return}
+  if(t.id=='pfdataa'){FP.a=t.value;setTimeout(()=>render(),0);return}
+  if(t.id=='pfdatab'){FP.b=t.value;setTimeout(()=>render(),0);return}
   if(d.logout){await api('logout',{});S.prod=[];showLogin();return}
   if(t.id=='login'){try{await api('login',{senha:document.getElementById('pw').value});await carregar()}catch(x){document.getElementById('lerr').textContent=x.message}return}
   if(t.id=='fpsave'){
