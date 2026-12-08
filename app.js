@@ -1074,7 +1074,111 @@ async function carregarLog(){
     }
   }catch(e){w.innerHTML='<p class="hint">Não foi possível carregar o log.</p>';}
 }
-const TABS={painel:['Painel',painel],produtos:['Produtos',produtos],clientes:['Clientes',clientes],estoque:['Estoque',estoque],vendas:['Vendas',vendas],simulador:['Simulador',simulador],usuarios:['Usuarios e Permissoes',usuarios],config:['Configurações',config]};
+const TABS={painel:['Painel',painel],produtos:['Produtos',produtos],clientes:['Clientes',clientes],estoque:['Estoque',estoque],vendas:['Vendas',vendas],simulador:['Simulador',simulador],usuarios:['Usuarios e Permissoes',usuarios],config:['Configurações',config],consignados:['Consignados',consignados]};
+
+// ===== Consignados =====
+let CONS={consignados:[],notificacoes:[],modal:{id:0,itens:[],cli:0,cln:'',obs:''}};
+async function carregarConsignados(){
+  try{const d=await api('consignado',{op:'listar'});CONS.consignados=d.consignados||[];}catch(e){CONS.consignados=[];notify(e.message);}
+  try{const d=await api('consignado',{op:'notificacoes'});CONS.notificacoes=d.notificacoes||[];}catch(e){CONS.notificacoes=[];}
+}
+function brl2(v){return 'R$ '+Number(v||0).toFixed(2).replace('.',',');}
+function fmtD2(d){return d?String(d).substring(0,10):'-';}
+function consStatusTag(s){const c={ativo:'#1b5e20',concluido:'#1a237e',cancelado:'#b71c1c'}[s]||'#666';return '<span style="display:inline-block;padding:2px 8px;border-radius:3px;font-size:11px;color:#fff;background:'+c+'">'+s+'</span>';}
+function consignados(){
+  const nLidas=CONS.notificacoes.filter(x=>!x.lida).length;
+  const rows=CONS.consignados.map(c=>`<tr><td class="l"><b>${esc(c.numero)}</b><br><small style="color:#666">${esc(c.cliente_nome||'-')}</small></td><td class="c">${consStatusTag(c.status)}</td><td class="c">${fmtD2(c.data_criacao)}</td><td class="n">${brl2(c.valor_total)}</td><td class="n">${brl2(c.valor_vendido)}</td><td class="n">${brl2((c.valor_total||0)-(c.valor_vendido||0))}</td><td class="c" style="white-space:normal"><button class="sm" data-cpdf="${c.id}">PDF</button><button class="sm" data-cqr="${c.id}">QR</button><button class="sm" data-cdet="${c.id}">Detalhes</button></td></tr>`).join('');
+  const notRows=CONS.notificacoes.map(n=>`<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #eee;font-size:12px"><div style="flex:1"><b style="color:#f57c00">Nova venda</b> - consignado <b>${esc(n.numero)}</b><small style="color:#666"> · ${fmtD2(n.data_criacao)}</small></div><span class="${n.lida?'':'on'}" style="font-size:10px">${n.lida?'lida':'nova'}</span> <button class="sm" style="padding:2px 6px;font-size:11px" data-cnread="${n.id}">${n.lida?'OK':'Marcar lida'}</button></div>`).join('')||'<div style="font-size:12px;color:#666;padding:8px">Sem notificações.</div>';
+  return `<div class="card"><div class="fbar" style="margin-bottom:10px"><div class="fq"><button class="b" id="cnovo">+ Novo consignado</button></div><div style="font-size:12px;color:#666">Notificações: <b style="color:${nLidas?'#b71c1d':'#2e7d32'}">${nLidas} nova(s)</b></div></div>
+  <div class="wrap"><table class="rt"><tr><th>Nº</th><th>Cliente</th><th>Status</th><th>Criado</th><th class="c">Valor total</th><th class="c">Vendido</th><th class="c">Pendente</th><th class="c">Ações</th></tr>${rows||'<tr><td colspan="8" class="c">Nenhum consignado cadastrado.</td></tr>'}</table></div>
+  <div class="card" style="margin-top:14px"><h2 style="font-size:14px">Notificações de vendas</h2>${notRows}</div></div>`;
+}
+async function openConsignadoModal(id=0){
+  const m=document.getElementById('modal');
+  if(id>0){
+    const c=CONS.consignados.find(x=>x.id==id);
+    if(!c)return notify('Consignado não encontrado.');
+    CONS.modal={id:c.id,itens:[],cli:c.cliente_id||0,cln:c.cliente_nome,obs:c.observacao||''};
+    try{const d=await api('consignado',{op:'detalhar',id:c.id});CONS.modal.itens=(d.consignado&&d.consignado.itens||[]).map(i=>({id:i.id,pid:i.produto_id,n:i.produto_nome,q:i.qtd_entregue,v:i.qtd_vendida,p:i.preco_unit}));}catch(e){notify(e.message);return}
+    renderConsignadoModal(m,'Editar consignado '+c.numero);
+  }else{
+    CONS.modal={id:0,itens:[],cli:0,cln:'',obs:''};
+    renderConsignadoModal(m,'Novo consignado');
+  }
+  m.style.display='flex';
+}
+function renderConsignadoModal(m,titulo){
+  const cliOpts=S.cli.filter(x=>x.n).map(c=>`<option value="${c.id}" ${CONS.modal.cli==c.id?'selected':''}>${esc(c.n)}</option>`).join('');
+  const rows=CONS.modal.itens.map((it,k)=>`<tr style="font-size:12px"><td class="l" style="padding:4px 8px">${esc(it.n)}<br><small style="color:#777">qtd vendida: ${it.q}</small></td><td class="c" style="padding:4px 8px">${it.p}</td><td class="c" style="padding:4px 8px">${it.q}</td><td class="c" style="padding:4px 8px"><button class="x" data-cidel="${k}" style="padding:2px 6px;font-size:13px">✕</button></td></tr>`).join('');
+  m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:700px;width:94vw;padding:14px"><h2 style="margin:0 0 10px 0;font-size:15px">${titulo}</h2>
+  <div class="fbar" style="margin-bottom:10px"><div class="fq" style="flex:1"><label>Cliente</label><select id="ccli">${cliOpts||'<option value="">Cadastre um cliente primeiro</option>'}</select></div><label>Observação<input id="cobs" value="${esc(CONS.modal.obs)}" style="width:100%"></label></div>
+  <div class="fbar" style="margin-bottom:10px"><div class="fq sbar"><label>Produto<input id="cprod" placeholder="Digite o produto..." autocomplete="off"></label><div id="cres" class="sres"></div></div><label>Qtd<input id="cqtd" type="number" min="1" value="1" style="width:90px"></label><label>Preço un.<input id="cpu" type="number" step="any" value="0" style="width:110px"></label><button class="b" id="cadd">+ Adicionar</button></div>
+  ${CONS.modal.itens.length?`<table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:8px"><thead><tr style="border-bottom:2px solid #f57c00"><th style="text-align:left;padding:4px 8px">Produto</th><th class="c" style="padding:4px 8px">Preço un.</th><th class="c" style="padding:4px 8px">Qtd</th><th class="c" style="padding:4px 8px">Ação</th></tr></thead><tbody>${rows}</tbody></table>`:'<p class="hint">Nenhum item adicionado.</p>'}
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="g" id="ccancel" style="padding:6px 14px">Cancelar</button><button class="b" id="csave" style="padding:6px 16px">${CONS.modal.id?'Salvar':'Criar consignado'}</button></div></div>`;
+  document.getElementById('ccli').value=CONS.modal.cli;
+  document.getElementById('cobs').value=CONS.modal.obs;
+  document.getElementById('ccancel').onclick=()=>{m.style.display='none';m.innerHTML='';CONS.modal={id:0,itens:[],cli:0,cln:'',obs:''};render();};
+  document.getElementById('csave').onclick=async()=>{
+    const itens=CONS.modal.itens.filter(i=>i.q>0);
+    if(!CONS.modal.cli)return notify('Escolha o cliente.');
+    if(!itens.length)return notify('Adicione ao menos um produto.');
+    try{await api('consignado',{op:'criar',cliente_id:CONS.modal.cli,cliente_nome:document.getElementById('ccli').selectedOptions[0]?.text||'',itens:itens.map(i=>({produto_id:i.pid,produto_nome:i.n,qtd_entregue:i.q,preco_unit:i.p})),observacao:document.getElementById('cobs').value});m.style.display='none';m.innerHTML='';CONS.modal={id:0,itens:[],cli:0,cln:'',obs:''};await carregarConsignados();render();notify('Consignado salvo.','sucesso')}catch(x){if(x.message!='login')notify(x.message)}
+  };
+  const pinput=document.getElementById('cprod');
+  pinput.oninput=()=>buscaProdCons(pinput.value);
+  pinput.onfocus=()=>buscaProdCons(pinput.value);
+  document.getElementById('cadd').onclick=()=>{
+    const p=S.prod.find(x=>x.n.toLowerCase().includes(pinput.value.toLowerCase())||x.cod.toLowerCase().includes(pinput.value.toLowerCase()));
+    if(!p)return notify('Produto não encontrado.');
+    const q=Math.floor(+document.getElementById('cqtd').value||0),pu=parseFloat(document.getElementById('cpu').value||0);
+    if(!q||!pu)return notify('Informe qtd e preço.');
+    CONS.modal.itens.push({id:Date.now(),pid:p.id,n:p.n,q,p:pu});
+    pinput.value='';document.getElementById('cqtd').value='1';document.getElementById('cpu').value='0';
+    document.getElementById('cres').innerHTML='';
+    renderConsignadoModal(m,titulo);
+  };
+  m.querySelectorAll('[data-cidel]').forEach(b=>{b.onclick=function(){const k=+this.dataset.cidel;CONS.modal.itens.splice(k,1);renderConsignadoModal(m,titulo);};});
+}
+function buscaProdCons(q){
+  const el=document.getElementById('cres');if(!el)return;
+  const terms=q.toLowerCase().split(/\s+/).filter(Boolean);if(!terms.length){el.innerHTML='';return}
+  const m=S.prod.filter(p=>p.n&&terms.every(t=>norm(p.n+' '+p.cod).includes(t))).slice(0,8);
+  el.innerHTML=m.length?m.map((p,k)=>`<button class="sit" data-cpp="${p.id}"><span><b>${esc(p.n)}</b><small>${esc(p.cod)} · disp ${disp(p)}</small></span><span class="r">${brl2(p.v)}</span></button>`).join(''):'<div class="sno">Nenhum produto</div>';
+}
+document.addEventListener('click',async e=>{
+  const t=e.target,d=t.dataset;
+  if(d.cpp){const p=S.prod.find(x=>x.id==+d.cpp);if(p){document.getElementById('cprod').value=p.n;document.getElementById('cqtd').value='1';document.getElementById('cpu').value=p.v;document.getElementById('cres').innerHTML='';}return}
+  if(d.cdet){const c=CONS.consignados.find(x=>x.id==+d.cdet);if(c){try{const dd=await api('consignado',{op:'detalhar',id:c.id});openConsignadoModalDetalhe(dd.consignado)}catch(x){notify(x.message)}}return}
+  if(d.cpdf){const a=document.createElement('a');a.href='consignado_pdf.php?id='+d.cpdf;a.target='_blank';a.click();return}
+  if(d.cqr){const c=CONS.consignados.find(x=>x.id==+d.cqr);if(c)openQrModal(c.numero,c.token);return}
+  if(d.cid){openConsignadoModal(+d.cid);return}
+  if(d.cnread){try{await api('consignado',{op:'marcar_lida',id:+d.cnread});await carregarConsignados();render()}catch(x){notify(x.message)}return}
+  if(t.id=='cnovo'){openConsignadoModal();return}
+  if(t.id=='csave'&&document.getElementById('modal').contains(t)){/* tratado em renderConsignadoModal */return}
+});
+function openConsignadoModalDetalhe(c){
+  const m=document.getElementById('modal');
+  const rows=c.itens.map(i=>`<tr style="font-size:12px"><td class="l" style="padding:4px 8px">${esc(i.produto_nome)}</td><td class="c" style="padding:4px 8px">${i.qtd_entregue}</td><td class="c" style="padding:4px 8px">${i.qtd_vendida}</td><td class="c" style="padding:4px 8px">${i.qtd_entregue-i.qtd_vendida}</td><td class="n" style="padding:4px 8px">${brl2(i.preco_unit)}</td><td class="n" style="padding:4px 8px">${brl2(i.subtotal)}</td></tr>`).join('');
+  m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:700px;width:94vw;padding:14px"><h2 style="margin:0 0 10px 0;font-size:15px">Consignado ${esc(c.numero)}</h2>
+  <p style="font-size:12px;color:#666;margin:0 0 8px"><b>Cliente:</b> ${esc(c.cliente_nome)} &nbsp;·&nbsp; <b>Status:</b> ${consStatusTag(c.status)} &nbsp;·&nbsp; <b>Criado:</b> ${fmtD2(c.data_criacao)}</p>
+  <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:8px"><thead><tr style="border-bottom:2px solid #f57c00"><th style="text-align:left;padding:4px 8px">Produto</th><th class="c" style="padding:4px 8px">Entregue</th><th class="c" style="padding:4px 8px">Vendido</th><th class="c" style="padding:4px 8px">Restante</th><th class="n" style="padding:4px 8px">Preço un.</th><th class="n" style="padding:4px 8px">Subtotal</th></tr></thead><tbody>${rows}</tbody></table>
+  <div style="font-size:13px;text-align:right"><b>Valor total:</b> ${brl2(c.valor_total)} &nbsp; <b>Vendido:</b> ${brl2(c.valor_vendido)} &nbsp; <b>Pendente:</b> ${brl2((c.valor_total||0)-(c.valor_vendido||0))}</div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="g" id="cdclose" style="padding:6px 14px">Fechar</button><button class="b" id="cdqr" style="padding:6px 16px">Gerar QR Code</button><button class="b" id="cdpdf" style="padding:6px 16px">Gerar PDF</button></div></div>`;
+  m.style.display='flex';
+  document.getElementById('cdclose').onclick=()=>{m.style.display='none';m.innerHTML='';render();};
+  document.getElementById('cdqr').onclick=()=>{openQrModal(c.numero,c.token);};
+  document.getElementById('cdpdf').onclick=()=>{const a=document.createElement('a');a.href='consignado_pdf.php?id='+c.id;a.target='_blank';a.click();m.style.display='none';m.innerHTML='';render();};
+}
+function openQrModal(numero,token){
+  const m=document.getElementById('modal');
+  m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:420px;width:92vw;padding:16px;text-align:center"><h2 style="margin:0 0 10px 0;font-size:15px">QR Code - ${esc(numero)}</h2>
+  <img src="consignado_qr.php?token=${encodeURIComponent(token)}" style="width:220px;height:220px;border:1px solid #ddd;border-radius:8px;margin:10px 0">
+  <p style="font-size:12px;color:#666;margin:0 0 10px">Link: <span style="word-break:break-all">consignado_cliente.php?token=${esc(token)}</span></p>
+  <div style="display:flex;justify-content:flex-end"><button class="g" id="cqclose" style="padding:6px 16px">Fechar</button></div></div>`;
+  m.style.display='flex';
+  document.getElementById('cqclose').onclick=()=>{m.style.display='none';m.innerHTML='';render();};
+}
+async function carregar(){const loading=document.getElementById('loading');if(loading)loading.classList.add('visible');try{const d=await api('load');S.cfg=d.cfg;if(!S.cfg.em && S.cfg.ed)S.cfg.em=S.cfg.ed*30;S.fil=d.fil;S.prod=d.prod.sort((a,b)=>b.id-a.id);S.vendas=d.vendas||[];S.aj=d.aj||[];S.cli=d.cli||[];S.ex=d.ex||[];S.hev=d.hev||[];S.kpiVendas=d.kpiVendas||[];S.fp=d.fp||[];S.vok=d.vok!==false;S.usuarios=[];S.niveis=[];await carregarConsignados();const cc=S.cli.find(x=>x.id==V.cid);if(V.cid&&!cc)V.cid=0;else if(cc)V.cl=cc.n;render()}finally{if(loading)loading.classList.remove('visible');}}
 async function render(){
   const y=scrollY;
   document.getElementById('nav').innerHTML=Object.entries(TABS).map(([k,[n]])=>`<button class="${k==tab?'on':''}" data-tab="${k}">${n}</button>`).join('')+'<button id="temaBtn" style="margin-left:24px" title="Alternar tema">'+(tema==='dark'?'☀️':'🌙')+'</button><button data-logout="1" style="margin-left:24px">Sair</button>';
@@ -1086,6 +1190,7 @@ async function render(){
   if(tab=='config')renderFp();
   if(tab=='produtos'){applyFilter()}
   if(tab=='vendas')applyVFilter();
+  if(tab=='consignados'){await carregarConsignados();}
   scrollTo(0,y);
 }
 document.addEventListener('change',async e=>{
