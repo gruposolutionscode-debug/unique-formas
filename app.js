@@ -306,6 +306,7 @@ async function savePF(){
     if(ex&&confirm(`Já existe um produto chamado "${ex.n}" (código ${ex.cod}).\n\nOK = cadastrar como NOVO LOTE desse mesmo produto (mantém o código)\nCancelar = criar um produto novo, com outro código`))body.cod=ex.cod;
   }
   try{
+    await persist('fil'); // garante que filamentos cadastrados estejam no banco antes de salvar o produto
     const r=await api('prod',body),mode=PF.mode;closePF();F={q:'',a:'',b:''};await carregar();
     notify(mode=='edit'?'Alterações salvas.':mode=='lot'?`Novo lote criado (${r.cod}).`:`Produto salvo com o código ${r.cod}.`,'sucesso');
   }catch(x){if(x.message!='login')bad(x.message)}
