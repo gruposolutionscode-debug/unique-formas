@@ -420,7 +420,20 @@ try {
             $comp[$r['produto_pai']][] = ['cod' => $r['produto_componente'], 'q' => (int) $r['quantidade']];
         foreach ($prod as &$p) $p['comp'] = $comp[$p['cod']] ?? [];
         unset($p);
+        $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+        $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+        $base = $scheme . '://' . $host;
+        // Se estiver rodando em localhost, tenta detectar o IP da rede local para o QR Code funcionar no celular
+        if (in_array($host, ['localhost','127.0.0.1','::1'], true)) {
+            $ips = [];
+            foreach (array_filter(explode(',', $_SERVER['SERVER_ADDR'] ?? '')) as $ip) {
+                $ip = trim($ip);
+                if ($ip && $ip !== '127.0.0.1' && $ip !== '::1') $ips[] = $ip;
+            }
+            if ($ips) $base = $scheme . '://' . $ips[0];
+        }
         out(['cfg' => ['ed' => (float) $c['energia_dia'], 'dd' => (float) $c['deprec_dia'], 'tx' => (float) $c['taxa_venda'], 'ma' => (float) $c['margem_alvo'], 'mm' => (float) $c['margem_min'], 'em' => (float) ($c['energia_mensal'] ?? 0)],
+             'base' => $base,
              'fil' => $fil, 'prod' => $prod, 'vendas' => $vendas, 'vok' => $vok, 'aj' => $aj, 'cli' => $cli, 'ex' => $ex, 'hev' => $hev, 'kpiVendas' => $kpi, 'fp' => $fp]);
     case 'cfg':
         requirePerm($db, 'configuracoes', 'editar');
