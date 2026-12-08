@@ -501,7 +501,7 @@ function renderFp(){const w=document.getElementById('fpwrap');if(!w)return;const
 
 function estRows(){
   const terms=norm(E.q).split(/\s+/).filter(Boolean);
-  return S.prod.filter(p=>p.n).map(p=>({p,c:calc(p),aj:ajSum(p.id),v:outs(p.id,'venda'),k:outs(p.id,'consignacao'),d:disp(p),dt:dtl(p)}))
+  return S.prod.filter(p=>p.n).map(p=>({p,c:calc(p),aj:ajSum(p.id),v:outs(p.id,'venda'),k:outs(p.id,'consignacao'),pd:outs(p.id,'pedido'),br:outs(p.id,'brinde'),d:disp(p),dt:dtl(p)}))
    .filter(r=>terms.every(t=>norm(r.p.cod+' '+r.p.n).includes(t))&&(E.st=='saldo'?r.d>0:E.st=='zero'?r.d<=0:true)&&(!E.a||r.dt>=E.a)&&(!E.b||r.dt<=E.b))
    .sort((x,y)=>x.p.cod.localeCompare(y.p.cod)||x.dt.localeCompare(y.dt)||x.p.id-y.p.id);
 }
@@ -512,13 +512,13 @@ function estTable(){
   const sm=document.getElementById('esum');
   if(sm)sm.textContent=`${L.length} lote(s) · Disponível: ${T.d} un · Custo em estoque: ${brl(T.c)} · Valor de venda: ${brl(T.v)}`;
   if(!L.length)return '<p class="hint">Nenhum lote encontrado.</p>';
-  if(E.mode=='lotes')return `<div class="wrap"><table class="rt"><tr><th>Código</th><th>Produto</th><th>Lote</th><th>Lançado em</th><th>Produzido</th><th>Ajustes</th><th>Vendido</th><th>Consignado</th><th>Disponível</th><th>Custo/un</th><th>Preço/un</th><th></th></tr>
-  ${L.map(r=>`<tr><td class="c"><b>${esc(r.p.cod)}</b></td><td class="l"><b>${esc(r.p.n)}</b></td><td class="c">${lcode(r.p)}</td><td class="c">${fmtD(r.dt)}</td><td>${r.p.q}</td><td style="color:${cor(r.aj)}">${r.aj?sgn(r.aj):'-'}</td><td>${r.v}</td><td>${r.k}</td><td><b style="color:${r.d<=0?'#b71c1c':'inherit'}">${r.d}</b></td><td>${brl(r.c.un)}</td><td>${brl(r.p.v)}</td><td class="c"><button class="sm" data-eaj="${r.p.id}">Ajustar estoque</button></td></tr>`).join('')}</table></div>`;
+  if(E.mode=='lotes')return `<div class="wrap"><table class="rt"><tr><th>Código</th><th>Produto</th><th>Lote</th><th>Lançado em</th><th>Produzido</th><th>Ajustes</th><th>Vendido</th><th>Consignado</th><th>Pedidos</th><th>Brindes</th><th>Disponível</th><th>Custo/un</th><th>Preço/un</th><th></th></tr>
+  ${L.map(r=>`<tr><td class="c"><b>${esc(r.p.cod)}</b></td><td class="l"><b>${esc(r.p.n)}</b></td><td class="c">${lcode(r.p)}</td><td class="c">${fmtD(r.dt)}</td><td>${r.p.q}</td><td style="color:${cor(r.aj)}">${r.aj?sgn(r.aj):'-'}</td><td>${r.v}</td><td>${r.k}</td><td>${r.pd}</td><td>${r.br}</td><td><b style="color:${r.d<=0?'#b71c1c':'inherit'}">${r.d}</b></td><td>${brl(r.c.un)}</td><td>${brl(r.p.v)}</td><td class="c"><button class="sm" data-eaj="${r.p.id}">Ajustar estoque</button></td></tr>`).join('')}</table></div>`;
   const G=new Map();
-  L.forEach(r=>{const g=G.get(r.p.cod)||{cod:r.p.cod,n:r.p.n,l:0,q:0,aj:0,v:0,k:0,d:0,c:0,vv:0,ini:r.dt};
-    g.l++;g.q+=r.p.q;g.aj+=r.aj;g.v+=r.v;g.k+=r.k;g.d+=r.d;g.c+=pos(r)*r.c.un;g.vv+=pos(r)*r.p.v;if(r.dt<g.ini)g.ini=r.dt;G.set(r.p.cod,g)});
-  return `<div class="wrap"><table class="rt"><tr><th>Código</th><th>Produto</th><th>Lotes</th><th>1º lote</th><th>Produzido</th><th>Ajustes</th><th>Vendido</th><th>Consignado</th><th>Disponível</th><th>Custo em estoque</th><th>Valor de venda</th></tr>
-  ${[...G.values()].map(g=>`<tr><td class="c"><b>${esc(g.cod)}</b></td><td class="l"><b>${esc(g.n)}</b></td><td class="c">${g.l}</td><td class="c">${fmtD(g.ini)}</td><td>${g.q}</td><td style="color:${cor(g.aj)}">${g.aj?sgn(g.aj):'-'}</td><td>${g.v}</td><td>${g.k}</td><td><b style="color:${g.d<=0?'#b71c1c':'inherit'}">${g.d}</b></td><td>${brl(g.c)}</td><td>${brl(g.vv)}</td></tr>`).join('')}</table></div>`;
+  L.forEach(r=>{const g=G.get(r.p.cod)||{cod:r.p.cod,n:r.p.n,l:0,q:0,aj:0,v:0,k:0,pd:0,br:0,d:0,c:0,vv:0,ini:r.dt};
+    g.l++;g.q+=r.p.q;g.aj+=r.aj;g.v+=r.v;g.k+=r.k;g.pd+=r.pd;g.br+=r.br;g.d+=r.d;g.c+=pos(r)*r.c.un;g.vv+=pos(r)*r.p.v;if(r.dt<g.ini)g.ini=r.dt;G.set(r.p.cod,g)});
+  return `<div class="wrap"><table class="rt"><tr><th>Código</th><th>Produto</th><th>Lotes</th><th>1º lote</th><th>Produzido</th><th>Ajustes</th><th>Vendido</th><th>Consignado</th><th>Pedidos</th><th>Brindes</th><th>Disponível</th><th>Custo em estoque</th><th>Valor de venda</th></tr>
+  ${[...G.values()].map(g=>`<tr><td class="c"><b>${esc(g.cod)}</b></td><td class="l"><b>${esc(g.n)}</b></td><td class="c">${g.l}</td><td class="c">${fmtD(g.ini)}</td><td>${g.q}</td><td style="color:${cor(g.aj)}">${g.aj?sgn(g.aj):'-'}</td><td>${g.v}</td><td>${g.k}</td><td>${g.pd}</td><td>${g.br}</td><td><b style="color:${g.d<=0?'#b71c1c':'inherit'}">${g.d}</b></td><td>${brl(g.c)}</td><td>${brl(g.vv)}</td></tr>`).join('')}</table></div>`;
 }
 function estHist(){
   const terms=norm(E.q).split(/\s+/).filter(Boolean);
