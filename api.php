@@ -78,6 +78,11 @@ function ensureSchema($db) {
             $db->exec("ALTER TABLE vendas ADD COLUMN forma_pagamento VARCHAR(60) NOT NULL DEFAULT '' AFTER obs");
         if (!$db->query("SHOW COLUMNS FROM vendas LIKE 'data_entrega'")->fetch())
             $db->exec("ALTER TABLE vendas ADD COLUMN data_entrega DATETIME NULL AFTER forma_pagamento");
+        // Garante que o ENUM da coluna tipo inclua 'pedido' e 'brinde' em bancos antigos
+        $colTipo = $db->query("SHOW COLUMNS FROM vendas LIKE 'tipo'")->fetch();
+        if ($colTipo && stripos($colTipo['Type'] ?? '', 'pedido') === false) {
+            $db->exec("ALTER TABLE vendas MODIFY COLUMN tipo ENUM('venda','consignacao','pedido','brinde') NOT NULL DEFAULT 'venda'");
+        }
         if (!$db->query("SHOW COLUMNS FROM produtos LIKE 'codigo'")->fetch())
             $db->exec("ALTER TABLE produtos ADD COLUMN codigo VARCHAR(12) NOT NULL DEFAULT '' AFTER id, ADD KEY idx_codigo (codigo)");
         if (!$db->query("SHOW COLUMNS FROM produtos LIKE 'qtd_pedido'")->fetch())
