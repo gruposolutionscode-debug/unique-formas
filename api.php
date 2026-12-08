@@ -1000,20 +1000,25 @@ try {
         if ($nivel <= 0) out(['erro' => 'Informe o nível de acesso.'], 422);
         $st = $db->prepare('SELECT id FROM niveis_acesso WHERE id=?'); $st->execute([$nivel]);
         if (!$st->fetch()) out(['erro' => 'Nível de acesso inválido.'], 422);
-        $db->beginTransaction();
-        $db->prepare('DELETE FROM permissoes WHERE nivel_id=?')->execute([$nivel]);
-        $st = $db->prepare('INSERT INTO permissoes (nivel_id, modulo, ver, criar, editar, excluir) VALUES (?,?,?,?,?,?)');
-        $modulos = ['dashboard','produtos','pedidos','clientes','estoque','producao','financeiro','relatorios','configuracoes','usuarios'];
-        if (is_array($perms)) {
-            foreach ($perms as $p) {
-                $mod = s($p['modulo'] ?? '', 40);
-                if (!in_array($mod, $modulos)) continue;
-                $st->execute([$nivel, $mod, (int) ($p['ver'] ?? 0), (int) ($p['criar'] ?? 0), (int) ($p['editar'] ?? 0), (int) ($p['excluir'] ?? 0)]);
+        try {
+            $db->beginTransaction();
+            $db->prepare('DELETE FROM permissoes WHERE nivel_id=?')->execute([$nivel]);
+            $st = $db->prepare('INSERT INTO permissoes (nivel_id, modulo, ver, criar, editar, excluir) VALUES (?,?,?,?,?,?)');
+            $modulos = ['dashboard','produtos','pedidos','clientes','estoque','producao','financeiro','relatorios','configuracoes','usuarios'];
+            if (is_array($perms)) {
+                foreach ($perms as $p) {
+                    $mod = s($p['modulo'] ?? '', 40);
+                    if (!in_array($mod, $modulos)) continue;
+                    $st->execute([$nivel, $mod, (int) ($p['ver'] ?? 0), (int) ($p['criar'] ?? 0), (int) ($p['editar'] ?? 0), (int) ($p['excluir'] ?? 0)]);
+                }
             }
+            $db->commit();
+            registrarLog($db, $_SESSION['usuario_id'] ?? null, 'permissoes_editar', 'Editou permissoes do nível ' . $nivel);
+            out(['ok' => 1]);
+        } catch (PDOException $e) {
+            if ($db->inTransaction()) $db->rollBack();
+            out(['erro' => 'Erro ao salvar permissões: ' . $e->getMessage()], 500);
         }
-        $db->commit();
-        registrarLog($db, $_SESSION['usuario_id'] ?? null, 'permissoes_editar', 'Editou permissoes do nível ' . $nivel);
-        out(['ok' => 1]);
     case 'redefinir-senha': // admin redefine senha de um usuario
         requirePerm($db, 'usuarios', 'editar');
         $id = (int) ($in['id'] ?? 0);
