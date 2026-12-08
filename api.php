@@ -99,6 +99,11 @@ function ensureSchema($db) {
         if ($colStatus && stripos($colStatus['Type'] ?? '', 'finalizado') === false) {
             $db->exec("ALTER TABLE vendas MODIFY COLUMN status ENUM('ativa','devolvida','finalizado') NOT NULL DEFAULT 'ativa'");
         }
+        // Garante que o ENUM da coluna tipo inclua 'pedido' e 'brinde' em historico_exclusoes_vendas (bancos antigos)
+        $colTipoHev = $db->query("SHOW COLUMNS FROM historico_exclusoes_vendas LIKE 'tipo'")->fetch();
+        if ($colTipoHev && stripos($colTipoHev['Type'] ?? '', 'pedido') === false) {
+            $db->exec("ALTER TABLE historico_exclusoes_vendas MODIFY COLUMN tipo ENUM('venda','consignacao','pedido','brinde') NOT NULL DEFAULT 'venda'");
+        }
         if (!$db->query("SHOW COLUMNS FROM produtos LIKE 'codigo'")->fetch())
             $db->exec("ALTER TABLE produtos ADD COLUMN codigo VARCHAR(12) NOT NULL DEFAULT '' AFTER id, ADD KEY idx_codigo (codigo)");
         if (!$db->query("SHOW COLUMNS FROM produtos LIKE 'qtd_pedido'")->fetch())

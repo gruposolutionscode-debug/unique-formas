@@ -670,7 +670,7 @@ let SELV={vid:0};
 function openDelSaleModal(vid){
   const v=S.vendas.find(x=>x.id==vid);if(!v)return;
   SELV.vid=vid;const m=document.getElementById('modal');
-  m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:640px;width:92vw;max-height:none;overflow:visible;padding:14px"><h2 style="border-color:#c62828;margin:0 0 8px 0;font-size:15px">Excluir ${v.t=='consignacao'?'consignação':'venda'} #${vnumStr(vid)}</h2>
+  m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:640px;width:92vw;max-height:none;overflow:visible;padding:14px"><h2 style="border-color:#c62828;margin:0 0 8px 0;font-size:15px">Excluir ${v.t=='consignacao'?'consignação':v.t=='pedido'?'pedido':v.t=='brinde'?'brinde':'venda'} #${vnumStr(vid)}</h2>
   <p style="font-size:13px;margin:0 0 10px 0"><b>${esc(v.cl)}</b> · ${fmtD(v.dt)} · ${v.it.map(i=>i.q+'× '+esc(i.n)).join('; ')} · <b>${brl(vtot(v))}</b></p>
   <label style="display:block;font-size:12px;color:#555;margin-bottom:4px">Motivo da exclusão (obrigatório)</label>
   <textarea id="smot" rows="3" maxlength="255" placeholder="Ex.: erro de lançamento, consignação cancelada, produto defeituoso..." style="width:100%;font:inherit;font-size:13px;margin-top:4px;padding:6px;border:1px solid #bbb;border-radius:4px"></textarea>
