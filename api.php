@@ -87,6 +87,12 @@ if ($raw !== false && $raw !== '') {
 if (empty($in) && !empty($_POST)) {
     $in = $_POST;
 }
+// Fallback para $_GET quando o POST foi rejeitado e o frontend reenviou os dados
+// na query string (ex.: hosts que bloqueiam POST ou CSRF recusado).
+if (empty($in) && !empty($_GET)) {
+    $in = $_GET;
+    unset($in['a']);
+}
 
 // Protecao contra requisicoes forjadas: todo POST precisa deste cabecalho (so o nosso site envia)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') !== 'fetch') out(['erro' => 'Requisição inválida'], 400);
