@@ -98,18 +98,18 @@ function painel(){
     {t:'Lucro total',v:brl(lucroTotal),ic:IC.lucro,cl:corLucro,sub:'Receita − custo dos itens'+(fa!==fb?' · '+fmtD(fa)+' a '+fmtD(fb):'')},
     {t:'Estoque disponível',v:estoqueTotal,ic:IC.estoque,cl:'#1f1f1f',sub:'Saldo total de lotes',tb:'estoque'},
   ];
-  const cardsHtml=cards.map(c=>`<div class="kpi2${c.tb?' kpi-clickable':''}" style="border-top-color:${c.cl}${c.tb?'cursor:pointer;':''}" data-tab="${c.tb||''}"><div class="k2i" style="color:${c.cl}">${c.ic}</div><div class="k2v">${c.v}</div><div class="k2l">${c.t}</div><div class="k2s">${c.sub}</div></div>`).join('');
   const fpOpcoes=['hoje','ontem','semana','mes','personalizado'];
   const fpLabels={'hoje':'Hoje','ontem':'Ontem','semana':'Esta Semana','mes':'Este Mês','personalizado':'Personalizado'};
   const filtroHtml=`<div class="filtro-data" style="display:flex;gap:10px;align-items:flex-end;margin-bottom:14px;flex-wrap:wrap"><div class="fq"><label>Período</label><select id="pftipo">${fpOpcoes.map(o=>`<option value="${o}" ${FP.tipo===o?'selected':''}>${fpLabels[o]}</option>`).join('')}</select></div>${FP.tipo==='personalizado'?`<div class="fq"><label>De</label><input type="date" id="pfdataa" value="${FP.a}"></div><div class="fq"><label>até</label><input type="date" id="pfdatab" value="${FP.b}"></div>`:''}</div>`;
+  const cardsHtml=cards.map(c=>`<div class="kpi2${c.tb?' kpi-clickable':''}" style="border-top-color:${c.cl}${c.tb?'cursor:pointer;':''}" data-tab="${c.tb||''}"><div class="k2i" style="color:${c.cl}">${c.ic}</div><div class="k2v">${c.v}</div><div class="k2l">${c.t}</div><div class="k2s">${c.sub}</div></div>`).join('');
   // Últimas 5 vendas
   const uv=[...S.vendas].filter(v=>v.st!=='devolvida').sort((a,b)=>(b.dt||'').localeCompare(a.dt||'')||b.id-a.id).slice(0,5);
   const listaVendas=uv.map(v=>`<div style="display:flex;justify-content:space-between;font-size:11px;padding:3px 0;border-bottom:1px solid var(--border)"><span>${fmtD(v.dt)} · ${esc(v.cl)}</span><b>${brl(vtot(v))}</b></div>`).join('')||'<div style="font-size:11px;color:var(--muted);padding:6px 0">Nenhuma venda ainda.</div>';
   // Últimas 5 consignações ativas
   const uc=[...S.vendas].filter(v=>v.t==='consignacao'&&v.st==='ativa').sort((a,b)=>(b.dt||'').localeCompare(a.dt||'')||b.id-a.id).slice(0,5);
   const listaConsignacoes=uc.map(v=>`<div style="display:flex;justify-content:space-between;font-size:11px;padding:3px 0;border-bottom:1px solid var(--border)"><span>${fmtD(v.dt)} · ${esc(v.cl)}</span><b>${brl(vtot(v))}</b></div>`).join('')||'<div style="font-size:11px;color:var(--muted);padding:6px 0">Nenhuma consignação ativa.</div>';
-  return `<div class="kpis2">${cardsHtml}</div>
-  ${filtroHtml}
+  return `${filtroHtml}
+  <div class="kpis2">${cardsHtml}</div>
   <div class="card" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">
     <div style="border-top:4px solid var(--accent);border-radius:6px;padding:10px;display:flex;flex-direction:column;gap:6px;background:var(--card-bg)">
       <div style="font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:0.4px">Últimas vendas</div>
