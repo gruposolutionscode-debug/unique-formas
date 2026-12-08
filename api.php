@@ -19,7 +19,7 @@ $a = $_GET['a'] ?? '';
 // Lista de ações que só devem ser chamadas via POST com CSRF válido
 $csrfRequiredActions = [
     'usuarios','niveis-acesso','permissoes','redefinir-senha','cfg','fil','fp','cliente','cliente_del',
-    'prod','delprod','venda','venda_op','montar','import','reset','log-atividades','consignado'
+    'prod','delprod','venda','venda_op','montar','import','reset','log-atividades'
 ];
 
 // Valida CSRF em requisições POST que modificam dados
