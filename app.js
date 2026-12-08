@@ -782,6 +782,9 @@ function render(){
 document.addEventListener('change',async e=>{
   const t=e.target;
   if(t.id=='file'){const r=new FileReader();r.onload=async()=>{try{const d=JSON.parse(r.result);if(!confirm('Importar vai SUBSTITUIR todos os dados atuais pelo backup. Continuar?'))return;await api('import',{cli:d.cli,aj:d.aj,vendas:d.vendas,cfg:d.cfg,fil:d.fil||[],prod:(d.prod||[]).slice().sort((a,b)=>(a.id||0)-(b.id||0))});await carregar()}catch(x){notify('Não foi possível importar: '+x.message)}};r.readAsText(t.files[0]);t.value='';return}
+  if(t.id=='pftipo'){FP.tipo=t.value;FP.a='';FP.b='';render();return}
+  if(t.id=='pfdataa'){FP.a=t.value;render();return}
+  if(t.id=='pfdatab'){FP.b=t.value;render();return}
   if(!t.dataset.p)return;
   if(t.dataset.v){V[t.dataset.v]=t.value;render();return;}
   const path=t.dataset.p.split('.'),k=path.pop();let o=S;path.forEach(x=>o=o[x]);
@@ -864,9 +867,7 @@ document.addEventListener('click',async e=>{
   const tabTarget=d.tab||(ct&&ct.dataset.tab);
   if(tabTarget==='alertas'){openAlertasModal();return}
   if(tabTarget){tab=tabTarget;okSale=0;E.adj=null;render();return}
-  if(t.id=='pftipo'){FP.tipo=t.value;FP.a='';FP.b='';setTimeout(()=>render(),0);return}
-  if(t.id=='pfdataa'){FP.a=t.value;setTimeout(()=>render(),0);return}
-  if(t.id=='pfdatab'){FP.b=t.value;setTimeout(()=>render(),0);return}
+  if(t.id=='pftipo'||t.id=='pfdataa'||t.id=='pfdatab')return
   if(d.logout){await api('logout',{});S.prod=[];showLogin();return}
   if(t.id=='login'){try{await api('login',{senha:document.getElementById('pw').value});await carregar()}catch(x){document.getElementById('lerr').textContent=x.message}return}
   if(t.id=='fpsave'){
