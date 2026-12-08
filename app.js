@@ -338,8 +338,8 @@ function vendas(){
   <div class="card"><h2>Nova movimentação</h2>
   <div class="segs">${seg('venda','Venda')}${seg('consignacao','Consignação')}${seg('pedido','Pedido')}${seg('brinde','Brinde')}</div>
   <div class="fbar"><div class="fq sbar"><label>Cliente (do cadastro)<input data-v="cl" id="vcl" value="${esc(V.cl)}" placeholder="Digite para buscar um cliente cadastrado" autocomplete="off"></label><div id="vrescl" class="sres"></div></div>
-  <label>Data da ${lab}<input data-v="dt" type="date" value="${esc(V.dt)}"></label></div>
-  ${V.t==='pedido'?`<div class="fbar"><div class="fq"><label>Data/hora de entrega<input data-v="de" type="datetime-local" value="${esc(V.de||'')}" style="width:100%"></label></div></div>`:''}
+  <label>Data da ${lab}<input data-v="dt" type="date" value="${esc(V.dt)}"></label>${V.t==='pedido'?`<label>Data/hora de entrega<input data-v="de" type="datetime-local" value="${esc(V.de||'')}" style="width:100%"></label>`:''}</div>
+  ${V.t==='pedido'?'':''}
   <div class="fbar"><div class="fq sbar"><label>Produto / lote (do estoque)<input data-v="pn" id="vpq" value="${esc(V.pn)}" placeholder="Digite o produto ou o código para buscar..." autocomplete="off"></label><div id="vresp" class="sres"></div></div>
   <label>Quantidade<input data-v="q" type="number" min="1" step="1" placeholder="0" value="${esc(V.q)}"></label><button class="b" id="vadd">+ Adicionar item</button></div>
   ${V.it.length?`<div class="wrap"><table class="rt"><tr><th>Produto</th><th>Qtd</th><th>Preço un</th><th>Subtotal</th><th></th></tr>
