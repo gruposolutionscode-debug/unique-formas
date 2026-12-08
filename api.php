@@ -357,6 +357,8 @@ try {
             }
         }
         if ($cl === '' || !$dt || (!$need && !$kitDeps)) out(['erro' => 'Informe cliente, data e ao menos um item.'], 422);
+        // Para pedidos e brindes, nao exige forma de pagamento
+        $fp = $t === 'venda' ? s($in['forma_pagamento'] ?? '', 60) : '';
         // Edicao de venda existente (apenas pedidos e brindes ativos)
         $isEdit = !empty($in['id']);
         if ($isEdit) {
@@ -384,8 +386,6 @@ try {
                 $names[$pid] = $pn;
             }
             error_log('VENDA DEBUG: price='.json_encode($price).' need='.json_encode($need));
-            // Para pedidos e brindes, nao exige forma de pagamento
-            $fp = $t === 'venda' ? s($in['forma_pagamento'] ?? '', 60) : '';
             if (!empty($in['id'])) {
                 // UPDATE: apenas atualiza itens e estoque_ajustes (venda ja atualizada acima)
                 $st = $db->prepare('INSERT INTO venda_itens (venda_id, produto_id, produto_nome, qtd, preco_unit) VALUES (?,?,?,?,?)');
