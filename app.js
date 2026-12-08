@@ -95,6 +95,8 @@ function painel(){
     {t:'Itens vendidos',v:totalProdutosVendidos,ic:IC.venda,cl:'#1f1f1f',sub:'Quantidade total'+(fa!==fb?' · '+fmtD(fa)+' a '+fmtD(fb):'')},
     {t:'Total em vendas',v:brl(totalVendas),ic:IC.venda,cl:'#1f1f1f',sub:'Receita (não devolvida)'+(fa!==fb?' · '+fmtD(fa)+' a '+fmtD(fb):''),tb:'vendas'},
     {t:'Total consignado',v:brl(totalConsignados),ic:IC.venda,cl:'#f57c00',sub:'Consignações ativas'+(fa!==fb?' · '+fmtD(fa)+' a '+fmtD(fb):'')},
+    {t:'Pedidos ativos',v:S.vendas.filter(v=>v.t==='pedido'&&v.st==='ativa').length,ic:IC.venda,cl:'#f57c00',sub:'Pedidos aguardando entrega'+(fa!==fb?' · '+fmtD(fa)+' a '+fmtD(fb):'')},
+    {t:'Brindes ativos',v:S.vendas.filter(v=>v.t==='brinde'&&v.st==='ativa').length,ic:IC.venda,cl:'#f57c00',sub:'Brindes ativos'+(fa!==fb?' · '+fmtD(fa)+' a '+fmtD(fb):'')},
     {t:'Lucro total',v:brl(lucroTotal),ic:IC.lucro,cl:corLucro,sub:'Receita − custo dos itens'+(fa!==fb?' · '+fmtD(fa)+' a '+fmtD(fb):'')},
     {t:'Estoque disponível',v:estoqueTotal,ic:IC.estoque,cl:'#1f1f1f',sub:'Saldo total de lotes',tb:'estoque'},
   ];
@@ -108,6 +110,10 @@ function painel(){
   // Últimas 5 consignações ativas
   const uc=[...S.vendas].filter(v=>v.t==='consignacao'&&v.st==='ativa').sort((a,b)=>(b.dt||'').localeCompare(a.dt||'')||b.id-a.id).slice(0,5);
   const listaConsignacoes=uc.map(v=>`<div style="display:flex;justify-content:space-between;font-size:11px;padding:3px 0;border-bottom:1px solid var(--border)"><span>${fmtD(v.dt)} · ${esc(v.cl)}</span><b>${brl(vtot(v))}</b></div>`).join('')||'<div style="font-size:11px;color:var(--muted);padding:6px 0">Nenhuma consignação ativa.</div>';
+  const up=[...S.vendas].filter(v=>v.t==='pedido'&&v.st==='ativa').sort((a,b)=>(b.dt||'').localeCompare(a.dt||'')||b.id-a.id).slice(0,5);
+  const listaPedidos=up.map(v=>`<div style="display:flex;justify-content:space-between;font-size:11px;padding:3px 0;border-bottom:1px solid var(--border)"><span>${fmtD(v.dt)} · ${esc(v.cl)}</span><b>${brl(vtot(v))}</b></div>`).join('')||'<div style="font-size:11px;color:var(--muted);padding:6px 0">Nenhum pedido ativo.</div>';
+  const ub=[...S.vendas].filter(v=>v.t==='brinde'&&v.st==='ativa').sort((a,b)=>(b.dt||'').localeCompare(a.dt||'')||b.id-a.id).slice(0,5);
+  const listaBrindes=ub.map(v=>`<div style="display:flex;justify-content:space-between;font-size:11px;padding:3px 0;border-bottom:1px solid var(--border)"><span>${fmtD(v.dt)} · ${esc(v.cl)}</span><b>${brl(vtot(v))}</b></div>`).join('')||'<div style="font-size:11px;color:var(--muted);padding:6px 0">Nenhuma consignação ativa.</div>';
   return `${filtroHtml}
   <div class="kpis2">${cardsHtml}</div>
   <div class="card" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">
@@ -118,6 +124,14 @@ function painel(){
     <div style="border-top:4px solid var(--warning);border-radius:6px;padding:10px;display:flex;flex-direction:column;gap:6px;background:var(--card-bg)">
       <div style="font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:0.4px">Últimas consignações</div>
       <div style="flex:1;overflow:auto">${listaConsignacoes}</div>
+    </div>
+    <div style="border-top:4px solid #f57c00;border-radius:6px;padding:10px;display:flex;flex-direction:column;gap:6px;background:var(--card-bg)">
+      <div style="font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:0.4px">Últimos pedidos</div>
+      <div style="flex:1;overflow:auto">${listaPedidos}</div>
+    </div>
+    <div style="border-top:4px solid #f57c00;border-radius:6px;padding:10px;display:flex;flex-direction:column;gap:6px;background:var(--card-bg)">
+      <div style="font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:0.4px">Últimos brindes</div>
+      <div style="flex:1;overflow:auto">${listaBrindes}</div>
     </div>
   </div>
   <div class="card"><h2>Quem dá mais lucro por hora de impressora</h2><div class="wrap"><table class="rt">
@@ -332,14 +346,15 @@ function trend(atual,anterior){
 }
 function vendas(){
   if(!S.vok)return '<div class="card"><h2>Vendas</h2><p>Não consegui preparar as tabelas de vendas no banco. Importe novamente o arquivo <b>database.sql</b> no phpMyAdmin e recarregue a página.</p></div>';
-  const lab=V.t=='venda'?'venda':'consignação',ok=S.vendas.find(v=>v.id==okSale);
+  const lab=V.t=='venda'?'venda':V.t=='consignacao'?'consignação':V.t=='pedido'?'pedido':'brinde',ok=S.vendas.find(v=>v.id==okSale);
   const seg=(t,l)=>`<button class="seg ${V.t==t?'on':''}" data-vt="${t}">${l}</button>`;
-  const tag=v=>v.st=='devolvida'?'<span class="tag tg-devolvida">Devolvida</span>':v.t=='venda'?'<span class="tag tg-venda">Venda</span>':'<span class="tag tg-consignacao">Consignação</span>';
-  return (ok?`<div class="card okb"><span>✔ <b>${ok.t=='venda'?'Venda':'Consignação'} nº ${vnum(ok)}</b> registrada e estoque atualizado.</span><button class="b" data-pdf="${ok.id}">Gerar PDF</button></div>`:'')+`
+  const tag=v=>v.st=='devolvida'?'<span class="tag tg-devolvida">Devolvida</span>':v.t=='venda'?'<span class="tag tg-venda">Venda</span>':v.t=='consignacao'?'<span class="tag tg-consignacao">Consignação</span>':v.t=='pedido'?'<span class="tag tg-pedido">Pedido</span>':'<span class="tag tg-brinde">Brinde</span>';
+  return (ok?`<div class="card okb"><span>✔ <b>${ok.t=='venda'?'Venda':ok.t=='consignacao'?'Consignação':ok.t=='pedido'?'Pedido':'Brinde'} nº ${vnum(ok)}</b> registrada e estoque atualizado.</span><button class="b" data-pdf="${ok.id}">Gerar PDF</button></div>`:'')+`
   <div class="card"><h2>Nova movimentação</h2>
-  <div class="segs">${seg('venda','Venda')}${seg('consignacao','Consignação')}</div>
+  <div class="segs">${seg('venda','Venda')}${seg('consignacao','Consignação')}${seg('pedido','Pedido')}${seg('brinde','Brinde')}</div>
   <div class="fbar"><div class="fq sbar"><label>Cliente (do cadastro)<input data-v="cl" id="vcl" value="${esc(V.cl)}" placeholder="Digite para buscar um cliente cadastrado" autocomplete="off"></label><div id="vrescl" class="sres"></div></div>
   <label>Data da ${lab}<input data-v="dt" type="date" value="${esc(V.dt)}"></label></div>
+  ${V.t==='pedido'?`<div class="fbar"><div class="fq"><label>Data/hora de entrega<input data-v="de" type="datetime-local" value="${esc(V.de||'')}" style="width:100%"></label></div></div>`:''}
   <div class="fbar"><div class="fq sbar"><label>Produto / lote (do estoque)<input data-v="pn" id="vpq" value="${esc(V.pn)}" placeholder="Digite o produto ou o código para buscar..." autocomplete="off"></label><div id="vresp" class="sres"></div></div>
   <label>Quantidade<input data-v="q" type="number" min="1" step="1" placeholder="0" value="${esc(V.q)}"></label><button class="b" id="vadd">+ Adicionar item</button></div>
   ${V.it.length?`<div class="wrap"><table class="rt"><tr><th>Produto</th><th>Qtd</th><th>Preço un</th><th>Subtotal</th><th></th></tr>
@@ -350,12 +365,12 @@ function vendas(){
   <button class="b" id="vreg">Registrar ${lab}</button></div>
   <div class="card"><h2>Histórico</h2>
   ${S.vendas.length?`<div class="fbar"><div class="fq"><label>Buscar por cliente ou produto<input id="vfq" type="search" value="${esc(VF.q)}" autocomplete="off"></label></div>
-  <label>Tipo<select id="vft"><option value="">Todos</option><option value="venda" ${VF.t=='venda'?'selected':''}>Vendas</option><option value="consignacao" ${VF.t=='consignacao'?'selected':''}>Consignações ativas</option><option value="devolvida" ${VF.t=='devolvida'?'selected':''}>Devolvidas</option></select></label>
+  <label>Tipo<select id="vft"><option value="">Todos</option><option value="venda" ${VF.t=='venda'?'selected':''}>Vendas</option><option value="consignacao" ${VF.t=='consignacao'?'selected':''}>Consignações ativas</option><option value="pedido" ${VF.t=='pedido'?'selected':''}>Pedidos ativos</option><option value="brinde" ${VF.t=='brinde'?'selected':''}>Brindes ativos</option><option value="devolvida" ${VF.t=='devolvida'?'selected':''}>Devolvidas</option></select></label>
   <label>De<input id="vfa" type="date" value="${esc(VF.a)}"></label><label>até<input id="vfb" type="date" value="${esc(VF.b)}"></label></div>
   <p class="hint" id="vsum"></p>
   <div class="wrap"><table class="rt" id="vtab"><tr><th>Data</th><th>Nº</th><th>Situação</th><th>Cliente</th><th>Itens</th><th>Total</th><th>Ações</th></tr>
   ${S.vendas.map(v=>`<tr><td>${fmtD(v.dt)}</td><td class="c">#${vnum(v)}</td><td class="c">${tag(v)}</td><td class="l"><b>${esc(v.cl)}</b></td><td class="l" style="white-space:normal;min-width:220px">${v.it.map(i=>i.q+'× '+esc(i.n)).join('; ')}</td><td><b>${brl(vtot(v))}</b></td>
-  <td class="c" style="white-space:normal"><button class="sm" data-pdf="${v.id}">PDF</button>${v.t=='consignacao'&&v.st=='ativa'?`<button class="sm" data-vop="converter" data-vid="${v.id}">Virou venda</button><button class="sm" data-vop="devolver" data-vid="${v.id}">Devolver</button>`:''}<button class="sm" data-vop="excluir" data-vid="${v.id}">Excluir</button></td></tr>`).join('')}</table></div>`:'<p class="hint">Nenhuma venda ou consignação registrada ainda.</p>'}</div>`;
+  <td class="c" style="white-space:normal"><button class="sm" data-pdf="${v.id}">PDF</button>${v.t=='consignacao'&&v.st=='ativa'?`<button class="sm" data-vop="converter" data-vid="${v.id}">Virou venda</button><button class="sm" data-vop="devolver" data-vid="${v.id}">Devolver</button>`:''}${v.t=='pedido'&&v.st=='ativa'?`<button class="sm" data-vop="converter" data-vid="${v.id}">Virou venda</button><button class="sm" data-vop="devolver" data-vid="${v.id}">Devolver</button>`:''}${v.t=='brinde'&&v.st=='ativa'?`<button class="sm" data-vop="devolver" data-vid="${v.id}">Devolver</button>`:''}<button class="sm" data-vop="excluir" data-vid="${v.id}">Excluir</button></td></tr>`).join('')}</table></div>`:'<p class="hint">Nenhuma venda, pedido ou brinde registrado ainda.</p>'}</div>`;
 }
 function buscaVC(v){
   const el=document.getElementById('vrescl');if(!el)return;
@@ -854,8 +869,9 @@ document.addEventListener('click',async e=>{
   if(t.id=='vreg'){
     if(!V.cid)return notify('Escolha um cliente cadastrado na lista ou cadastre o novo cliente.');if(!V.dt)return notify('Informe a data.');if(!V.it.length)return notify('Adicione ao menos um item.');
     if(V.t==='venda'&&!V.fp)return notify('Informe a forma de pagamento.');
+    if(V.t==='pedido'&&!V.de)return notify('Informe a data/hora de entrega.');
     for(const it of V.it){const p=S.prod.find(x=>x.id==it.pid);if(!(it.q>0))return notify('Quantidade inválida em "'+it.n+'".');if(p&&!it.kit&&it.q>disp(p))return notify(`Estoque insuficiente de "${it.n}" (disponível: ${disp(p)}).`)}
-    try{const r=await api('venda',{t:V.t,cid:V.cid,cl:V.cl.trim(),dt:V.dt,obs:V.obs,fp:V.fp||'',it:V.it});okSale=r.id;V={t:V.t,cid:0,cl:'',dt:hoje(),obs:'',fp:'',it:[],pid:'',pn:'',q:''};await carregar()}
+    try{const r=await api('venda',{t:V.t,cid:V.cid,cl:V.cl.trim(),dt:V.dt,obs:V.obs,fp:V.fp||'',de:V.de||'',it:V.it});okSale=r.id;V={t:V.t,cid:0,cl:'',dt:hoje(),obs:'',fp:'',de:'',it:[],pid:'',pn:'',q:''};await carregar()}
     catch(x){if(x.message!='login')notify(x.message)}return}
   if(d.vop){
     if(d.vop==='converter'){openConvModal(+d.vid);return}
@@ -909,7 +925,7 @@ document.addEventListener('input',e=>{
   if(t.dataset.pf&&t.dataset.pf.startsWith('fil.')){const path=t.dataset.pf.split('.'),k=path.pop();S.fil[+path[1]][k]=t.value;}
   if(t.id=='cq'){C.q=t.value;renderCli()}
   const vk={vfq:'q',vft:'t',vfa:'a',vfb:'b'}[t.id];if(vk){VF[vk]=t.value;applyVFilter()}
-  if(t.dataset.v){const k=t.dataset.v;V[k]=t.value;if(k=='cl'){V.cid=0;buscaVC(t.value)}if(k=='pn'){V.pid='';buscaVP(t.value)}}
+  if(t.dataset.v){const k=t.dataset.v;V[k]=t.value;if(k=='cl'){V.cid=0;buscaVC(t.value)}if(k=='pn'){V.pid='';buscaVP(t.value)}if(k=='de'){V.de=t.value}}
   if(t.dataset.vi){const[i,f]=t.dataset.vi.split('.'),it=V.it[+i];it[f]=parseFloat(String(t.value).replace(',','.'))||0;
     document.getElementById('vs'+i).textContent=brl(it.q*it.p);document.getElementById('vtot').textContent=brl(vtot(V))}
 });

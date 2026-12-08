@@ -41,6 +41,8 @@ CREATE TABLE IF NOT EXISTS produtos (
   nome            VARCHAR(150)  NOT NULL DEFAULT '',
   filamento       VARCHAR(60)   NOT NULL DEFAULT '',
   qtd             INT UNSIGNED  NOT NULL DEFAULT 1,
+  qtd_pedido      INT UNSIGNED  NOT NULL DEFAULT 0,
+  qtd_brinde      INT UNSIGNED  NOT NULL DEFAULT 0,
   gramas          DECIMAL(10,2) NOT NULL DEFAULT 0.00,
   horas           DECIMAL(8,2)  NOT NULL DEFAULT 0.00,
   outros          DECIMAL(10,2) NOT NULL DEFAULT 0.00,
@@ -56,17 +58,19 @@ CREATE TABLE IF NOT EXISTS produtos (
 
 CREATE TABLE IF NOT EXISTS vendas (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-  tipo ENUM('venda','consignacao') NOT NULL DEFAULT 'venda',
+  tipo ENUM('venda','consignacao','pedido','brinde') NOT NULL DEFAULT 'venda',
   status ENUM('ativa','devolvida') NOT NULL DEFAULT 'ativa',
   cliente_id INT UNSIGNED NULL,
   cliente VARCHAR(120) NOT NULL,
   data_operacao DATE NOT NULL,
   obs VARCHAR(255) NOT NULL DEFAULT '',
   forma_pagamento VARCHAR(60) NOT NULL DEFAULT '',
+  data_entrega DATETIME NULL,
   criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY idx_vcliente (cliente),
   KEY idx_vdata (data_operacao),
   KEY idx_vcid (cliente_id),
+  KEY idx_vtipo (tipo),
   CONSTRAINT fk_v_cli FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -96,6 +100,8 @@ CREATE TABLE IF NOT EXISTS estoque_ajustes (
   data_ajuste DATE NOT NULL,
   qtd INT NOT NULL,
   motivo VARCHAR(255) NOT NULL,
+  qtd_pedido INT UNSIGNED NOT NULL DEFAULT 0,
+  qtd_brinde INT UNSIGNED NOT NULL DEFAULT 0,
   criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY idx_aj_prod (produto_id),
   CONSTRAINT fk_aj_prod FOREIGN KEY (produto_id) REFERENCES produtos(id) ON DELETE CASCADE

@@ -35,7 +35,7 @@ try {
 
 const CLIENTES_DDL = "CREATE TABLE IF NOT EXISTS clientes (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, nome VARCHAR(120) NOT NULL, telefones VARCHAR(255) NOT NULL DEFAULT '', email VARCHAR(150) NOT NULL DEFAULT '', endereco VARCHAR(255) NOT NULL DEFAULT '', criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY uq_cliente_nome (nome)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
 const VENDAS_DDL = [
-    "CREATE TABLE IF NOT EXISTS vendas (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, tipo ENUM('venda','consignacao') NOT NULL DEFAULT 'venda', status ENUM('ativa','devolvida') NOT NULL DEFAULT 'ativa', cliente_id INT UNSIGNED NULL, cliente VARCHAR(120) NOT NULL, data_operacao DATE NOT NULL, obs VARCHAR(255) NOT NULL DEFAULT '', criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, KEY idx_vcliente (cliente), KEY idx_vdata (data_operacao), KEY idx_vcid (cliente_id), CONSTRAINT fk_v_cli FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE SET NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+    "CREATE TABLE IF NOT EXISTS vendas (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, tipo ENUM('venda','consignacao','pedido','brinde') NOT NULL DEFAULT 'venda', status ENUM('ativa','devolvida') NOT NULL DEFAULT 'ativa', cliente_id INT UNSIGNED NULL, cliente VARCHAR(120) NOT NULL, data_operacao DATE NOT NULL, obs VARCHAR(255) NOT NULL DEFAULT '', forma_pagamento VARCHAR(60) NOT NULL DEFAULT '', data_entrega DATETIME NULL, criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, KEY idx_vcliente (cliente), KEY idx_vdata (data_operacao), KEY idx_vcid (cliente_id), KEY idx_vtipo (tipo), CONSTRAINT fk_v_cli FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE SET NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
     "CREATE TABLE IF NOT EXISTS venda_itens (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, venda_id INT UNSIGNED NOT NULL, produto_id INT UNSIGNED NULL, produto_nome VARCHAR(150) NOT NULL DEFAULT '', qtd INT UNSIGNED NOT NULL DEFAULT 1, preco_unit DECIMAL(10,2) NOT NULL DEFAULT 0.00, KEY idx_vi_prod (produto_id), CONSTRAINT fk_vi_venda FOREIGN KEY (venda_id) REFERENCES vendas(id) ON DELETE CASCADE, CONSTRAINT fk_vi_prod FOREIGN KEY (produto_id) REFERENCES produtos(id) ON DELETE SET NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
 ];
 // Cria as tabelas de vendas sozinho se ainda nao existirem e devolve [lista, ok]
@@ -45,7 +45,7 @@ function loadVendas($db) {
         $its = [];
         foreach ($db->query('SELECT * FROM venda_itens ORDER BY id')->fetchAll() as $r)
             $its[$r['venda_id']][] = ['id' => (int) $r['id'], 'pid' => $r['produto_id'] === null ? null : (int) $r['produto_id'], 'n' => $r['produto_nome'], 'q' => (int) $r['qtd'], 'p' => (float) $r['preco_unit']];
-        $v = array_map(fn($r) => ['id' => (int) $r['id'], 't' => $r['tipo'], 'st' => $r['status'], 'cid' => $r['cliente_id'] === null ? null : (int) $r['cliente_id'], 'cl' => $r['cliente'], 'dt' => $r['data_operacao'], 'obs' => $r['obs'], 'fp' => $r['forma_pagamento'] ?? '', 'it' => $its[$r['id']] ?? []],
+        $v = array_map(fn($r) => ['id' => (int) $r['id'], 't' => $r['tipo'], 'st' => $r['status'], 'cid' => $r['cliente_id'] === null ? null : (int) $r['cliente_id'], 'cl' => $r['cliente'], 'dt' => $r['data_operacao'], 'obs' => $r['obs'], 'fp' => $r['forma_pagamento'] ?? '', 'de' => $r['data_entrega'] ?? '', 'it' => $its[$r['id']] ?? []],
             $db->query('SELECT * FROM vendas ORDER BY data_operacao DESC, id DESC')->fetchAll());
         return [$v, true];
     } catch (PDOException $e) { return [[], false]; }
@@ -76,8 +76,14 @@ function ensureSchema($db) {
             $db->exec("ALTER TABLE vendas ADD COLUMN cliente_id INT UNSIGNED NULL AFTER status, ADD KEY idx_vcid (cliente_id), ADD CONSTRAINT fk_v_cli FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE SET NULL");
         if (!$db->query("SHOW COLUMNS FROM vendas LIKE 'forma_pagamento'")->fetch())
             $db->exec("ALTER TABLE vendas ADD COLUMN forma_pagamento VARCHAR(60) NOT NULL DEFAULT '' AFTER obs");
+        if (!$db->query("SHOW COLUMNS FROM vendas LIKE 'data_entrega'")->fetch())
+            $db->exec("ALTER TABLE vendas ADD COLUMN data_entrega DATETIME NULL AFTER forma_pagamento");
         if (!$db->query("SHOW COLUMNS FROM produtos LIKE 'codigo'")->fetch())
             $db->exec("ALTER TABLE produtos ADD COLUMN codigo VARCHAR(12) NOT NULL DEFAULT '' AFTER id, ADD KEY idx_codigo (codigo)");
+        if (!$db->query("SHOW COLUMNS FROM produtos LIKE 'qtd_pedido'")->fetch())
+            $db->exec("ALTER TABLE produtos ADD COLUMN qtd_pedido INT UNSIGNED NOT NULL DEFAULT 0 AFTER qtd, ADD COLUMN qtd_brinde INT UNSIGNED NOT NULL DEFAULT 0 AFTER qtd_pedido");
+        if (!$db->query("SHOW COLUMNS FROM estoque_ajustes LIKE 'qtd_pedido'")->fetch())
+            $db->exec("ALTER TABLE estoque_ajustes ADD COLUMN qtd_pedido INT UNSIGNED NOT NULL DEFAULT 0, ADD COLUMN qtd_brinde INT UNSIGNED NOT NULL DEFAULT 0");
         $rows = $db->query("SELECT id, nome FROM produtos WHERE codigo='' ORDER BY id")->fetchAll();
         if ($rows) {
             $by = [];
@@ -302,12 +308,13 @@ try {
         out(['id' => (int) $db->lastInsertId()]);
     case 'cliente_del': // as vendas antigas mantem o nome do cliente
         $db->prepare('DELETE FROM clientes WHERE id=?')->execute([(int) ($in['id'] ?? 0)]); out(['ok' => 1]);
-    case 'venda': // registra venda/consignacao e da baixa no estoque (qtd - saidas)
-        $t = ($in['t'] ?? '') === 'consignacao' ? 'consignacao' : 'venda';
+    case 'venda': // registra venda/consignacao/pedido/brinde e da baixa no estoque (qtd - saidas)
+        $t = ($in['t'] ?? '') === 'consignacao' ? 'consignacao' : (($in['t'] ?? '') === 'pedido' ? 'pedido' : (($in['t'] ?? '') === 'brinde' ? 'brinde' : 'venda'));
         $cid = (int) ($in['cid'] ?? 0); $cl = '';
         if ($cid > 0) { $st = $db->prepare('SELECT nome FROM clientes WHERE id=?'); $st->execute([$cid]); $cl = (string) ($st->fetchColumn() ?: ''); if ($cl === '') $cid = 0; }
         if ($cid <= 0) $cl = s($in['cl'] ?? '', 120);
         $dt = dataOk($in['dt'] ?? '');
+        $de = $in['de'] ?? ''; // data/hora de entrega para pedidos
         $need = []; $price = []; $kitDeps = [];
         foreach (($in['it'] ?? []) as $it) {
             $pid = (int) ($it['pid'] ?? 0); $q = (int) n($it['q'] ?? 0, 1000000);
@@ -324,45 +331,63 @@ try {
         }
         if ($cl === '' || !$dt || (!$need && !$kitDeps)) out(['erro' => 'Informe cliente, data e ao menos um item.'], 422);
         $db->beginTransaction();
-        if ($cid <= 0) $cid = getCliId($db, $cl);
-        $names = [];
-        foreach ($need as $pid => $q) {
-            $info = loteInfo($db, $pid);
-            if (!$info) { $db->rollBack(); out(['erro' => 'Lote não encontrado. Recarregue a página.'], 422); }
-            if ($q > $info['disp']) { $db->rollBack(); out(['erro' => 'Estoque insuficiente de "' . $info['nome'] . '" neste lote (disponível: ' . max(0, $info['disp']) . ').'], 409); }
-            $names[$pid] = $info['nome'];
-        }
-        $stc = $db->prepare('INSERT INTO estoque_ajustes (produto_id, data_ajuste, qtd, motivo) VALUES (?,?,?,?)');
-        foreach ($kitDeps as $pid => $k) {
-            foreach ($k['comps'] as $comp) {
-                $remaining = $comp['totalQ'];
-                $sl = $db->prepare("SELECT id FROM produtos WHERE codigo=? ORDER BY data_impressao ASC, id ASC"); $sl->execute([$comp['cod']]);
-                foreach ($sl->fetchAll() as $r) {
-                    $lid = (int) $r['id'];
-                    $info = loteInfo($db, $lid);
-                    $avail = max(0, $info['disp']);
-                    if ($avail <= 0) continue;
-                    $take = min($remaining, $avail);
-                    if ($take <= 0) continue;
-                    $stc->execute([$lid, $dt, -$take, 'Venda kit: '.$cl]);
-                    $remaining -= $take;
-                    if ($remaining <= 0) break;
-                }
-                if ($remaining > 0) { $db->rollBack(); out(['erro' => 'Estoque insuficiente do componente "'.$comp['cod'].'" para kit "'.$k['nome'].'" (faltam '.$remaining.' un).'], 409); }
+        try {
+            if ($cid <= 0) $cid = getCliId($db, $cl);
+            $names = [];
+            foreach ($need as $pid => $q) {
+                $info = loteInfo($db, $pid);
+                if (!$info) { $db->rollBack(); out(['erro' => 'Lote não encontrado. Recarregue a página.'], 422); }
+                if ($q > $info['disp']) { $db->rollBack(); out(['erro' => 'Estoque insuficiente de "' . $info['nome'] . '" neste lote (disponível: ' . max(0, $info['disp']) . ').'], 409); }
+                $names[$pid] = $info['nome'];
             }
-            $names[$pid] = $k['nome'];
-            $price[] = [$pid, $k['q'], $k['p']];
+            $stc = $db->prepare('INSERT INTO estoque_ajustes (produto_id, data_ajuste, qtd, motivo) VALUES (?,?,?,?)');
+            foreach ($kitDeps as $pid => $k) {
+                foreach ($k['comps'] as $comp) {
+                    $remaining = $comp['totalQ'];
+                    $sl = $db->prepare("SELECT id FROM produtos WHERE codigo=? ORDER BY data_impressao ASC, id ASC"); $sl->execute([$comp['cod']]);
+                    foreach ($sl->fetchAll() as $r) {
+                        $lid = (int) $r['id'];
+                        $info = loteInfo($db, $lid);
+                        $avail = max(0, $info['disp']);
+                        if ($avail <= 0) continue;
+                        $take = min($remaining, $avail);
+                        if ($take <= 0) continue;
+                        $stc->execute([$lid, $dt, -$take, 'Venda kit: '.$cl]);
+                        $remaining -= $take;
+                        if ($remaining <= 0) break;
+                    }
+                    if ($remaining > 0) { $db->rollBack(); out(['erro' => 'Estoque insuficiente do componente "'.$comp['cod'].'" para kit "'.$k['nome'].'" (faltam '.$remaining.' un).'], 409); }
+                }
+                $names[$pid] = $k['nome'];
+                $price[] = [$pid, $k['q'], $k['p']];
+            }
+            // Para pedidos e brindes, nao exige forma de pagamento
+            $fp = $t === 'venda' ? s($in['forma_pagamento'] ?? '', 60) : '';
+            $db->prepare('INSERT INTO vendas (tipo, cliente_id, cliente, data_operacao, obs, forma_pagamento, data_entrega) VALUES (?,?,?,?,?,?,?)')->execute([$t, $cid ?: null, $cl, $dt, s($in['obs'] ?? '', 255), $fp, $t === 'pedido' ? $de : null]);
+            $vid = (int) $db->lastInsertId();
+            $st = $db->prepare('INSERT INTO venda_itens (venda_id, produto_id, produto_nome, qtd, preco_unit) VALUES (?,?,?,?,?)');
+            foreach ($price as [$pid, $q, $p]) {
+                try {
+                    $st->execute([$vid, $pid, $names[$pid], $q, $p]);
+                } catch (PDOException $e) {
+                    $db->rollBack();
+                    out(['erro' => 'Erro ao inserir item: ' . $e->getMessage()], 500);
+                }
+            }
+            // Para brindes: dar baixa no estoque imediatamente (como venda)
+            // Para pedidos: nao dar baixa agora (sao entregues depois)
+            if ($t === 'venda' || $t === 'brinde') {
+                $total = 0.0; foreach ($price as [, $q, $p]) $total += (float) $q * (float) $p;
+                $db->prepare("INSERT INTO kpi_vendas_dia (data, valor_vendas, qtd_vendas) VALUES (?, ?, 1)
+                    ON DUPLICATE KEY UPDATE valor_vendas = valor_vendas + ?, qtd_vendas = qtd_vendas + 1")
+                    ->execute([$dt, $total, $total]);
+            }
+            $db->commit();
+            out(['id' => $vid]);
+        } catch (PDOException $e) {
+            $db->rollBack();
+            out(['erro' => 'Erro ao gravar venda: ' . $e->getMessage()], 500);
         }
-        $db->prepare('INSERT INTO vendas (tipo, cliente_id, cliente, data_operacao, obs, forma_pagamento) VALUES (?,?,?,?,?,?)')->execute([$t, $cid ?: null, $cl, $dt, s($in['obs'] ?? '', 255), $t==='venda' ? s($in['forma_pagamento'] ?? '', 60) : '']);
-        $vid = (int) $db->lastInsertId();
-        $st = $db->prepare('INSERT INTO venda_itens (venda_id, produto_id, produto_nome, qtd, preco_unit) VALUES (?,?,?,?,?)');
-        foreach ($price as [$pid, $q, $p]) $st->execute([$vid, $pid, $names[$pid], $q, $p]);
-        $db->commit();
-        $total = 0.0; foreach ($price as [, $q, $p]) $total += (float) $q * (float) $p;
-        $db->prepare("INSERT INTO kpi_vendas_dia (data, valor_vendas, qtd_vendas) VALUES (?, ?, 1)
-            ON DUPLICATE KEY UPDATE valor_vendas = valor_vendas + ?, qtd_vendas = qtd_vendas + 1")
-            ->execute([$dt, $total, $total]);
-        out(['id' => $vid]);
     case 'ajuste': // ajuste de estoque de um lote: data, quantidade (+/-) e motivo obrigatorios
         $pid = (int) ($in['pid'] ?? 0); $q = (int) ($in['q'] ?? 0); $dt = dataOk($in['dt'] ?? ''); $m = s($in['m'] ?? '', 255);
         if ($pid <= 0 || $q === 0 || abs($q) > 1000000 || !$dt) out(['erro' => 'Informe a data e uma quantidade diferente de zero.'], 422);
@@ -447,21 +472,21 @@ try {
         if (in_array($op, ['converter','converter_parcial','devolver','devolver_parcial'])) {
             $st = $db->prepare('SELECT tipo,status FROM vendas WHERE id=?'); $st->execute([$id]);
             $cur = $st->fetch();
-            if (!$cur) out(['erro' => 'Venda/consignação não encontrada.'], 404);
-            if ($cur['tipo'] !== 'consignacao' || $cur['status'] !== 'ativa') out(['erro' => 'Operação só permite consignações ativas.'], 409);
+            if (!$cur) out(['erro' => 'Venda/consignação/pedido não encontrada.'], 404);
+            if (!in_array($cur['tipo'], ['consignacao','pedido']) || $cur['status'] !== 'ativa') out(['erro' => 'Operação só permite consignações ou pedidos ativos.'], 409);
         }
         if ($op === 'excluir') {
             $db->prepare('DELETE FROM vendas WHERE id=?')->execute([$id]);
         }
         elseif ($op === 'converter') {
-            $db->prepare("UPDATE vendas SET tipo='venda' WHERE id=? AND tipo='consignacao' AND status='ativa'")->execute([$id]);
+            $db->prepare("UPDATE vendas SET tipo='venda' WHERE id=? AND tipo IN ('consignacao','pedido') AND status='ativa'")->execute([$id]);
         }
         elseif ($op === 'devolver') {
             $st = $db->prepare('SELECT data_operacao FROM vendas WHERE id=?'); $st->execute([$id]); $dv = $st->fetch();
             $totalDev = 0.0; $qtdDev = 0;
             foreach ($db->query('SELECT qtd,preco_unit FROM venda_itens WHERE venda_id='.$id) as $r) { $totalDev += (float) $r['qtd'] * (float) $r['preco_unit']; $qtdDev += (int) $r['qtd']; }
             ajusteKpiVendaDia($db, $dv['data_operacao'], -$totalDev, -$qtdDev);
-            $db->prepare("UPDATE vendas SET status='devolvida' WHERE id=? AND tipo='consignacao' AND status='ativa'")->execute([$id]);
+            $db->prepare("UPDATE vendas SET status='devolvida' WHERE id=? AND tipo IN ('consignacao','pedido') AND status='ativa'")->execute([$id]);
         }
         elseif ($op === 'converter_parcial') {
             $itens = $in['itens'] ?? [];
@@ -556,11 +581,11 @@ try {
         }
         if (isset($in['vendas']) && is_array($in['vendas'])) { // backup com vendas: substitui as vendas e religa aos novos ids
             $db->exec('DELETE FROM vendas');
-            $sv = $db->prepare('INSERT INTO vendas (tipo, status, cliente_id, cliente, data_operacao, obs) VALUES (?,?,?,?,?,?)');
+            $sv = $db->prepare('INSERT INTO vendas (tipo, status, cliente_id, cliente, data_operacao, obs, forma_pagamento) VALUES (?,?,?,?,?,?)');
             $si = $db->prepare('INSERT INTO venda_itens (venda_id, produto_id, produto_nome, qtd, preco_unit) VALUES (?,?,?,?,?)');
             foreach ($in['vendas'] as $v) {
                 $dt = dataOk($v['dt'] ?? ''); if (!$dt) continue;
-                $sv->execute([($v['t'] ?? '') === 'consignacao' ? 'consignacao' : 'venda', ($v['st'] ?? '') === 'devolvida' ? 'devolvida' : 'ativa', $cmap[(int) ($v['cid'] ?? 0)] ?? getCliId($db, $v['cl'] ?? ''), s($v['cl'] ?? '', 120), $dt, s($v['obs'] ?? '', 255)]);
+                $sv->execute([in_array($v['t'] ?? '', ['venda','consignacao','pedido','brinde']) ? $v['t'] : 'venda', ($v['st'] ?? '') === 'devolvida' ? 'devolvida' : 'ativa', $cmap[(int) ($v['cid'] ?? 0)] ?? getCliId($db, $v['cl'] ?? ''), s($v['cl'] ?? '', 120), $dt, s($v['obs'] ?? '', 255), $v['fp'] ?? '']);
                 $vid = (int) $db->lastInsertId();
                 foreach (($v['it'] ?? []) as $it) $si->execute([$vid, $map[(int) ($it['pid'] ?? 0)] ?? null, s($it['n'] ?? '', 150), (int) n($it['q'] ?? 1, 1000000), n($it['p'] ?? 0)]);
             }
