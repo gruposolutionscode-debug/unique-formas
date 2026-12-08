@@ -383,6 +383,7 @@ try {
                 if (!$pn) { $db->rollBack(); out(['erro' => 'Produto não encontrado.'], 422); }
                 $names[$pid] = $pn;
             }
+            error_log('VENDA DEBUG: price='.json_encode($price).' need='.json_encode($need));
             // Para pedidos e brindes, nao exige forma de pagamento
             $fp = $t === 'venda' ? s($in['forma_pagamento'] ?? '', 60) : '';
             if (!empty($in['id'])) {
@@ -393,7 +394,7 @@ try {
                         $st->execute([$vid, $pid, $names[$pid], $q, $p]);
                     } catch (PDOException $e) {
                         $db->rollBack();
-                        out(['erro' => 'Erro ao inserir item: ' . $e->getMessage()], 500);
+                        out(['erro' => 'Erro ao inserir item: ' . $e->getMessage(), 'debug' => ['price' => $price, 'need' => $need]], 500);
                     }
                 }
                 // Registra no estoque_ajustes as colunas de pedido/brinde para rastreamento de baixa
@@ -417,7 +418,7 @@ try {
                 }
                 $db->commit();
                 error_log('VENDA DEBUG: UPDATE commit OK id='.$vid);
-                out(['id' => $vid]);
+                out(['id' => $vid, 'debug' => ['price' => $price, 'need' => $need]]);
             } else {
                 $db->prepare('INSERT INTO vendas (tipo, cliente_id, cliente, data_operacao, obs, forma_pagamento, data_entrega) VALUES (?,?,?,?,?,?,?)')->execute([$t, $cid ?: null, $cl, $dt, s($in['obs'] ?? '', 255), $fp, $t === 'pedido' ? $de : null]);
                 $vid = (int) $db->lastInsertId();
