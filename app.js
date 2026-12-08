@@ -599,9 +599,11 @@ function openConvModal(vid){
   CONV.vid=vid;CONV.itens=v.it.map(i=>({id:i.id,pid:i.pid,n:i.n,q:i.q,sel:false,qtd:i.q,p:i.p||0}));
   const m=document.getElementById('modal');
   let rows=CONV.itens.map((it,k)=>`<tr style="font-size:12px"><td class="c" style="padding:2px 4px;width:70px"><label style="display:flex;align-items:center;justify-content:center;gap:4px;margin:0"><input type="checkbox" data-cs="${k}" style="width:14px;height:14px"></label></td><td style="padding:2px 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left"><span title="${esc(it.n)}">${esc(it.n)}</span><span style="color:#777;font-size:11px"> ${it.q}×</span></td><td class="c" style="padding:2px 4px;width:120px"><input type="number" min="1" step="1" data-cq="${k}" value="${it.qtd}" disabled style="width:70px;font-size:12px;padding:1px 3px"></td></tr>`).join('');
+  const fpAtivas=S.fp.filter(x=>x.a);
+  const fpHtml=fpAtivas.length?`<div class="fbar" style="margin-top:8px"><div class="fq"><label>Forma de pagamento <span style="color:#b71c1c">*</span><label class="hint" style="font-weight:400;font-size:11px">apenas vendas</label></label><select id="convfp">${fpAtivas.map(x=>`<option value="${esc(x.n)}">${esc(x.n)}</option>`).join('')}</select></div></div>`:'<p class="hint" style="margin-top:8px">Cadastre formas de pagamento em Configurações antes de converter.</p>';
   m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:820px;width:96vw;max-height:none;overflow:visible;padding:10px"><h2 style="border-color:#f57c00;margin:0 0 6px 0;font-size:15px">Converter itens da consignação #${vnumStr(vid)} em venda</h2>
   <p style="font-size:12px;color:#555;margin:0 0 8px 0">Marque os itens e ajuste a quantidade. Somente os selecionados serão transformados em venda.</p>
-  <table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="border-bottom:2px solid #f57c00"><th style="text-align:center;padding:4px 4px;font-size:12px;width:70px">Selecionar</th><th style="text-align:left;padding:4px 4px;font-size:12px">Produto</th><th style="text-align:center;padding:4px 4px;font-size:12px;width:120px">Qtd a converter</th></tr></thead><tbody>${rows}</tbody></table>
+  <table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="border-bottom:2px solid #f57c00"><th style="text-align:center;padding:4px 4px;font-size:12px;width:70px">Selecionar</th><th style="text-align:left;padding:4px 4px;font-size:12px">Produto</th><th style="text-align:center;padding:4px 4px;font-size:12px;width:120px">Qtd a converter</th></tr></thead><tbody>${rows}</tbody></table>${fpHtml}
   <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="g" id="ccancel" style="padding:6px 14px;font-size:13px">Cancelar</button><button class="b" id="csave" disabled style="padding:6px 16px;font-size:13px">Converter selecionados</button></div></div>`;
   m.style.display='flex';
   m.querySelectorAll('[data-cs]').forEach(cb=>{cb.onchange=function(){const k=+this.dataset.cs;const qi=m.querySelector('[data-cq="'+k+'"]');qi.disabled=!this.checked;CONV.itens[k].sel=this.checked;updConvBtn();}});
@@ -610,7 +612,9 @@ function openConvModal(vid){
   document.getElementById('csave').onclick=async()=>{
     const sel=CONV.itens.filter(x=>x.sel).map(x=>({id:x.id,q:x.qtd}));
     if(!sel.length){notify('Selecione ao menos um item.');return;}
-    try{await api('venda_op',{id:vid,op:'converter_parcial',itens:sel});closeConv();okSale=0;await carregar();notify('Itens convertidos em venda com estoque atualizado.','sucesso')}catch(x){if(x.message!='login')notify(x.message)}
+    const fp=document.getElementById('convfp');
+    if(fp&&!fp.value){notify('Informe a forma de pagamento.');return;}
+    try{await api('venda_op',{id:vid,op:'converter_parcial',itens:sel,forma_pagamento:fp?fp.value:''});closeConv();okSale=0;await carregar();notify('Itens convertidos em venda com estoque atualizado.','sucesso')}catch(x){if(x.message!='login')notify(x.message)}
   };
 }
 function updConvBtn(){const b=document.getElementById('csave');if(b)b.disabled=!CONV.itens.some(x=>x.sel);}
