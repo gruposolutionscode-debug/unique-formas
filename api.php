@@ -45,7 +45,7 @@ function loadVendas($db) {
         $its = [];
         foreach ($db->query('SELECT * FROM venda_itens ORDER BY id')->fetchAll() as $r)
             $its[$r['venda_id']][] = ['id' => (int) $r['id'], 'pid' => $r['produto_id'] === null ? null : (int) $r['produto_id'], 'n' => $r['produto_nome'], 'q' => (int) $r['qtd'], 'p' => (float) $r['preco_unit']];
-        $v = array_map(fn($r) => ['id' => (int) $r['id'], 't' => $r['tipo'], 'st' => $r['status'], 'cid' => $r['cliente_id'] === null ? null : (int) $r['cliente_id'], 'cl' => $r['cliente'], 'dt' => $r['data_operacao'], 'obs' => $r['obs'], 'fp' => $r['forma_pagamento'] ?? '', 'de' => $r['data_entrega'] ?? '', 'it' => $its[$r['id']] ?? []],
+        $v = array_map(fn($r) => ['id' => (int) $r['id'], 't' => $r['tipo'], 'st' => $r['status'], 'cid' => $r['cliente_id'] === null ? null : (int) $r['cliente_id'], 'cl' => $r['cliente'], 'dt' => $r['data_operacao'], 'obs' => $r['obs'], 'fp' => $r['forma_pagamento'] ?? '', 'de' => $r['data_entrega'] ?? '', 'po' => (int) ($r['pedido_origem_id'] ?? 0), 'it' => $its[$r['id']] ?? []],
             $db->query('SELECT * FROM vendas ORDER BY data_operacao DESC, id DESC')->fetchAll());
         return [$v, true];
     } catch (PDOException $e) { return [[], false]; }
@@ -88,6 +88,9 @@ function ensureSchema($db) {
         if ($colStatus && stripos($colStatus['Type'] ?? '', 'finalizado') === false) {
             $db->exec("ALTER TABLE vendas MODIFY COLUMN status ENUM('ativa','devolvida','finalizado') NOT NULL DEFAULT 'ativa'");
         }
+        // Coluna para rastrear de qual pedido a venda foi convertida
+        if (!$db->query("SHOW COLUMNS FROM vendas LIKE 'pedido_origem_id'")->fetch())
+            $db->exec("ALTER TABLE vendas ADD COLUMN pedido_origem_id INT UNSIGNED NULL AFTER data_entrega");
         if (!$db->query("SHOW COLUMNS FROM produtos LIKE 'codigo'")->fetch())
             $db->exec("ALTER TABLE produtos ADD COLUMN codigo VARCHAR(12) NOT NULL DEFAULT '' AFTER id, ADD KEY idx_codigo (codigo)");
         if (!$db->query("SHOW COLUMNS FROM produtos LIKE 'qtd_pedido'")->fetch())
@@ -507,8 +510,8 @@ try {
         elseif ($op === 'converter') {
             $st = $db->prepare('SELECT tipo FROM vendas WHERE id=?'); $st->execute([$id]); $ct = $st->fetchColumn();
             if ($ct === 'pedido') {
-                // Pedido convertido vira venda e fica como Finalizado
-                $db->prepare("UPDATE vendas SET tipo='venda', status='finalizado' WHERE id=? AND tipo IN ('consignacao','pedido') AND status='ativa'")->execute([$id]);
+                // Pedido convertido vira venda e fica como Finalizado, rastreando origem
+                $db->prepare("UPDATE vendas SET tipo='venda', status='finalizado', pedido_origem_id=? WHERE id=? AND tipo IN ('consignacao','pedido') AND status='ativa'")->execute([$id, $id]);
             } else {
                 $db->prepare("UPDATE vendas SET tipo='venda' WHERE id=? AND tipo IN ('consignacao','pedido') AND status='ativa'")->execute([$id]);
             }
@@ -536,8 +539,8 @@ try {
                 if ($iiq > $curItensMap[$iiid]['q']) { $db->rollBack(); out(['erro' => 'Quantidade excede o disponível na consignação para o item #'.$iiid.'.'], 409); }
                 if (!$newVenda) {
                     $st = $db->prepare('SELECT cliente_id,cliente,data_operacao,obs FROM vendas WHERE id=?'); $st->execute([$id]); $cv = $st->fetch();
-                    $db->prepare('INSERT INTO vendas (tipo,status,cliente_id,cliente,data_operacao,obs,forma_pagamento) VALUES (\'venda\',\'ativa\',?,?,?,?,?)')
-                        ->execute([$cv['cliente_id'], $cv['cliente'], $cv['data_operacao'], $cv['obs'], $in['forma_pagamento'] ?? '']);
+                    $db->prepare('INSERT INTO vendas (tipo,status,cliente_id,cliente,data_operacao,obs,forma_pagamento,pedido_origem_id) VALUES (\'venda\',\'ativa\',?,?,?,?,?,?)')
+                        ->execute([$cv['cliente_id'], $cv['cliente'], $cv['data_operacao'], $cv['obs'], $in['forma_pagamento'] ?? '', ($origTipo === 'pedido' ? $id : null)]);
                     $newVenda = (int) $db->lastInsertId();
                 }
                 $si = $db->prepare('INSERT INTO venda_itens (venda_id,produto_id,produto_nome,qtd,preco_unit) SELECT ?,produto_id,produto_nome,?,preco_unit FROM venda_itens WHERE id='.$iiid);
