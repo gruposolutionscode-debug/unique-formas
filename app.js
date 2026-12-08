@@ -1116,7 +1116,9 @@ function renderConsignadoModal(m,titulo){
   ${CONS.modal.itens.length?`<table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:8px"><thead><tr style="border-bottom:2px solid #f57c00"><th style="text-align:left;padding:4px 8px">Produto</th><th class="c" style="padding:4px 8px">Preço un.</th><th class="c" style="padding:4px 8px">Qtd</th><th class="c" style="padding:4px 8px">Ação</th></tr></thead><tbody>${rows}</tbody></table>`:'<p class="hint">Nenhum item adicionado.</p>'}
   <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="g" id="ccancel" style="padding:6px 14px">Cancelar</button><button class="b" id="csave" style="padding:6px 16px">${CONS.modal.id?'Salvar':'Criar consignado'}</button></div></div>`;
   document.getElementById('ccli').value=CONS.modal.cli;
+  document.getElementById('ccli').onchange=function(){CONS.modal.cli=+this.value||0;};
   document.getElementById('cobs').value=CONS.modal.obs;
+  document.getElementById('cobs').oninput=function(){CONS.modal.obs=this.value;};
   document.getElementById('ccancel').onclick=()=>{m.style.display='none';m.innerHTML='';CONS.modal={id:0,itens:[],cli:0,cln:'',obs:''};render();};
   document.getElementById('csave').onclick=async()=>{
     const itens=CONS.modal.itens.filter(i=>i.q>0);
