@@ -191,11 +191,12 @@ WHERE NOT EXISTS (SELECT 1 FROM produtos WHERE nome = 'CHAVEIRO SANDALIA');
 
 -- Níveis de acesso (funções) criáveis pelo administrador
 CREATE TABLE IF NOT EXISTS niveis_acesso (
-  id          INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-  nome        VARCHAR(60)  NOT NULL,
-  descricao   VARCHAR(255) NOT NULL DEFAULT '',
+  id           INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  nome         VARCHAR(60)  NOT NULL,
+  descricao    VARCHAR(255) NOT NULL DEFAULT '',
   tipo_sistema ENUM('sistema','personalizado') NOT NULL DEFAULT 'personalizado',
-  criado_em   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+  criado_em    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  atualizado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Usuários do sistema (autenticação e RBAC)

@@ -162,6 +162,8 @@ function ensureSchema($db) {
         $db->exec("CREATE TABLE IF NOT EXISTS niveis_acesso (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, nome VARCHAR(60) NOT NULL, descricao VARCHAR(255) NOT NULL DEFAULT '', tipo_sistema ENUM('sistema','personalizado') NOT NULL DEFAULT 'personalizado', criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         if (!$db->query("SHOW COLUMNS FROM niveis_acesso LIKE 'tipo_sistema'")->fetch())
             $db->exec("ALTER TABLE niveis_acesso ADD COLUMN tipo_sistema ENUM('sistema','personalizado') NOT NULL DEFAULT 'personalizado' AFTER descricao");
+        if (!$db->query("SHOW COLUMNS FROM niveis_acesso LIKE 'atualizado_em'")->fetch())
+            $db->exec("ALTER TABLE niveis_acesso ADD COLUMN atualizado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP AFTER criado_em");
         $db->exec("CREATE TABLE IF NOT EXISTS usuarios (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, nome VARCHAR(120) NOT NULL, email VARCHAR(150) NOT NULL DEFAULT '', usuario VARCHAR(60) NOT NULL DEFAULT '', senha_hash VARCHAR(255) NOT NULL DEFAULT '', nivel_id INT UNSIGNED NOT NULL DEFAULT 1, ativo TINYINT(1) NOT NULL DEFAULT 1, ultimo_acesso DATETIME NULL, criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, atualizado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, UNIQUE KEY uq_usuario (usuario), UNIQUE KEY uq_email (email), KEY idx_nivel (nivel_id), CONSTRAINT fk_u_nivel FOREIGN KEY (nivel_id) REFERENCES niveis_acesso(id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         $db->exec("CREATE TABLE IF NOT EXISTS permissoes (nivel_id INT UNSIGNED NOT NULL, modulo VARCHAR(40) NOT NULL, ver TINYINT(1) NOT NULL DEFAULT 0, criar TINYINT(1) NOT NULL DEFAULT 0, editar TINYINT(1) NOT NULL DEFAULT 0, excluir TINYINT(1) NOT NULL DEFAULT 0, PRIMARY KEY (nivel_id, modulo), KEY idx_p_mod (modulo), CONSTRAINT fk_p_nivel FOREIGN KEY (nivel_id) REFERENCES niveis_acesso(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         $db->exec("CREATE TABLE IF NOT EXISTS log_atividades (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, usuario_id INT UNSIGNED NULL, acao VARCHAR(60) NOT NULL DEFAULT '', detalhe VARCHAR(255) NOT NULL DEFAULT '', ip VARCHAR(45) NOT NULL DEFAULT '', criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, KEY idx_la_usuario (usuario_id), KEY idx_la_data (criado_em), CONSTRAINT fk_la_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE SET NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
@@ -813,6 +815,209 @@ try {
         $db->exec('DELETE FROM kpi_vendas_dia');
         $db->exec('SET FOREIGN_KEY_CHECKS=1');
         out(['ok' => 1]);
+    // ===== Usuarios, níveis de acesso, permissoes, redefinicao de senha e log =====
+    case 'usuarios': // CRUD e listagem de usuarios (RBAC)
+        requirePerm($db, 'usuarios', 'ver');
+        $op = $in['op'] ?? 'listar';
+        if ($op === 'listar') {
+            $q = s($in['q'] ?? '', 120);
+            $nivel = (int) ($in['nivel_id'] ?? 0);
+            $ativo = $in['ativo'] ?? '';
+            $pagina = max(1, (int) ($in['pagina'] ?? 1));
+            $limite = max(1, min((int) ($in['limite'] ?? 20), 100));
+            $offset = ($pagina - 1) * $limite;
+            $where = []; $params = [];
+            if ($q !== '') { $where[] = '(u.nome LIKE ? OR u.usuario LIKE ? OR u.email LIKE ?)'; $like = '%' . $q . '%'; $params[] = $like; $params[] = $like; $params[] = $like; }
+            if ($nivel > 0) { $where[] = 'u.nivel_id=?'; $params[] = $nivel; }
+            if ($ativo !== '') { $where[] = 'u.ativo=?'; $params[] = (int) $ativo; }
+            $sqlWhere = $where ? 'WHERE ' . implode(' AND ', $where) : '';
+            $st = $db->prepare('SELECT COUNT(*) FROM usuarios u ' . $sqlWhere);
+            $st->execute($params); $total = (int) $st->fetchColumn();
+            $st = $db->prepare('SELECT u.id, u.nome, u.email, u.usuario, u.nivel_id, u.ativo, u.ultimo_acesso, u.criado_em, n.nome AS nivel_nome FROM usuarios u LEFT JOIN niveis_acesso n ON n.id=u.nivel_id ' . $sqlWhere . ' ORDER BY u.id DESC LIMIT ? OFFSET ?');
+            $st->execute(array_merge($params, [(int) $limite, (int) $offset]));
+            $data = [];
+            foreach ($st->fetchAll() as $r) {
+                $data[] = ['id' => (int) $r['id'], 'nome' => $r['nome'], 'email' => $r['email'], 'usuario' => $r['usuario'], 'nivel_id' => (int) $r['nivel_id'], 'nivel_nome' => $r['nivel_nome'] ?? '', 'ativo' => (int) $r['ativo'], 'ultimo_acesso' => $r['ultimo_acesso'] ? substr((string) $r['ultimo_acesso'], 0, 16) : '', 'criado_em' => substr((string) $r['criado_em'], 0, 16)];
+            }
+            $ativos = (int) $db->query("SELECT COUNT(*) FROM usuarios WHERE ativo=1")->fetchColumn();
+            $inativos = (int) $db->query("SELECT COUNT(*) FROM usuarios WHERE ativo=0")->fetchColumn();
+            out(['ok' => 1, 'data' => $data, 'total' => $total, 'pagina' => $pagina, 'limite' => $limite, 'ativos' => $ativos, 'inativos' => $inativos]);
+        }
+        if ($op === 'obter') {
+            $id = (int) ($in['id'] ?? 0);
+            $st = $db->prepare('SELECT id, nome, email, usuario, nivel_id, ativo FROM usuarios WHERE id=?'); $st->execute([$id]); $r = $st->fetch();
+            if (!$r) out(['erro' => 'Usuário não encontrado.'], 404);
+            out(['ok' => 1, 'usuario' => ['id' => (int) $r['id'], 'nome' => $r['nome'], 'email' => $r['email'], 'usuario' => $r['usuario'], 'nivel_id' => (int) $r['nivel_id'], 'ativo' => (int) $r['ativo']]]);
+        }
+        if ($op === 'criar') {
+            requirePerm($db, 'usuarios', 'criar');
+            $nm = s($in['nome'] ?? '', 120); $em = s($in['email'] ?? '', 150); $us = s($in['usuario'] ?? '', 60);
+            $senha = (string) ($in['senha'] ?? ''); $conf = (string) ($in['confirma_senha'] ?? '');
+            $nivel = (int) ($in['nivel_id'] ?? 0); $ativo = (int) ($in['ativo'] ?? 1);
+            if ($nm === '') out(['erro' => 'Informe o nome.'], 422);
+            if (!filter_var($em, FILTER_VALIDATE_EMAIL)) out(['erro' => 'E-mail inválido.'], 422);
+            if ($us === '') out(['erro' => 'Informe o nome de usuário.'], 422);
+            if ($senha === '' || $senha !== $conf) out(['erro' => 'Senha e confirmação não coincidem.'], 422);
+            if (strlen($senha) < 6) out(['erro' => 'A senha deve ter pelo menos 6 caracteres.'], 422);
+            $st = $db->prepare('SELECT id FROM usuarios WHERE usuario=? OR email=?'); $st->execute([$us, $em]);
+            if ($st->fetch()) out(['erro' => 'Já existe um usuário com este nome de usuário ou e-mail.'], 409);
+            $st = $db->prepare('SELECT id FROM niveis_acesso WHERE id=?'); $st->execute([$nivel]);
+            if (!$st->fetch()) out(['erro' => 'Nível de acesso inválido.'], 422);
+            $hash = password_hash($senha, PASSWORD_DEFAULT);
+            $db->prepare('INSERT INTO usuarios (nome, email, usuario, senha_hash, nivel_id, ativo) VALUES (?,?,?,?,?,?)')->execute([$nm, $em, $us, $hash, $nivel, $ativo]);
+            registrarLog($db, $_SESSION['usuario_id'] ?? null, 'usuario_criar', 'Criou usuário ' . $us);
+            out(['ok' => 1, 'id' => (int) $db->lastInsertId()]);
+        }
+        if ($op === 'editar') {
+            requirePerm($db, 'usuarios', 'editar');
+            $id = (int) ($in['id'] ?? 0);
+            $meuId = (int) ($_SESSION['usuario_id'] ?? 0);
+            if ($id === $meuId) out(['erro' => 'Não é permitido editar o próprio usuário por esta ação.'], 403);
+            $st = $db->prepare('SELECT id, nome, email, usuario, nivel_id, ativo FROM usuarios WHERE id=?'); $st->execute([$id]); $r = $st->fetch();
+            if (!$r) out(['erro' => 'Usuário não encontrado.'], 404);
+            $novoAtivo = (int) ($in['ativo'] ?? $r['ativo']);
+            if ($novoAtivo === 0 && (int) $r['nivel_id'] === 1) {
+                $nadm = (int) $db->query("SELECT COUNT(*) FROM usuarios WHERE nivel_id=1 AND ativo=1")->fetchColumn();
+                if ($nadm <= 1) out(['erro' => 'Não é possível desativar o único administrador ativo.'], 409);
+            }
+            $nm = s($in['nome'] ?? $r['nome'], 120); $em = s($in['email'] ?? $r['email'], 150); $us = s($in['usuario'] ?? $r['usuario'], 60);
+            $nivel = (int) ($in['nivel_id'] ?? $r['nivel_id']);
+            if ($em !== '' && !filter_var($em, FILTER_VALIDATE_EMAIL)) out(['erro' => 'E-mail inválido.'], 422);
+            if ($us === '') out(['erro' => 'Informe o nome de usuário.'], 422);
+            $st = $db->prepare('SELECT id FROM usuarios WHERE (usuario=? OR email=?) AND id<>?'); $st->execute([$us, $em, $id]);
+            if ($st->fetch()) out(['erro' => 'Já existe um usuário com este nome de usuário ou e-mail.'], 409);
+            $st = $db->prepare('SELECT id FROM niveis_acesso WHERE id=?'); $st->execute([$nivel]);
+            if (!$st->fetch()) out(['erro' => 'Nível de acesso inválido.'], 422);
+            $db->prepare('UPDATE usuarios SET nome=?, email=?, usuario=?, nivel_id=?, ativo=?, atualizado_em=CURRENT_TIMESTAMP WHERE id=?')->execute([$nm, $em, $us, $nivel, $novoAtivo, $id]);
+            registrarLog($db, $meuId, 'usuario_editar', 'Editou usuário id ' . $id);
+            out(['ok' => 1, 'id' => $id]);
+        }
+        if ($op === 'bloquear' || $op === 'desbloquear') {
+            requirePerm($db, 'usuarios', 'editar');
+            $id = (int) ($in['id'] ?? 0);
+            $meuId = (int) ($_SESSION['usuario_id'] ?? 0);
+            if ($id === $meuId) out(['erro' => 'Não é permitido bloquear o próprio usuário.'], 403);
+            $ativo = ($op === 'desbloquear') ? 1 : 0;
+            if ($ativo === 0) {
+                $st = $db->prepare('SELECT nivel_id FROM usuarios WHERE id=?'); $st->execute([$id]); $r = $st->fetch();
+                if (!$r) out(['erro' => 'Usuário não encontrado.'], 404);
+                if ((int) $r['nivel_id'] === 1) {
+                    $nadm = (int) $db->query("SELECT COUNT(*) FROM usuarios WHERE nivel_id=1 AND ativo=1")->fetchColumn();
+                    if ($nadm <= 1) out(['erro' => 'Não é possível bloquear o único administrador ativo.'], 409);
+                }
+            }
+            $db->prepare('UPDATE usuarios SET ativo=?, atualizado_em=CURRENT_TIMESTAMP WHERE id=?')->execute([$ativo, $id]);
+            registrarLog($db, $meuId, $op === 'desbloquear' ? 'usuario_desbloquear' : 'usuario_bloquear', ($ativo ? 'Desbloqueou' : 'Bloqueou') . ' usuário id ' . $id);
+            out(['ok' => 1]);
+        }
+        if ($op === 'excluir') {
+            requirePerm($db, 'usuarios', 'excluir');
+            $id = (int) ($in['id'] ?? 0);
+            $meuId = (int) ($_SESSION['usuario_id'] ?? 0);
+            if ($id === $meuId) out(['erro' => 'Não é permitido excluir o próprio usuário.'], 403);
+            $st = $db->prepare('SELECT nivel_id, ativo FROM usuarios WHERE id=?'); $st->execute([$id]); $r = $st->fetch();
+            if (!$r) out(['erro' => 'Usuário não encontrado.'], 404);
+            if ((int) $r['nivel_id'] === 1 && (int) $r['ativo'] === 1) {
+                $nadm = (int) $db->query("SELECT COUNT(*) FROM usuarios WHERE nivel_id=1 AND ativo=1")->fetchColumn();
+                if ($nadm <= 1) out(['erro' => 'Não é possível excluir o único administrador ativo.'], 409);
+            }
+            $db->prepare('DELETE FROM usuarios WHERE id=?')->execute([$id]);
+            registrarLog($db, $meuId, 'usuario_excluir', 'Excluiu usuário id ' . $id);
+            out(['ok' => 1]);
+        }
+        out(['erro' => 'Operação desconhecida.'], 400);
+    case 'niveis-acesso': // CRUD de níveis de acesso
+        requirePerm($db, 'usuarios', 'ver');
+        $op = $in['op'] ?? 'listar';
+        if ($op === 'listar') {
+            $data = [];
+            foreach ($db->query('SELECT * FROM niveis_acesso ORDER BY tipo_sistema DESC, id') as $r) {
+                $data[] = ['id' => (int) $r['id'], 'nome' => $r['nome'], 'descricao' => $r['descricao'], 'tipo_sistema' => $r['tipo_sistema'], 'criado_em' => substr((string) $r['criado_em'], 0, 16)];
+            }
+            out(['ok' => 1, 'data' => $data]);
+        }
+        if ($op === 'criar') {
+            requirePerm($db, 'usuarios', 'criar');
+            $nm = s($in['nome'] ?? '', 60); $ds = s($in['descricao'] ?? '', 255);
+            if ($nm === '') out(['erro' => 'Informe o nome do nível.'], 422);
+            $st = $db->prepare('SELECT id FROM niveis_acesso WHERE nome=?'); $st->execute([$nm]);
+            if ($st->fetch()) out(['erro' => 'Já existe um nível com este nome.'], 409);
+            $db->prepare('INSERT INTO niveis_acesso (nome, descricao, tipo_sistema) VALUES (?,?,?)')->execute([$nm, $ds, 'personalizado']);
+            registrarLog($db, $_SESSION['usuario_id'] ?? null, 'nivel_criar', 'Criou nível ' . $nm);
+            out(['ok' => 1, 'id' => (int) $db->lastInsertId()]);
+        }
+        if ($op === 'editar') {
+            requirePerm($db, 'usuarios', 'editar');
+            $id = (int) ($in['id'] ?? 0);
+            $nm = s($in['nome'] ?? '', 60); $ds = s($in['descricao'] ?? '', 255);
+            if ($nm === '') out(['erro' => 'Informe o nome do nível.'], 422);
+            $st = $db->prepare('SELECT id FROM niveis_acesso WHERE id=?'); $st->execute([$id]);
+            if (!$st->fetch()) out(['erro' => 'Nível não encontrado.'], 404);
+            $st = $db->prepare('SELECT id FROM niveis_acesso WHERE nome=? AND id<>?'); $st->execute([$nm, $id]);
+            if ($st->fetch()) out(['erro' => 'Já existe um nível com este nome.'], 409);
+            $db->prepare('UPDATE niveis_acesso SET nome=?, descricao=?, atualizado_em=CURRENT_TIMESTAMP WHERE id=?')->execute([$nm, $ds, $id]);
+            registrarLog($db, $_SESSION['usuario_id'] ?? null, 'nivel_editar', 'Editou nível id ' . $id);
+            out(['ok' => 1]);
+        }
+        if ($op === 'excluir') {
+            requirePerm($db, 'usuarios', 'excluir');
+            $id = (int) ($in['id'] ?? 0);
+            $st = $db->prepare('SELECT tipo_sistema FROM niveis_acesso WHERE id=?'); $st->execute([$id]); $r = $st->fetch();
+            if (!$r) out(['erro' => 'Nível não encontrado.'], 404);
+            if ($r['tipo_sistema'] === 'sistema') out(['erro' => 'Não é possível excluir um nível do sistema.'], 403);
+            $nu = (int) $db->query('SELECT COUNT(*) FROM usuarios WHERE nivel_id=' . $id)->fetchColumn();
+            if ($nu > 0) out(['erro' => 'Não é possível excluir um nível que possui usuários vinculados.'], 409);
+            $db->prepare('DELETE FROM niveis_acesso WHERE id=?')->execute([$id]);
+            registrarLog($db, $_SESSION['usuario_id'] ?? null, 'nivel_excluir', 'Excluiu nível id ' . $id);
+            out(['ok' => 1]);
+        }
+        out(['erro' => 'Operação desconhecida.'], 400);
+    case 'permissoes': // matriz de permissoes por nivel de acesso
+        requirePerm($db, 'usuarios', 'editar');
+        $nivel = (int) ($in['nivel_id'] ?? 0);
+        $perms = $in['permissoes'] ?? [];
+        if ($nivel <= 0) out(['erro' => 'Informe o nível de acesso.'], 422);
+        $st = $db->prepare('SELECT id FROM niveis_acesso WHERE id=?'); $st->execute([$nivel]);
+        if (!$st->fetch()) out(['erro' => 'Nível de acesso inválido.'], 422);
+        $db->beginTransaction();
+        $db->prepare('DELETE FROM permissoes WHERE nivel_id=?')->execute([$nivel]);
+        $st = $db->prepare('INSERT INTO permissoes (nivel_id, modulo, ver, criar, editar, excluir) VALUES (?,?,?,?,?,?)');
+        $modulos = ['dashboard','produtos','pedidos','clientes','estoque','producao','financeiro','relatorios','configuracoes','usuarios'];
+        if (is_array($perms)) {
+            foreach ($perms as $p) {
+                $mod = s($p['modulo'] ?? '', 40);
+                if (!in_array($mod, $modulos)) continue;
+                $st->execute([$nivel, $mod, (int) ($p['ver'] ?? 0), (int) ($p['criar'] ?? 0), (int) ($p['editar'] ?? 0), (int) ($p['excluir'] ?? 0)]);
+            }
+        }
+        $db->commit();
+        registrarLog($db, $_SESSION['usuario_id'] ?? null, 'permissoes_editar', 'Editou permissoes do nível ' . $nivel);
+        out(['ok' => 1]);
+    case 'redefinir-senha': // admin redefine senha de um usuario
+        requirePerm($db, 'usuarios', 'editar');
+        $id = (int) ($in['id'] ?? 0);
+        $senha = (string) ($in['senha'] ?? '');
+        $meuId = (int) ($_SESSION['usuario_id'] ?? 0);
+        if ($id === $meuId) out(['erro' => 'Use a troca de senha do próprio perfil.'], 403);
+        if ($senha === '' || strlen($senha) < 6) out(['erro' => 'Informe uma senha com pelo menos 6 caracteres.'], 422);
+        $st = $db->prepare('SELECT id FROM usuarios WHERE id=?'); $st->execute([$id]);
+        if (!$st->fetch()) out(['erro' => 'Usuário não encontrado.'], 404);
+        $db->prepare('UPDATE usuarios SET senha_hash=?, atualizado_em=CURRENT_TIMESTAMP WHERE id=?')->execute([password_hash($senha, PASSWORD_DEFAULT), $id]);
+        registrarLog($db, $meuId, 'senha_redefinir', 'Redefiniu senha do usuário id ' . $id);
+        out(['ok' => 1]);
+    case 'log-atividades': // log de atividades administrativas
+        requirePerm($db, 'usuarios', 'ver');
+        $pagina = max(1, (int) ($in['pagina'] ?? 1));
+        $limite = max(1, min((int) ($in['limite'] ?? 50), 100));
+        $offset = ($pagina - 1) * $limite;
+        $st = $db->prepare('SELECT COUNT(*) FROM log_atividades'); $st->execute(); $total = (int) $st->fetchColumn();
+        $st = $db->prepare('SELECT l.id, l.usuario_id, l.acao, l.detalhe, l.ip, l.criado_em, u.nome AS usuario_nome FROM log_atividades l LEFT JOIN usuarios u ON u.id=l.usuario_id ORDER BY l.id DESC LIMIT ? OFFSET ?');
+        $st->execute([(int) $limite, (int) $offset]);
+        $data = [];
+        foreach ($st->fetchAll() as $r) {
+            $data[] = ['id' => (int) $r['id'], 'usuario_id' => $r['usuario_id'] === null ? null : (int) $r['usuario_id'], 'usuario_nome' => $r['usuario_nome'] ?? '(sistema)', 'acao' => $r['acao'], 'detalhe' => $r['detalhe'], 'ip' => $r['ip'], 'criado_em' => substr((string) $r['criado_em'], 0, 16)];
+        }
+        out(['ok' => 1, 'data' => $data, 'total' => $total, 'pagina' => $pagina, 'limite' => $limite]);
     default:
         out(['erro' => 'Ação desconhecida'], 404);
     }
