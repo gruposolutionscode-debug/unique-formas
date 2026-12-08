@@ -998,6 +998,7 @@ try {
         $nivel = (int) ($in['nivel_id'] ?? 0);
         $perms = $in['permissoes'] ?? [];
         if ($nivel <= 0) out(['erro' => 'Informe o nível de acesso.'], 422);
+        if (!is_array($perms) || count($perms) === 0) out(['erro' => 'Informe ao menos uma permissão para salvar.'], 422);
         $st = $db->prepare('SELECT id FROM niveis_acesso WHERE id=?'); $st->execute([$nivel]);
         if (!$st->fetch()) out(['erro' => 'Nível de acesso inválido.'], 422);
         try {
