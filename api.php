@@ -9,9 +9,72 @@ header('Cache-Control: no-store');
 session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS'])]);
 session_start();
 
+// Token CSRF: gerado na sessão e validado em ações que modificam dados
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+$csrf_token = $_SESSION['csrf_token'];
+$a = $_GET['a'] ?? '';
+
+// Lista de ações que só devem ser chamadas via POST com CSRF válido
+$csrfRequiredActions = [
+    'usuarios','niveis-acesso','permissoes','redefinir-senha','cfg','fil','fp','cliente','cliente_del',
+    'prod','delprod','venda','venda_op','montar','import','reset','log-atividades'
+];
+
+// Valida CSRF em requisições POST que modificam dados
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($a, $csrfRequiredActions)) {
+    $clientToken = $in['csrf_token'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
+    if (!hash_equals($csrf_token, (string) $clientToken)) {
+        out(['erro' => 'Token CSRF inválido.'], 403);
+    }
+}
+
 function out($d, $c = 200) { http_response_code($c); echo json_encode($d, JSON_UNESCAPED_UNICODE); exit; }
 
-$a  = $_GET['a'] ?? '';
+// Conexão ao banco (necessária antes do rate-limit e de qualquer ação)
+try {
+    $db = new PDO('mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4', DB_USER, DB_PASS, [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::ATTR_EMULATE_PREPARES => false,
+    ]);
+} catch (PDOException $e) {
+    out(['erro' => 'Não consegui conectar ao banco. Confira os dados no config.php.'], 500);
+}
+
+// Rate limit para ações destrutivas (por IP + ação)
+$rateLimitActions = ['usuarios','reset','import','permissoes'];
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($a, $rateLimitActions)) {
+    $ip = $_SERVER['REMOTE_ADDR'] ?? '';
+    $rid = 'action|'.$ip.'|'.$a;
+    $st = $db->prepare('SELECT tentativas, bloqueio_ate FROM tentativas_login WHERE identificador=?');
+    $st->execute([$rid]); $row = $st->fetch();
+    if ($row && $row['bloqueio_ate'] !== null && (new DateTime()) < new DateTime($row['bloqueio_ate'])) {
+        out(['erro' => 'Muitas tentativas. Tente novamente em ' . AUTH_LOCKOUT_MINUTES . ' minutos.', 'bloqueado' => 1], 423);
+    }
+    if (!$row) {
+        $db->prepare('INSERT INTO tentativas_login (identificador, tentativas, bloqueio_ate) VALUES (?,0,NULL)')
+            ->execute([$rid]);
+    } else {
+        $tent = (int) $row['tentativas'] + 1;
+        $bloqueio = null;
+        if ($tent >= AUTH_MAX_ATTEMPTS) {
+            $bloqueio = (new DateTime("+".AUTH_LOCKOUT_MINUTES." minutes"))->format('Y-m-d H:i:s');
+        }
+        $db->prepare('UPDATE tentativas_login SET tentativas=?, bloqueio_ate=?, ultimo_em=CURRENT_TIMESTAMP WHERE identificador=?')
+            ->execute([$tent, $bloqueio, $rid]);
+        if ($tent >= AUTH_MAX_ATTEMPTS) {
+            out(['erro' => 'Muitas tentativas. Tente novamente em ' . AUTH_LOCKOUT_MINUTES . ' minutos.', 'bloqueado' => 1], 423);
+        }
+    }
+}
+
+// Endpoint para fornecer o token CSRF ao frontend
+if ($a === 'csrf-token') {
+    out(['csrf_token' => $csrf_token]);
+}
+
 $in = [];
 $raw = @file_get_contents('php://input');
 if ($raw !== false && $raw !== '') {
@@ -27,6 +90,9 @@ if (empty($in) && !empty($_POST)) {
 
 // Protecao contra requisicoes forjadas: todo POST precisa deste cabecalho (so o nosso site envia)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') !== 'fetch') out(['erro' => 'Requisição inválida'], 400);
+
+// Garante que as tabelas de auth existam antes de exigir sessao (evita deadlock)
+ensureAuthSchema($db);
 
 if ($a === 'login') {
     $ip = $_SERVER['REMOTE_ADDR'] ?? '';
@@ -61,17 +127,35 @@ if ($a === 'login') {
     out(['ok' => 1, 'usuario' => ['id' => (int) $u['id'], 'nome' => $u['nome'], 'usuario' => $u['usuario'], 'nivel_id' => (int) $u['nivel_id']]]);
 }
 if ($a === 'logout') { session_destroy(); out(['ok' => 1]); }
+
 if ($a === 'status') out(['logado' => !empty($_SESSION['ok'])]);
 if (empty($_SESSION['ok'])) out(['erro' => 'login'], 401);
 
-try {
-    $db = new PDO('mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4', DB_USER, DB_PASS, [
-        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-        PDO::ATTR_EMULATE_PREPARES => false,
-    ]);
-} catch (PDOException $e) {
-    out(['erro' => 'Não consegui conectar ao banco. Confira os dados no config.php.'], 500);
+// Cria tabelas de autenticacao e RBAC independentemente da sessao
+function ensureAuthSchema($db) {
+    $db->exec("CREATE TABLE IF NOT EXISTS niveis_acesso (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, nome VARCHAR(60) NOT NULL, descricao VARCHAR(255) NOT NULL DEFAULT '', tipo_sistema ENUM('sistema','personalizado') NOT NULL DEFAULT 'personalizado', criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, atualizado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    if (!$db->query("SHOW COLUMNS FROM niveis_acesso LIKE 'atualizado_em'")->fetch())
+        $db->exec("ALTER TABLE niveis_acesso ADD COLUMN atualizado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP AFTER criado_em");
+    $db->exec("CREATE TABLE IF NOT EXISTS usuarios (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, nome VARCHAR(120) NOT NULL, email VARCHAR(150) NOT NULL DEFAULT '', usuario VARCHAR(60) NOT NULL DEFAULT '', senha_hash VARCHAR(255) NOT NULL DEFAULT '', nivel_id INT UNSIGNED NOT NULL DEFAULT 1, ativo TINYINT(1) NOT NULL DEFAULT 1, ultimo_acesso DATETIME NULL, criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, atualizado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, UNIQUE KEY uq_usuario (usuario), UNIQUE KEY uq_email (email), KEY idx_nivel (nivel_id), CONSTRAINT fk_u_nivel FOREIGN KEY (nivel_id) REFERENCES niveis_acesso(id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $db->exec("CREATE TABLE IF NOT EXISTS permissoes (nivel_id INT UNSIGNED NOT NULL, modulo VARCHAR(40) NOT NULL, ver TINYINT(1) NOT NULL DEFAULT 0, criar TINYINT(1) NOT NULL DEFAULT 0, editar TINYINT(1) NOT NULL DEFAULT 0, excluir TINYINT(1) NOT NULL DEFAULT 0, PRIMARY KEY (nivel_id, modulo), KEY idx_p_mod (modulo), CONSTRAINT fk_p_nivel FOREIGN KEY (nivel_id) REFERENCES niveis_acesso(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $db->exec("CREATE TABLE IF NOT EXISTS log_atividades (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, usuario_id INT UNSIGNED NULL, acao VARCHAR(60) NOT NULL DEFAULT '', detalhe VARCHAR(255) NOT NULL DEFAULT '', ip VARCHAR(45) NOT NULL DEFAULT '', criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, KEY idx_la_usuario (usuario_id), KEY idx_la_data (criado_em), CONSTRAINT fk_la_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE SET NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $db->exec("CREATE TABLE IF NOT EXISTS tentativas_login (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, identificador VARCHAR(120) NOT NULL, tentativas INT UNSIGNED NOT NULL DEFAULT 0, bloqueio_ate DATETIME NULL, ultimo_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, UNIQUE KEY uq_identificador (identificador), KEY idx_bloqueio (bloqueio_ate)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    // Semente de nível Administrador e usuário admin (bancos recém-criados)
+    if (!$db->query("SELECT 1 FROM niveis_acesso WHERE nome='Administrador' LIMIT 1")->fetch()) {
+        $db->prepare("INSERT INTO niveis_acesso (nome, descricao, tipo_sistema) VALUES (?,?,?)")->execute(['Administrador','Acesso completo ao sistema, incluindo gerenciamento de usuários e configurações.','sistema']);
+    }
+    $nid = (int) $db->query("SELECT id FROM niveis_acesso WHERE nome='Administrador' LIMIT 1")->fetchColumn();
+    if ($nid > 0) {
+        // Garante que o Administrador sempre tenha permissões completas em todos os módulos (upsert)
+        foreach (['dashboard','produtos','pedidos','clientes','estoque','producao','financeiro','relatorios','configuracoes','usuarios'] as $mod) {
+            $db->prepare("INSERT INTO permissoes (nivel_id, modulo, ver, criar, editar, excluir) VALUES (?,?,1,1,1,1)
+                ON DUPLICATE KEY UPDATE ver=1, criar=1, editar=1, excluir=1")->execute([$nid, $mod]);
+        }
+        if (!$db->query("SELECT 1 FROM usuarios WHERE usuario='admin' LIMIT 1")->fetch()) {
+            $hash = '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi'; // 'password'
+            $db->prepare("INSERT INTO usuarios (nome, email, usuario, senha_hash, nivel_id, ativo) VALUES (?,?,?,?,?,1)")->execute(['Administrador','admin@uniqueformas.local','admin',$hash,$nid]);
+        }
+    }
 }
 
 const CLIENTES_DDL = "CREATE TABLE IF NOT EXISTS clientes (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, nome VARCHAR(120) NOT NULL, telefones VARCHAR(255) NOT NULL DEFAULT '', email VARCHAR(150) NOT NULL DEFAULT '', endereco VARCHAR(255) NOT NULL DEFAULT '', criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY uq_cliente_nome (nome)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
@@ -161,28 +245,6 @@ function ensureSchema($db) {
         $db->exec(HIST_EXC_VENDAS_DDL);
         $db->exec("CREATE TABLE IF NOT EXISTS kpi_vendas_dia (data DATE NOT NULL PRIMARY KEY, valor_vendas DECIMAL(10,2) NOT NULL DEFAULT 0.00, qtd_vendas INT UNSIGNED NOT NULL DEFAULT 0) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         $db->exec("CREATE TABLE IF NOT EXISTS formas_pagamento (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, nome VARCHAR(60) NOT NULL, ativo TINYINT(1) NOT NULL DEFAULT 1, KEY idx_fp_ativo (ativo)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-        // Tabelas de autenticação e RBAC (usuários, níveis de acesso, permissões, log)
-        $db->exec("CREATE TABLE IF NOT EXISTS niveis_acesso (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, nome VARCHAR(60) NOT NULL, descricao VARCHAR(255) NOT NULL DEFAULT '', tipo_sistema ENUM('sistema','personalizado') NOT NULL DEFAULT 'personalizado', criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-        if (!$db->query("SHOW COLUMNS FROM niveis_acesso LIKE 'tipo_sistema'")->fetch())
-            $db->exec("ALTER TABLE niveis_acesso ADD COLUMN tipo_sistema ENUM('sistema','personalizado') NOT NULL DEFAULT 'personalizado' AFTER descricao");
-        if (!$db->query("SHOW COLUMNS FROM niveis_acesso LIKE 'atualizado_em'")->fetch())
-            $db->exec("ALTER TABLE niveis_acesso ADD COLUMN atualizado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP AFTER criado_em");
-        $db->exec("CREATE TABLE IF NOT EXISTS usuarios (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, nome VARCHAR(120) NOT NULL, email VARCHAR(150) NOT NULL DEFAULT '', usuario VARCHAR(60) NOT NULL DEFAULT '', senha_hash VARCHAR(255) NOT NULL DEFAULT '', nivel_id INT UNSIGNED NOT NULL DEFAULT 1, ativo TINYINT(1) NOT NULL DEFAULT 1, ultimo_acesso DATETIME NULL, criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, atualizado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, UNIQUE KEY uq_usuario (usuario), UNIQUE KEY uq_email (email), KEY idx_nivel (nivel_id), CONSTRAINT fk_u_nivel FOREIGN KEY (nivel_id) REFERENCES niveis_acesso(id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-        $db->exec("CREATE TABLE IF NOT EXISTS permissoes (nivel_id INT UNSIGNED NOT NULL, modulo VARCHAR(40) NOT NULL, ver TINYINT(1) NOT NULL DEFAULT 0, criar TINYINT(1) NOT NULL DEFAULT 0, editar TINYINT(1) NOT NULL DEFAULT 0, excluir TINYINT(1) NOT NULL DEFAULT 0, PRIMARY KEY (nivel_id, modulo), KEY idx_p_mod (modulo), CONSTRAINT fk_p_nivel FOREIGN KEY (nivel_id) REFERENCES niveis_acesso(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-        $db->exec("CREATE TABLE IF NOT EXISTS log_atividades (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, usuario_id INT UNSIGNED NULL, acao VARCHAR(60) NOT NULL DEFAULT '', detalhe VARCHAR(255) NOT NULL DEFAULT '', ip VARCHAR(45) NOT NULL DEFAULT '', criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, KEY idx_la_usuario (usuario_id), KEY idx_la_data (criado_em), CONSTRAINT fk_la_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE SET NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-        // Semente de nível Administrador e usuário admin (bancos recém-criados)
-        if (!$db->query("SELECT 1 FROM niveis_acesso WHERE nome='Administrador' LIMIT 1")->fetch()) {
-            $db->prepare("INSERT INTO niveis_acesso (nome, descricao, tipo_sistema) VALUES (?,?,?)")->execute(['Administrador','Acesso completo ao sistema, incluindo gerenciamento de usuários e configurações.','sistema']);
-        }
-        $nid = (int) $db->query("SELECT id FROM niveis_acesso WHERE nome='Administrador' LIMIT 1")->fetchColumn();
-        if ($nid > 0 && !$db->query("SELECT 1 FROM usuarios WHERE usuario='admin' LIMIT 1")->fetch()) {
-            $hash = '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi'; // 'password'
-            $db->prepare("INSERT INTO usuarios (nome, email, usuario, senha_hash, nivel_id, ativo) VALUES (?,?,?,?,?,1)")->execute(['Administrador','admin@uniqueformas.local','admin',$hash,$nid]);
-            foreach (['dashboard','produtos','pedidos','clientes','estoque','producao','financeiro','relatorios','configuracoes','usuarios'] as $mod) {
-                $db->prepare("INSERT IGNORE INTO permissoes (nivel_id, modulo, ver, criar, editar, excluir) VALUES (?,?,1,1,1,1)")->execute([$nid, $mod]);
-            }
-        }
-        $db->exec("CREATE TABLE IF NOT EXISTS tentativas_login (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, identificador VARCHAR(120) NOT NULL, tentativas INT UNSIGNED NOT NULL DEFAULT 0, bloqueio_ate DATETIME NULL, ultimo_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, UNIQUE KEY uq_identificador (identificador), KEY idx_bloqueio (bloqueio_ate)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         // Produtos compostos / kits
         if (!$db->query("SHOW COLUMNS FROM produtos LIKE 'tipo'")->fetch())
             $db->exec("ALTER TABLE produtos ADD COLUMN tipo ENUM('simples','composto') DEFAULT 'simples' AFTER codigo, ADD COLUMN custo_adicional DECIMAL(10,2) DEFAULT 0.00 AFTER tipo, ADD COLUMN tipo_baixa ENUM('montagem','kit_virtual') DEFAULT 'kit_virtual' AFTER custo_adicional, ADD KEY idx_tipo (tipo)");
@@ -650,7 +712,9 @@ try {
             $st = $db->prepare('SELECT tipo,cliente,data_operacao FROM vendas WHERE id=?'); $st->execute([$id]); $cv = $st->fetch();
             if (!$cv) { out(['erro' => 'Venda não encontrada.'], 404); }
             $itens = [];
-            foreach ($db->query('SELECT produto_id,produto_nome,qtd,preco_unit FROM venda_itens WHERE venda_id='.$id) as $r) {
+            $st = $db->prepare('SELECT produto_id,produto_nome,qtd,preco_unit FROM venda_itens WHERE venda_id=?');
+            $st->execute([$id]);
+            foreach ($st->fetchAll() as $r) {
                 $itens[] = ['pid' => $r['produto_id'] === null ? null : (int) $r['produto_id'], 'n' => $r['produto_nome'], 'q' => (int) $r['qtd'], 'p' => (float) $r['preco_unit']];
             }
             $db->beginTransaction();
@@ -686,7 +750,9 @@ try {
         elseif ($op === 'devolver') {
             $st = $db->prepare('SELECT data_operacao FROM vendas WHERE id=?'); $st->execute([$id]); $dv = $st->fetch();
             $totalDev = 0.0; $qtdDev = 0;
-            foreach ($db->query('SELECT qtd,preco_unit FROM venda_itens WHERE venda_id='.$id) as $r) { $totalDev += (float) $r['qtd'] * (float) $r['preco_unit']; $qtdDev += (int) $r['qtd']; }
+            $st = $db->prepare('SELECT qtd,preco_unit FROM venda_itens WHERE venda_id=?');
+            $st->execute([$id]);
+            foreach ($st->fetchAll() as $r) { $totalDev += (float) $r['qtd'] * (float) $r['preco_unit']; $qtdDev += (int) $r['qtd']; }
             ajusteKpiVendaDia($db, $dv['data_operacao'], -$totalDev, -$qtdDev);
             $db->prepare("UPDATE vendas SET status='devolvida' WHERE id=? AND tipo IN ('consignacao','pedido') AND status='ativa'")->execute([$id]);
         }
@@ -696,7 +762,9 @@ try {
             $db->beginTransaction();
             $st = $db->prepare('SELECT tipo FROM vendas WHERE id=?'); $st->execute([$id]); $origTipo = $st->fetchColumn();
             $curItensMap = [];
-            foreach ($db->query('SELECT id,produto_id,qtd FROM venda_itens WHERE venda_id='.$id) as $r) {
+            $st = $db->prepare('SELECT id,produto_id,qtd FROM venda_itens WHERE venda_id=?');
+            $st->execute([$id]);
+            foreach ($st->fetchAll() as $r) {
                 $curItensMap[(int)$r['id']] = ['pid' => (int)$r['produto_id'], 'q' => (int)$r['qtd']];
             }
             $newVenda = null;
@@ -722,7 +790,7 @@ try {
             $st = $db->prepare('SELECT COUNT(*) FROM venda_itens WHERE venda_id='.$id); $st->execute();
             if ((int) $st->fetchColumn() === 0) {
                 $statusFinal = ($origTipo === 'pedido') ? 'finalizado' : 'devolvida';
-                $db->prepare("UPDATE vendas SET status='$statusFinal' WHERE id=".$id)->execute();
+                $db->prepare("UPDATE vendas SET status=? WHERE id=?")->execute([$statusFinal, $id]);
             }
             $db->commit();
         }
@@ -744,17 +812,17 @@ try {
                 $totalDevolvidoValor += (float) ($rpr['preco_unit'] ?? 0) * (float) $iiq;
                 $qtdDevolvida += (int) $iiq;
                 if ($iiq >= $curItensMap[$iiid]) {
-                    $db->prepare('DELETE FROM venda_itens WHERE id='.$iiid)->execute();
+                    $db->prepare('DELETE FROM venda_itens WHERE id=?')->execute([$iiid]);
                 } else {
-                    $db->prepare('UPDATE venda_itens SET qtd=qtd-? WHERE id='.$iiid)->execute([$iiq]);
+                    $db->prepare('UPDATE venda_itens SET qtd=qtd-? WHERE id=?')->execute([$iiq, $iiid]);
                 }
                 $totalDevolvido++;
             }
             if ($totalDevolvido === 0) { $db->rollBack(); out(['erro' => 'Nenhum item válido para devolução.'], 422); }
             ajusteKpiVendaDia($db, $dv['data_operacao'], -$totalDevolvidoValor, -$qtdDevolvida);
-            $st = $db->prepare('SELECT COUNT(*) FROM venda_itens WHERE venda_id='.$id); $st->execute();
+            $st = $db->prepare('SELECT COUNT(*) FROM venda_itens WHERE venda_id=?'); $st->execute([$id]);
             if ((int) $st->fetchColumn() === 0) {
-                $db->prepare("UPDATE vendas SET status='devolvida' WHERE id=".$id)->execute();
+                $db->prepare("UPDATE vendas SET status='devolvida' WHERE id=?")->execute([$id]);
             }
             $db->commit();
         }
@@ -795,14 +863,13 @@ try {
                 foreach (($v['it'] ?? []) as $it) $si->execute([$vid, $map[(int) ($it['pid'] ?? 0)] ?? null, s($it['n'] ?? '', 150), (int) n($it['q'] ?? 1, 1000000), n($it['p'] ?? 0)]);
             }
         }
-        $db->commit(); out(['ok' => 1]);
+        $db->commit();
+        authLimpaTentativas($db, $rid ?? '');
+        out(['ok' => 1]);
     case 'reset': // zera todos os cadastros (menos configuracao). Exige confirm=1 e senha.
         requirePerm($db, 'configuracoes', 'excluir');
-        // Aceita tanto POST (form) quanto GET (query string) para contornar
-        // bloqueios de Apache que negam POST a api.php em alguns servidores.
-        $_in = array_merge($_GET ?? [], $in);
-        if (($_in['confirm'] ?? '') != '1') out(['erro' => 'Informe confirm=1 para zerar o banco.'], 422);
-        if (($_in['senha'] ?? '') !== ADMIN_SENHA) out(['erro' => 'Senha de segurança incorreta.'], 403);
+        if (($in['confirm'] ?? '') != '1') out(['erro' => 'Informe confirm=1 para zerar o banco.'], 422);
+        if (($in['senha'] ?? '') !== ADMIN_SENHA) out(['erro' => 'Senha de segurança incorreta.'], 403);
         $db->exec('SET FOREIGN_KEY_CHECKS=0');
         $db->exec('DELETE FROM venda_itens');
         $db->exec('DELETE FROM vendas');
@@ -817,6 +884,7 @@ try {
         $db->exec('DELETE FROM filamentos');
         $db->exec('DELETE FROM kpi_vendas_dia');
         $db->exec('SET FOREIGN_KEY_CHECKS=1');
+        authLimpaTentativas($db, $rid ?? '');
         out(['ok' => 1]);
     // ===== Usuarios, níveis de acesso, permissoes, redefinicao de senha e log =====
     case 'usuarios': // CRUD e listagem de usuarios (RBAC)
@@ -876,6 +944,7 @@ try {
             $hash = password_hash($senha, PASSWORD_DEFAULT);
             $db->prepare('INSERT INTO usuarios (nome, email, usuario, senha_hash, nivel_id, ativo) VALUES (?,?,?,?,?,?)')->execute([$nm, $em, $us, $hash, $nivel, $ativo]);
             registrarLog($db, $_SESSION['usuario_id'] ?? null, 'usuario_criar', 'Criou usuário ' . $us);
+            authLimpaTentativas($db, $rid ?? '');
             out(['ok' => 1, 'id' => (int) $db->lastInsertId()]);
         }
         if ($op === 'editar') {
@@ -900,6 +969,7 @@ try {
             if (!$st->fetch()) out(['erro' => 'Nível de acesso inválido.'], 422);
             $db->prepare('UPDATE usuarios SET nome=?, email=?, usuario=?, nivel_id=?, ativo=?, atualizado_em=CURRENT_TIMESTAMP WHERE id=?')->execute([$nm, $em, $us, $nivel, $novoAtivo, $id]);
             registrarLog($db, $meuId, 'usuario_editar', 'Editou usuário id ' . $id);
+            authLimpaTentativas($db, $rid ?? '');
             out(['ok' => 1, 'id' => $id]);
         }
         if ($op === 'bloquear' || $op === 'desbloquear') {
@@ -918,6 +988,7 @@ try {
             }
             $db->prepare('UPDATE usuarios SET ativo=?, atualizado_em=CURRENT_TIMESTAMP WHERE id=?')->execute([$ativo, $id]);
             registrarLog($db, $meuId, $op === 'desbloquear' ? 'usuario_desbloquear' : 'usuario_bloquear', ($ativo ? 'Desbloqueou' : 'Bloqueou') . ' usuário id ' . $id);
+            authLimpaTentativas($db, $rid ?? '');
             out(['ok' => 1]);
         }
         if ($op === 'excluir') {
@@ -933,6 +1004,7 @@ try {
             }
             $db->prepare('DELETE FROM usuarios WHERE id=?')->execute([$id]);
             registrarLog($db, $meuId, 'usuario_excluir', 'Excluiu usuário id ' . $id);
+            authLimpaTentativas($db, $rid ?? '');
             out(['ok' => 1]);
         }
         out(['erro' => 'Operação desconhecida.'], 400);
@@ -984,25 +1056,42 @@ try {
         out(['erro' => 'Operação desconhecida.'], 400);
     case 'permissoes': // matriz de permissoes por nivel de acesso
         requirePerm($db, 'usuarios', 'editar');
+        $op = $in['op'] ?? 'salvar';
         $nivel = (int) ($in['nivel_id'] ?? 0);
-        $perms = $in['permissoes'] ?? [];
         if ($nivel <= 0) out(['erro' => 'Informe o nível de acesso.'], 422);
         $st = $db->prepare('SELECT id FROM niveis_acesso WHERE id=?'); $st->execute([$nivel]);
         if (!$st->fetch()) out(['erro' => 'Nível de acesso inválido.'], 422);
-        $db->beginTransaction();
-        $db->prepare('DELETE FROM permissoes WHERE nivel_id=?')->execute([$nivel]);
-        $st = $db->prepare('INSERT INTO permissoes (nivel_id, modulo, ver, criar, editar, excluir) VALUES (?,?,?,?,?,?)');
-        $modulos = ['dashboard','produtos','pedidos','clientes','estoque','producao','financeiro','relatorios','configuracoes','usuarios'];
-        if (is_array($perms)) {
-            foreach ($perms as $p) {
-                $mod = s($p['modulo'] ?? '', 40);
-                if (!in_array($mod, $modulos)) continue;
-                $st->execute([$nivel, $mod, (int) ($p['ver'] ?? 0), (int) ($p['criar'] ?? 0), (int) ($p['editar'] ?? 0), (int) ($p['excluir'] ?? 0)]);
+        if ($op === 'listar') {
+            $data = [];
+            $st = $db->prepare('SELECT modulo, ver, criar, editar, excluir FROM permissoes WHERE nivel_id=? ORDER BY modulo');
+            $st->execute([$nivel]);
+            foreach ($st->fetchAll() as $r) {
+                $data[] = ['modulo' => $r['modulo'], 'ver' => (int) $r['ver'], 'criar' => (int) $r['criar'], 'editar' => (int) $r['editar'], 'excluir' => (int) $r['excluir']];
             }
+            out(['ok' => 1, 'data' => $data]);
         }
-        $db->commit();
-        registrarLog($db, $_SESSION['usuario_id'] ?? null, 'permissoes_editar', 'Editou permissoes do nível ' . $nivel);
-        out(['ok' => 1]);
+        $perms = $in['permissoes'] ?? [];
+        if (!is_array($perms) || count($perms) === 0) out(['erro' => 'Informe ao menos uma permissão para salvar.'], 422);
+        try {
+            $db->beginTransaction();
+            $db->prepare('DELETE FROM permissoes WHERE nivel_id=?')->execute([$nivel]);
+            $st = $db->prepare('INSERT INTO permissoes (nivel_id, modulo, ver, criar, editar, excluir) VALUES (?,?,?,?,?,?)');
+            $modulos = ['dashboard','produtos','pedidos','clientes','estoque','producao','financeiro','relatorios','configuracoes','usuarios'];
+            if (is_array($perms)) {
+                foreach ($perms as $p) {
+                    $mod = s($p['modulo'] ?? '', 40);
+                    if (!in_array($mod, $modulos)) continue;
+                    $st->execute([$nivel, $mod, (int) ($p['ver'] ?? 0), (int) ($p['criar'] ?? 0), (int) ($p['editar'] ?? 0), (int) ($p['excluir'] ?? 0)]);
+                }
+            }
+            $db->commit();
+            registrarLog($db, $_SESSION['usuario_id'] ?? null, 'permissoes_editar', 'Editou permissoes do nível ' . $nivel);
+            authLimpaTentativas($db, $rid ?? '');
+            out(['ok' => 1]);
+        } catch (PDOException $e) {
+            if ($db->inTransaction()) $db->rollBack();
+            out(['erro' => 'Erro ao salvar permissões: ' . $e->getMessage()], 500);
+        }
     case 'redefinir-senha': // admin redefine senha de um usuario
         requirePerm($db, 'usuarios', 'editar');
         $id = (int) ($in['id'] ?? 0);
