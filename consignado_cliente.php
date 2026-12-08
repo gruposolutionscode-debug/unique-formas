@@ -73,7 +73,7 @@ if ($token !== '') {
   <tbody>
   <?php foreach ($consignado['itens'] ?? [] as $it): ?>
   <tr>
-    <td><?= htmlspecialchars($it['produto_nome']) ?><?= $it['produto_id'] ? ' <small style="color:#888">(#<?= htmlspecialchars($it['produto_id']) ?>)</small>' : '' ?></td>
+    <td><?= htmlspecialchars($it['produto_nome']) ?><?= $it['produto_id'] ? ' <small style="color:#888">(#'.htmlspecialchars($it['produto_id']).')</small>' : '' ?></td>
     <td class="c"><?= (int) $it['qtd_entregue'] ?></td>
     <td class="c"><?= (int) $it['qtd_vendida'] ?></td>
     <td class="c"><b style="color:<?= (int) $it['qtd_restante'] <= 0 ? '#b71c1c' : '#1b5e20' ?>"><?= (int) $it['qtd_restante'] ?></b></td>
