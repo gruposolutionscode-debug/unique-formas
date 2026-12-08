@@ -100,6 +100,8 @@ CREATE TABLE IF NOT EXISTS estoque_ajustes (
   data_ajuste DATE NOT NULL,
   qtd INT NOT NULL,
   motivo VARCHAR(255) NOT NULL,
+  qtd_pedido INT UNSIGNED NOT NULL DEFAULT 0,
+  qtd_brinde INT UNSIGNED NOT NULL DEFAULT 0,
   criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY idx_aj_prod (produto_id),
   CONSTRAINT fk_aj_prod FOREIGN KEY (produto_id) REFERENCES produtos(id) ON DELETE CASCADE
