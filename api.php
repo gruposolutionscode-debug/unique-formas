@@ -641,7 +641,7 @@ try {
         // bloqueios de Apache que negam POST a api.php em alguns servidores.
         $_in = array_merge($_GET ?? [], $in);
         if (($_in['confirm'] ?? '') != '1') out(['erro' => 'Informe confirm=1 para zerar o banco.'], 422);
-        if (($_in['senha'] ?? '') !== '1nf0Unir') out(['erro' => 'Senha de segurança incorreta.'], 403);
+        if (($_in['senha'] ?? '') !== ADMIN_SENHA) out(['erro' => 'Senha de segurança incorreta.'], 403);
         $db->exec('SET FOREIGN_KEY_CHECKS=0');
         $db->exec('DELETE FROM venda_itens');
         $db->exec('DELETE FROM vendas');
