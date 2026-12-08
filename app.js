@@ -858,7 +858,7 @@ let usuEditId=0,nivEditId=0;
 function usuarios(){
   return `<div class="card"><h2>Usuários e Permissões</h2>
   <p class="hint">Gerencie usuários, níveis de acesso e permissões. As alterações valem imediatamente.</p>
-  <div class="fbar"><div class="fq" style="flex:1 1 260px"><label>Área<select id="usuSub">
+  <div class="fbar"><div class="fq" style="flex:1 1 260px"><label>Área<select id="usuSub" onchange="renderUsuarios()">
     <option value="listar">Usuários</option>
     <option value="niveis">Níveis de acesso</option>
     <option value="permissoes">Permissões</option>
