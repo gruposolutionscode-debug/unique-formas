@@ -83,6 +83,11 @@ function ensureSchema($db) {
         if ($colTipo && stripos($colTipo['Type'] ?? '', 'pedido') === false) {
             $db->exec("ALTER TABLE vendas MODIFY COLUMN tipo ENUM('venda','consignacao','pedido','brinde') NOT NULL DEFAULT 'venda'");
         }
+        // Garante que o ENUM da coluna status inclua 'finalizado' em bancos antigos
+        $colStatus = $db->query("SHOW COLUMNS FROM vendas LIKE 'status'")->fetch();
+        if ($colStatus && stripos($colStatus['Type'] ?? '', 'finalizado') === false) {
+            $db->exec("ALTER TABLE vendas MODIFY COLUMN status ENUM('ativa','devolvida','finalizado') NOT NULL DEFAULT 'ativa'");
+        }
         if (!$db->query("SHOW COLUMNS FROM produtos LIKE 'codigo'")->fetch())
             $db->exec("ALTER TABLE produtos ADD COLUMN codigo VARCHAR(12) NOT NULL DEFAULT '' AFTER id, ADD KEY idx_codigo (codigo)");
         if (!$db->query("SHOW COLUMNS FROM produtos LIKE 'qtd_pedido'")->fetch())
@@ -500,7 +505,13 @@ try {
             $db->prepare('DELETE FROM vendas WHERE id=?')->execute([$id]);
         }
         elseif ($op === 'converter') {
-            $db->prepare("UPDATE vendas SET tipo='venda' WHERE id=? AND tipo IN ('consignacao','pedido') AND status='ativa'")->execute([$id]);
+            $st = $db->prepare('SELECT tipo FROM vendas WHERE id=?'); $st->execute([$id]); $ct = $st->fetchColumn();
+            if ($ct === 'pedido') {
+                // Pedido convertido vira venda e fica como Finalizado
+                $db->prepare("UPDATE vendas SET tipo='venda', status='finalizado' WHERE id=? AND tipo IN ('consignacao','pedido') AND status='ativa'")->execute([$id]);
+            } else {
+                $db->prepare("UPDATE vendas SET tipo='venda' WHERE id=? AND tipo IN ('consignacao','pedido') AND status='ativa'")->execute([$id]);
+            }
         }
         elseif ($op === 'devolver') {
             $st = $db->prepare('SELECT data_operacao FROM vendas WHERE id=?'); $st->execute([$id]); $dv = $st->fetch();
@@ -513,6 +524,7 @@ try {
             $itens = $in['itens'] ?? [];
             if (!is_array($itens) || !$itens) out(['erro' => 'Informe ao menos um item para converter.'], 422);
             $db->beginTransaction();
+            $st = $db->prepare('SELECT tipo FROM vendas WHERE id=?'); $st->execute([$id]); $origTipo = $st->fetchColumn();
             $curItensMap = [];
             foreach ($db->query('SELECT id,produto_id,qtd FROM venda_itens WHERE venda_id='.$id) as $r) {
                 $curItensMap[(int)$r['id']] = ['pid' => (int)$r['produto_id'], 'q' => (int)$r['qtd']];
@@ -539,7 +551,8 @@ try {
             if (!$newVenda) { $db->rollBack(); out(['erro' => 'Nenhum item válido para conversão.'], 422); }
             $st = $db->prepare('SELECT COUNT(*) FROM venda_itens WHERE venda_id='.$id); $st->execute();
             if ((int) $st->fetchColumn() === 0) {
-                $db->prepare("UPDATE vendas SET status='devolvida' WHERE id=".$id)->execute();
+                $statusFinal = ($origTipo === 'pedido') ? 'finalizado' : 'devolvida';
+                $db->prepare("UPDATE vendas SET status='$statusFinal' WHERE id=".$id)->execute();
             }
             $db->commit();
         }
