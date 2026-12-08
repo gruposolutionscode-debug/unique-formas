@@ -688,6 +688,16 @@ table.rt tr:focus-within td select {
   color: #e65100;
 }
 
+.tg-pedido {
+  background: #e1bee7;
+  color: #4a148c;
+}
+
+.tg-brinde {
+  background: #bbdefb;
+  color: #1a237e;
+}
+
 .tg-devolvida {
   background: var(--border);
   color: var(--muted);
