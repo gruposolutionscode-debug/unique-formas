@@ -1,6 +1,9 @@
 <?php
 // API do sistema de custos. Responde sempre em JSON.
 require __DIR__ . '/config.php';
+if (!defined('AUTH_MAX_ATTEMPTS')) define('AUTH_MAX_ATTEMPTS', 5);
+if (!defined('AUTH_LOCKOUT_MINUTES')) define('AUTH_LOCKOUT_MINUTES', 15);
+if (!defined('AUTH_SESSION_NAME')) define('AUTH_SESSION_NAME', 'uniqueformas_sessao');
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS'])]);
