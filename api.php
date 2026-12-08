@@ -1255,7 +1255,7 @@ try {
             $consId = (int) $c['id'];
             $db->beginTransaction();
             $totalValor = 0.0; $totalQtd = 0; $confirmouAlgo = false;
-            $stVer = $db->prepare('SELECT id, qtd_entregue, qtd_vendida, preco_unit FROM consignado_itens WHERE id=? AND consignado_id=? FOR UPDATE');
+            $stVer = $db->prepare('SELECT id, produto_id, qtd_entregue, qtd_vendida, preco_unit FROM consignado_itens WHERE id=? AND consignado_id=? FOR UPDATE');
             $stIns = $db->prepare('INSERT INTO consignado_vendas (consignado_id, consignado_item_id, qtd_vendida, valor, data_hora, ip) VALUES (?,?,?,?,CURRENT_TIMESTAMP,?)');
             $stUpd = $db->prepare('UPDATE consignado_itens SET qtd_vendida=qtd_vendida+? WHERE id=? AND consignado_id=?');
             $ip = $_SERVER['REMOTE_ADDR'] ?? '';
@@ -1271,6 +1271,11 @@ try {
                 $pu = (float) $row['preco_unit'];
                 $stIns->execute([$consId, $itemId, $q, (float) $q * $pu, $ip]);
                 $stUpd->execute([$q, $itemId, $consId]);
+                // Baixa no estoque fisico do produto (venda do consignado vira saida de estoque)
+                if ($row['produto_id'] !== null && $row['produto_id'] !== '') {
+                    $db->prepare('INSERT INTO estoque_ajustes (produto_id, data_ajuste, qtd, motivo) VALUES (?, CURDATE(), ?, ?)')
+                        ->execute([(int) $row['produto_id'], -$q, 'Venda consignado ' . $c['numero']]);
+                }
                 $totalValor += (float) $q * $pu;
                 $totalQtd += $q;
                 $confirmouAlgo = true;
