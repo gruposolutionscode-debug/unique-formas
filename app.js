@@ -859,6 +859,7 @@ function usuarios(){
   return `<div class="card"><h2>Usuários e Permissões</h2>
   <p class="hint">Gerencie usuários, níveis de acesso e permissões. As alterações valem imediatamente.</p>
   <div class="fbar"><div class="fq" style="flex:1 1 260px"><label>Área<select id="usuSub" onchange="renderUsuarios()">
+    <option value="">Selecione a área</option>
     <option value="listar">Usuários</option>
     <option value="niveis">Níveis de acesso</option>
     <option value="permissoes">Permissões</option>
@@ -872,7 +873,8 @@ function renderUsuarios(){
   if(usuSubTab==='listar')renderUsuariosList(w);
   else if(usuSubTab==='niveis')renderNiveis(w);
   else if(usuSubTab==='permissoes')renderPermissoes(w);
-  else renderLog(w);
+  else if(usuSubTab==='log')renderLog(w);
+  else w.innerHTML='<p class="hint">Selecione uma área acima para começar.</p>';
 }
 function renderUsuariosList(w){
   const terms=norm(usuQ).split(/\s+/).filter(Boolean);
