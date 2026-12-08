@@ -121,7 +121,8 @@ btn.addEventListener('click', async () => {
   if (!temVenda) { alert('Informe ao menos uma quantidade maior que zero.'); return; }
   btn.disabled = true; btn.textContent = 'Processando...';
   try {
-    const resp = await fetch('api.php?a=consignado&op=atualizar_venda_cliente', {
+    const base = window.location.origin;
+    const resp = await fetch(base + '/api.php?a=consignado&op=atualizar_venda_cliente', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
