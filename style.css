@@ -445,76 +445,6 @@ button.sm:hover {
   overflow: auto;
 }
 
-.ptb {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
-}
-
-.hs {
-  grid-column: 2;
-  height: 14px;
-  overflow-x: auto;
-  overflow-y: hidden;
-}
-
-.hs>div {
-  height: 1px;
-}
-
-.vs {
-  width: 14px;
-  overflow-y: auto;
-  overflow-x: hidden;
-}
-
-.vs>div {
-  width: 1px;
-}
-
-.wrap.pt::-webkit-scrollbar,
-.hs::-webkit-scrollbar,
-.vs::-webkit-scrollbar {
-  width: 14px;
-  height: 14px;
-}
-
-.wrap.pt::-webkit-scrollbar-track,
-.hs::-webkit-scrollbar-track,
-.vs::-webkit-scrollbar-track {
-  background: var(--border);
-}
-
-.wrap.pt::-webkit-scrollbar-thumb,
-.hs::-webkit-scrollbar-thumb,
-.vs::-webkit-scrollbar-thumb {
-  background: var(--accent);
-  border-radius: 7px;
-  border: 3px solid var(--bg);
-}
-
-.wrap.pt::-webkit-scrollbar-thumb:hover,
-.hs::-webkit-scrollbar-thumb:hover,
-.vs::-webkit-scrollbar-thumb:hover {
-  background: var(--accent-hover);
-}
-
-@supports (-moz-appearance: none) {
-  .wrap.pt,
-  .hs,
-  .vs {
-    scrollbar-color: var(--accent) var(--bg);
-  }
-
-  .vs {
-    width: 17px;
-  }
-
-  .hs {
-    height: 17px;
-  }
-}
-
 table.pt {
   border-collapse: separate;
   border-spacing: 0;
@@ -544,15 +474,6 @@ table.pt th.sortable:hover {
   color: var(--surface);
 }
 
-table.pt :is(th,td):nth-child(-n+4) {
-  position: sticky;
-}
-
-table.pt td:nth-child(-n+4) {
-  background: var(--card-bg);
-  z-index: 2;
-}
-
 .pn {
   display: block;
   width: 180px;
@@ -560,57 +481,6 @@ table.pt td:nth-child(-n+4) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-table.pt th:nth-child(-n+4) {
-  z-index: 4;
-}
-
-table.pt :is(th,td):nth-child(1) {
-  left: 0;
-  width: 112px;
-  min-width: 112px;
-  max-width: 112px;
-}
-
-table.pt :is(th,td):nth-child(2) {
-  left: 112px;
-  width: 150px;
-  min-width: 150px;
-  max-width: 150px;
-}
-
-table.pt :is(th,td):nth-child(3) {
-  left: 262px;
-  width: 90px;
-  min-width: 90px;
-  max-width: 90px;
-}
-
-table.pt :is(th,td):nth-child(4) {
-  left: 352px;
-  width: 100px;
-  min-width: 100px;
-  max-width: 100px;
-  border-right: 2px solid var(--accent);
-}
-
-table.pt :is(th,td):last-child {
-  position: sticky;
-  right: 0;
-  width: 150px;
-  min-width: 150px;
-  max-width: 150px;
-  border-left: 2px solid var(--accent);
-}
-
-table.pt td:last-child {
-  background: var(--card-bg);
-  z-index: 2;
-}
-
-table.pt th:last-child {
-  z-index: 4;
 }
 
 table.rt tbody tr:hover td,
@@ -1198,16 +1068,6 @@ table.rt tr:focus-within td select {
     max-height: none !important;
     min-height: 0;
     overflow: visible;
-  }
-
-  .ptb {
-    display: block;
-  }
-
-  .ptb > div:first-child,
-  .hs,
-  .vs {
-    display: none;
   }
 
   table.pt {
