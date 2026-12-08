@@ -147,7 +147,7 @@ function ensureAuthSchema($db) {
     $nid = (int) $db->query("SELECT id FROM niveis_acesso WHERE nome='Administrador' LIMIT 1")->fetchColumn();
     if ($nid > 0) {
         // Garante que o Administrador sempre tenha permissões completas em todos os módulos (upsert)
-        foreach (['dashboard','produtos','pedidos','clientes','estoque','producao','financeiro','relatorios','configuracoes','usuarios'] as $mod) {
+        foreach (['dashboard','produtos','pedidos','clientes','estoque','producao','financeiro','relatorios','configuracoes','usuarios','consignados'] as $mod) {
             $db->prepare("INSERT INTO permissoes (nivel_id, modulo, ver, criar, editar, excluir) VALUES (?,?,1,1,1,1)
                 ON DUPLICATE KEY UPDATE ver=1, criar=1, editar=1, excluir=1")->execute([$nid, $mod]);
         }
@@ -1076,7 +1076,7 @@ try {
             $db->beginTransaction();
             $db->prepare('DELETE FROM permissoes WHERE nivel_id=?')->execute([$nivel]);
             $st = $db->prepare('INSERT INTO permissoes (nivel_id, modulo, ver, criar, editar, excluir) VALUES (?,?,?,?,?,?)');
-            $modulos = ['dashboard','produtos','pedidos','clientes','estoque','producao','financeiro','relatorios','configuracoes','usuarios'];
+            $modulos = ['dashboard','produtos','pedidos','clientes','estoque','producao','financeiro','relatorios','configuracoes','usuarios','consignados'];
             if (is_array($perms)) {
                 foreach ($perms as $p) {
                     $mod = s($p['modulo'] ?? '', 40);
