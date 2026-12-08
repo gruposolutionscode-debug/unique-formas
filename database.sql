@@ -59,7 +59,7 @@ CREATE TABLE IF NOT EXISTS produtos (
 CREATE TABLE IF NOT EXISTS vendas (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   tipo ENUM('venda','consignacao','pedido','brinde') NOT NULL DEFAULT 'venda',
-  status ENUM('ativa','devolvida') NOT NULL DEFAULT 'ativa',
+  status ENUM('ativa','devolvida','finalizado') NOT NULL DEFAULT 'ativa',
   cliente_id INT UNSIGNED NULL,
   cliente VARCHAR(120) NOT NULL,
   data_operacao DATE NOT NULL,

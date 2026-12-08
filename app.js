@@ -348,7 +348,7 @@ function vendas(){
   if(!S.vok)return '<div class="card"><h2>Vendas</h2><p>Não consegui preparar as tabelas de vendas no banco. Importe novamente o arquivo <b>database.sql</b> no phpMyAdmin e recarregue a página.</p></div>';
   const lab=V.t=='venda'?'venda':V.t=='consignacao'?'consignação':V.t=='pedido'?'pedido':'brinde',ok=S.vendas.find(v=>v.id==okSale);
   const seg=(t,l)=>`<button class="seg ${V.t==t?'on':''}" data-vt="${t}">${l}</button>`;
-  const tag=v=>v.st=='devolvida'?'<span class="tag tg-devolvida">Devolvida</span>':v.t=='venda'?'<span class="tag tg-venda">Venda</span>':v.t=='consignacao'?'<span class="tag tg-consignacao">Consignação</span>':v.t=='pedido'?'<span class="tag tg-pedido">Pedido</span>':'<span class="tag tg-brinde">Brinde</span>';
+  const tag=v=>v.st=='finalizado'?'<span class="tag tg-finalizado">Finalizado</span>':v.st=='devolvida'?'<span class="tag tg-devolvida">Devolvida</span>':v.t=='venda'?'<span class="tag tg-venda">Venda</span>':v.t=='consignacao'?'<span class="tag tg-consignacao">Consignação</span>':v.t=='pedido'?'<span class="tag tg-pedido">Pedido</span>':'<span class="tag tg-brinde">Brinde</span>';
   return (ok?`<div class="card okb"><span>✔ <b>${ok.t=='venda'?'Venda':ok.t=='consignacao'?'Consignação':ok.t=='pedido'?'Pedido':'Brinde'} nº ${vnum(ok)}</b> registrada e estoque atualizado.</span><button class="b" data-pdf="${ok.id}">Gerar PDF</button></div>`:'')+`
   <div class="card"><h2>Nova movimentação</h2>
   <div class="segs">${seg('venda','Venda')}${seg('consignacao','Consignação')}${seg('pedido','Pedido')}${seg('brinde','Brinde')}</div>
