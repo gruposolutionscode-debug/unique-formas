@@ -931,7 +931,7 @@ document.addEventListener('input',e=>{
   if(t.dataset.c)C[t.dataset.c]=t.value;
   if(t.dataset.pf=='n'&&!t.readOnly){const p0=t.selectionStart;t.value=t.value.toUpperCase();try{t.setSelectionRange(p0,p0)}catch(x){}}
   if(t.dataset.pf&&PF){PF.d[t.dataset.pf]=t.value;updPF();}
-  if(t.dataset.pf&&t.dataset.pf.startsWith('fil.')){const path=t.dataset.pf.split('.'),k=path.pop();S.fil[+path[1]][k]=t.value;}
+  if(t.dataset.pf&&t.dataset.pf.startsWith('fil.')){const path=t.dataset.pf.split('.'),k=path.pop();S.fil[+path[1]][k]=t.value;persist('fil')}
   if(t.id=='cq'){C.q=t.value;renderCli()}
   const vk={vfq:'q',vft:'t',vfa:'a',vfb:'b'}[t.id];if(vk){VF[vk]=t.value;applyVFilter()}
   if(t.dataset.v){const k=t.dataset.v;V[k]=t.value;if(k=='cl'){V.cid=0;buscaVC(t.value)}if(k=='pn'){V.pid='';buscaVP(t.value)}if(k=='de'){V.de=t.value}}
