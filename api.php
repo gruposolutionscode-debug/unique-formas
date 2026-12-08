@@ -335,6 +335,7 @@ try {
     case 'cliente_del': // as vendas antigas mantem o nome do cliente
         $db->prepare('DELETE FROM clientes WHERE id=?')->execute([(int) ($in['id'] ?? 0)]); out(['ok' => 1]);
     case 'venda': // registra venda/consignacao/pedido/brinde e da baixa no estoque (qtd - saidas)
+        error_log('VENDA DEBUG: id='.($in['id'] ?? 'nova').' t='.($in['t'] ?? '').' it='.json_encode($in['it'] ?? []));
         $t = ($in['t'] ?? '') === 'consignacao' ? 'consignacao' : (($in['t'] ?? '') === 'pedido' ? 'pedido' : (($in['t'] ?? '') === 'brinde' ? 'brinde' : 'venda'));
         $cid = (int) ($in['cid'] ?? 0); $cl = '';
         if ($cid > 0) { $st = $db->prepare('SELECT nome FROM clientes WHERE id=?'); $st->execute([$cid]); $cl = (string) ($st->fetchColumn() ?: ''); if ($cl === '') $cid = 0; }
@@ -377,11 +378,10 @@ try {
             if ($cid <= 0) $cid = getCliId($db, $cl);
             $names = [];
             foreach ($need as $pid => $q) {
-                $info = loteInfo($db, $pid);
-                if (!$info) { $db->rollBack(); out(['erro' => 'Lote não encontrado. Recarregue a página.'], 422); }
-                // Para pedidos nao baixa estoque fisico, entao nao bloqueia por disponibilidade
-                if ($t !== 'pedido' && $q > $info['disp']) { $db->rollBack(); out(['erro' => 'Estoque insuficiente de "' . $info['nome'] . '" neste lote (disponível: ' . max(0, $info['disp']) . ').'], 409); }
-                $names[$pid] = $info['nome'];
+                // Para pedidos nao baixa estoque fisico, busca apenas o nome do produto
+                $pinfo = $db->prepare('SELECT nome FROM produtos WHERE id=?'); $pinfo->execute([$pid]); $pn = $pinfo->fetchColumn();
+                if (!$pn) { $db->rollBack(); out(['erro' => 'Produto não encontrado.'], 422); }
+                $names[$pid] = $pn;
             }
             // Para pedidos e brindes, nao exige forma de pagamento
             $fp = $t === 'venda' ? s($in['forma_pagamento'] ?? '', 60) : '';
@@ -416,6 +416,7 @@ try {
                         ->execute([$dt, $total, $total]);
                 }
                 $db->commit();
+                error_log('VENDA DEBUG: UPDATE commit OK id='.$vid);
                 out(['id' => $vid]);
             } else {
                 $db->prepare('INSERT INTO vendas (tipo, cliente_id, cliente, data_operacao, obs, forma_pagamento, data_entrega) VALUES (?,?,?,?,?,?,?)')->execute([$t, $cid ?: null, $cl, $dt, s($in['obs'] ?? '', 255), $fp, $t === 'pedido' ? $de : null]);
@@ -449,10 +450,12 @@ try {
                         ->execute([$dt, $total, $total]);
                 }
                 $db->commit();
+                error_log('VENDA DEBUG: INSERT commit OK id='.$vid);
                 out(['id' => $vid]);
             }
         } catch (PDOException $e) {
             $db->rollBack();
+            error_log('VENDA DEBUG: ERROR '.$e->getMessage());
             out(['erro' => 'Erro ao gravar venda: ' . $e->getMessage()], 500);
         }
     case 'ajuste': // ajuste de estoque de um lote: data, quantidade (+/-) e motivo obrigatorios

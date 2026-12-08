@@ -894,6 +894,7 @@ document.addEventListener('click',async e=>{
     for(const it of V.it){const p=S.prod.find(x=>x.id==it.pid);if(!(it.q>0))return notify('Quantidade inválida em "'+it.n+'".');if(p&&!it.kit&&it.q>disp(p))return notify(`Estoque insuficiente de "${it.n}" (disponível: ${disp(p)}).`)}
     try{
       if(V.id){
+        console.log('EDITANDO PEDIDO:',{id:V.id,t:V.t,cid:V.cid,cl:V.cl.trim(),dt:V.dt,obs:V.obs,fp:V.fp||'',de:V.de||'',it:V.it});
         const r=await api('venda',{id:V.id,t:V.t,cid:V.cid,cl:V.cl.trim(),dt:V.dt,obs:V.obs,fp:V.fp||'',de:V.de||'',it:V.it});
         okSale=r.id;V={t:V.t,cid:0,cl:'',dt:hoje(),obs:'',fp:'',de:'',it:[],pid:'',pn:'',q:'',id:0};await carregar()
       } else {
