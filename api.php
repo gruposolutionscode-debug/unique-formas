@@ -995,12 +995,20 @@ try {
         out(['erro' => 'Operação desconhecida.'], 400);
     case 'permissoes': // matriz de permissoes por nivel de acesso
         requirePerm($db, 'usuarios', 'editar');
+        $op = $in['op'] ?? 'salvar';
         $nivel = (int) ($in['nivel_id'] ?? 0);
-        $perms = $in['permissoes'] ?? [];
         if ($nivel <= 0) out(['erro' => 'Informe o nível de acesso.'], 422);
-        if (!is_array($perms) || count($perms) === 0) out(['erro' => 'Informe ao menos uma permissão para salvar.'], 422);
         $st = $db->prepare('SELECT id FROM niveis_acesso WHERE id=?'); $st->execute([$nivel]);
         if (!$st->fetch()) out(['erro' => 'Nível de acesso inválido.'], 422);
+        if ($op === 'listar') {
+            $data = [];
+            foreach ($db->query('SELECT modulo, ver, criar, editar, excluir FROM permissoes WHERE nivel_id=? ORDER BY modulo') as $r) {
+                $data[] = ['modulo' => $r['modulo'], 'ver' => (int) $r['ver'], 'criar' => (int) $r['criar'], 'editar' => (int) $r['editar'], 'excluir' => (int) $r['excluir']];
+            }
+            out(['ok' => 1, 'data' => $data]);
+        }
+        $perms = $in['permissoes'] ?? [];
+        if (!is_array($perms) || count($perms) === 0) out(['erro' => 'Informe ao menos uma permissão para salvar.'], 422);
         try {
             $db->beginTransaction();
             $db->prepare('DELETE FROM permissoes WHERE nivel_id=?')->execute([$nivel]);
