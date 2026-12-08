@@ -905,7 +905,7 @@ function renderUsuariosList(w){
     <button class="sm" ${usuPagina<=1?'disabled':''} data-upag="${usuPagina-1}">Anterior</button>
     <span class="hint">Página ${usuPagina} de ${Math.ceil(total/20)||1}</span>
     <button class="sm" ${fim>=total?'disabled':''} data-upag="${usuPagina+1}">Próximo</button>
-  </div>`:`<p class="hint">Nenhum usuário encontrado.</p>`};
+  </div>`:`<p class="hint">Nenhum usuário encontrado.</p>`}`;
   labelRT();
 }
 function abrirUsuarioModal(id){
