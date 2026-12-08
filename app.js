@@ -1,6 +1,7 @@
 const API='api.php';
 let S={cfg:{ed:7,dd:15,tx:0,ma:50,mm:30,em:0},fil:[],prod:[],vendas:[],aj:[],cli:[],ex:[],hev:[],vok:true,sel:0,sp:'',sq:0},tab='painel';
 let F={q:'',a:'',b:''},keep=-1;
+let FP={tipo:'hoje',a:'',b:''};
 let sortCol=null, sortDir='asc';
 let tema=localStorage.getItem('tema')||(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
 async function api(a,body){
@@ -63,21 +64,24 @@ function painel(){
     <div style="width:130px;font-size:12px">${brl(x.c.un)} + ${brl(x.c.lu)}</div></div>`}).join('');
   const hojeStr=hoje();
   const ontemStr=(()=>{const d=new Date();d.setDate(d.getDate()-1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})();
-  const vendasAtivas=S.vendas.filter(v=>v.st!=='devolvida');
-  const vendasHoje=S.vendas.filter(v=>v.dt===hojeStr&&v.st!=='devolvida');
-  const vendasOntem=S.vendas.filter(v=>v.dt===ontemStr&&v.st!=='devolvida');
-  const valorVendasHoje=vendasHoje.reduce((s,v)=>s+vtot(v),0);
-  const valorVendasOntem=vendasOntem.reduce((s,v)=>s+vtot(v),0);
-  // Tendencia baseada no historico diario dos ultimos 7 dias (kpi_vendas_dia), com fallback hoje vs ontem
-  const limite7dias=(()=>{const d=new Date();d.setDate(d.getDate()-6);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');})();
-  const kpi7=S.kpiVendas.filter(k=>k.data>=limite7dias).sort((a,b)=>a.data.localeCompare(b.data));
-  const temHistorico=kpi7.length>=2;
-  const trendHoje=temHistorico?trend(valorVendasHoje,kpi7[0].valor):trend(valorVendasHoje,valorVendasOntem);
-  const totalProdutosVendidos=vendasAtivas.reduce((s,v)=>s+v.it.reduce((a,i)=>a+i.q,0),0);
-  const totalConsignados=S.vendas.filter(v=>v.t==='consignacao'&&v.st==='ativa').reduce((s,v)=>s+vtot(v),0);
-  const totalVendas=vendasAtivas.filter(v=>v.t==='venda').reduce((s,v)=>s+vtot(v),0);
+  // --- Filtro de data do painel ---
+  const agora=new Date();
+  const semInicio=(()=>{const d=new Date(agora);d.setDate(d.getDate()-d.getDay()+(d.getDay()===0?-6:1));return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');})();
+  const semFim=(()=>{const d=new Date(agora);d.setDate(d.getDate()+(7-d.getDay()));return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');})();
+  const mesInicio=agora.getFullYear()+'-'+String(agora.getMonth()+1).padStart(2,'0')+'-01';
+  const mesFim=(()=>{const d=new Date(agora.getFullYear(),agora.getMonth()+1,0);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');})();
+  const fa=FP.tipo==='personalizado'?(FP.a||'') : FP.tipo==='ontem'?ontemStr : FP.tipo==='semana'?semInicio : FP.tipo==='mes'?mesInicio : hojeStr;
+  const fb=FP.tipo==='personalizado'?(FP.b||'') : FP.tipo==='ontem'?ontemStr : FP.tipo==='semana'?semFim : FP.tipo==='mes'?mesFim : hojeStr;
+  const vendasNoPeriodo=S.vendas.filter(v=>v.st!=='devolvida' && (!fa || v.dt>=fa) && (!fb || v.dt<=fb));
+  const vendasPassadas=S.vendas.filter(v=>v.st!=='devolvida' && (!fa || v.dt<fa));
+  const valorVendasNoPeriodo=vendasNoPeriodo.reduce((s,v)=>s+vtot(v),0);
+  const valorVendasPassadas=vendasPassadas.reduce((s,v)=>s+vtot(v),0);
+  const trendPeriodo=valorVendasPassadas===0?(valorVendasNoPeriodo>0?'<span class="kpi-trend up">↑</span>':'') : trend(valorVendasNoPeriodo,valorVendasPassadas);
+  const totalProdutosVendidos=vendasNoPeriodo.reduce((s,v)=>s+v.it.reduce((a,i)=>a+i.q,0),0);
+  const totalConsignados=S.vendas.filter(v=>v.t==='consignacao'&&v.st==='ativa' && (!fa || v.dt>=fa) && (!fb || v.dt<=fb)).reduce((s,v)=>s+vtot(v),0);
+  const totalVendas=vendasNoPeriodo.filter(v=>v.t==='venda').reduce((s,v)=>s+vtot(v),0);
   let lucroTotal=0;
-  vendasAtivas.forEach(v=>{v.it.forEach(i=>{const p=S.prod.find(x=>x.id===i.pid);if(p){const c=calc(p);lucroTotal+=i.q*(i.p-c.un);}})});
+  vendasNoPeriodo.forEach(v=>{v.it.forEach(i=>{const p=S.prod.find(x=>x.id===i.pid);if(p){const c=calc(p);lucroTotal+=i.q*(i.p-c.un);}})});
   const estoqueTotal=L.reduce((s,x)=>s+x.p.q+ajSum(x.p.id)-saidas(x.p.id),0);
   const corLucro=lucroTotal>=0?'#2e7d32':'#b71c1c';
   const icone=(code)=>`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${code}</svg>`;
@@ -87,14 +91,17 @@ function painel(){
     {t:'Margem média',v:pc(avg),ic:IC.lucro,cl:avg>=C.mm?'#2e7d32':'#b71c1c',sub:'Meta: '+pc(C.mm)+'%'},
     {t:'Melhor lucro/hora',v:top[0]?brl(top[0].c.lh):'-',ic:IC.venda,cl:'#f57c00',sub:top[0]?esc(top[0].p.n):'sem produtos'},
     {t:'Produtos em alerta',v:alert,ic:IC.produto,cl:alert?'#b71c1c':'#2e7d32',sub:'Fora da meta ou prejuízo',tb:'alertas'},
-    {t:'Vendas hoje',v:brl(valorVendasHoje)+' '+trendHoje,ic:IC.venda,cl:'#1f1f1f',sub:vendasHoje.length+' venda(s) · '+vendasOntem.length+' ontem'},
-    {t:'Itens vendidos',v:totalProdutosVendidos,ic:IC.venda,cl:'#1f1f1f',sub:'Quantidade total'},
-    {t:'Total em vendas',v:brl(totalVendas),ic:IC.venda,cl:'#1f1f1f',sub:'Receita (não devolvida)',tb:'vendas'},
-    {t:'Total consignado',v:brl(totalConsignados),ic:IC.venda,cl:'#f57c00',sub:'Consignações ativas'},
-    {t:'Lucro total',v:brl(lucroTotal),ic:IC.lucro,cl:corLucro,sub:'Receita − custo dos itens'},
+    {t:'Vendas '+fa===fb?'hoje':'período',v:brl(valorVendasNoPeriodo)+' '+trendPeriodo,ic:IC.venda,cl:'#1f1f1f',sub:vendasNoPeriodo.length+' venda(s)'+(fa!==fb?' · '+fmtD(fa)+' a '+fmtD(fb):' · hoje')},
+    {t:'Itens vendidos',v:totalProdutosVendidos,ic:IC.venda,cl:'#1f1f1f',sub:'Quantidade total'+(fa!==fb?' · '+fmtD(fa)+' a '+fmtD(fb):'')},
+    {t:'Total em vendas',v:brl(totalVendas),ic:IC.venda,cl:'#1f1f1f',sub:'Receita (não devolvida)'+(fa!==fb?' · '+fmtD(fa)+' a '+fmtD(fb):''),tb:'vendas'},
+    {t:'Total consignado',v:brl(totalConsignados),ic:IC.venda,cl:'#f57c00',sub:'Consignações ativas'+(fa!==fb?' · '+fmtD(fa)+' a '+fmtD(fb):'')},
+    {t:'Lucro total',v:brl(lucroTotal),ic:IC.lucro,cl:corLucro,sub:'Receita − custo dos itens'+(fa!==fb?' · '+fmtD(fa)+' a '+fmtD(fb):'')},
     {t:'Estoque disponível',v:estoqueTotal,ic:IC.estoque,cl:'#1f1f1f',sub:'Saldo total de lotes',tb:'estoque'},
   ];
   const cardsHtml=cards.map(c=>`<div class="kpi2${c.tb?' kpi-clickable':''}" style="border-top-color:${c.cl}${c.tb?'cursor:pointer;':''}" data-tab="${c.tb||''}"><div class="k2i" style="color:${c.cl}">${c.ic}</div><div class="k2v">${c.v}</div><div class="k2l">${c.t}</div><div class="k2s">${c.sub}</div></div>`).join('');
+  const fpOpcoes=['hoje','ontem','semana','mes','personalizado'];
+  const fpLabels={'hoje':'Hoje','ontem':'Ontem','semana':'Esta Semana','mes':'Este Mês','personalizado':'Personalizado'};
+  const filtroHtml=`<div class="filtro-data" style="display:flex;gap:10px;align-items:flex-end;margin-bottom:14px;flex-wrap:wrap"><div class="fq"><label>Período</label><select id="pftipo">${fpOpcoes.map(o=>`<option value="${o}" ${FP.tipo===o?'selected':''}>${fpLabels[o]}</option>`).join('')}</select></div>${FP.tipo==='personalizado'?`<div class="fq"><label>De</label><input type="date" id="pfdataa" value="${FP.a}"></div><div class="fq"><label>até</label><input type="date" id="pfdatab" value="${FP.b}"></div>`:''}</div>`;
   // Últimas 5 vendas
   const uv=[...S.vendas].filter(v=>v.st!=='devolvida').sort((a,b)=>(b.dt||'').localeCompare(a.dt||'')||b.id-a.id).slice(0,5);
   const listaVendas=uv.map(v=>`<div style="display:flex;justify-content:space-between;font-size:11px;padding:3px 0;border-bottom:1px solid var(--border)"><span>${fmtD(v.dt)} · ${esc(v.cl)}</span><b>${brl(vtot(v))}</b></div>`).join('')||'<div style="font-size:11px;color:var(--muted);padding:6px 0">Nenhuma venda ainda.</div>';
@@ -102,6 +109,7 @@ function painel(){
   const uc=[...S.vendas].filter(v=>v.t==='consignacao'&&v.st==='ativa').sort((a,b)=>(b.dt||'').localeCompare(a.dt||'')||b.id-a.id).slice(0,5);
   const listaConsignacoes=uc.map(v=>`<div style="display:flex;justify-content:space-between;font-size:11px;padding:3px 0;border-bottom:1px solid var(--border)"><span>${fmtD(v.dt)} · ${esc(v.cl)}</span><b>${brl(vtot(v))}</b></div>`).join('')||'<div style="font-size:11px;color:var(--muted);padding:6px 0">Nenhuma consignação ativa.</div>';
   return `<div class="kpis2">${cardsHtml}</div>
+  ${filtroHtml}
   <div class="card" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">
     <div style="border-top:4px solid var(--accent);border-radius:6px;padding:10px;display:flex;flex-direction:column;gap:6px;background:var(--card-bg)">
       <div style="font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:0.4px">Últimas vendas</div>
@@ -856,6 +864,9 @@ document.addEventListener('click',async e=>{
   const tabTarget=d.tab||(ct&&ct.dataset.tab);
   if(tabTarget==='alertas'){openAlertasModal();return}
   if(tabTarget){tab=tabTarget;okSale=0;E.adj=null;render();return}
+  if(t.id=='pftipo'){FP.tipo=t.value;FP.a='';FP.b='';render();return}
+  if(t.id=='pfdataa'){FP.a=t.value;render();return}
+  if(t.id=='pfdatab'){FP.b=t.value;render();return}
   if(d.logout){await api('logout',{});S.prod=[];showLogin();return}
   if(t.id=='login'){try{await api('login',{senha:document.getElementById('pw').value});await carregar()}catch(x){document.getElementById('lerr').textContent=x.message}return}
   if(t.id=='fpsave'){
