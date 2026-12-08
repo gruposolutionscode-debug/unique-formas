@@ -310,10 +310,23 @@ function registrarLog($db, $usuarioId, $acao, $detalhe) {
             ->execute([$usuarioId === null ? null : (int) $usuarioId, s($acao, 60), s($detalhe, 255), s($ip, 45)]);
     } catch (PDOException $e) { /* log não deve quebrar o fluxo principal */ }
 }
+// Exige que o nível da sessão tenha a operação no módulo (ver/criar/editar/excluir)
+function requirePerm($db, $modulo, $operacao) {
+    $nivelId = (int) ($_SESSION['nivel_id'] ?? 0);
+    if ($nivelId <= 0) out(['erro' => 'Sessão inválida.'], 401);
+    $col = in_array($operacao, ['ver','criar','editar','excluir']) ? $operacao : 'ver';
+    $st = $db->prepare("SELECT $col FROM permissoes WHERE nivel_id=? AND modulo=? LIMIT 1");
+    $st->execute([$nivelId, $modulo]);
+    $row = $st->fetch();
+    if (!$row || (int) $row[$col] !== 1) {
+        out(['erro' => 'Você não tem permissão para esta operação.'], 403);
+    }
+}
 
 try {
     switch ($a) {
     case 'load':
+        requirePerm($db, 'dashboard', 'ver');
         $vok0 = ensureSchema($db);
         [$vendas, $vok] = loadVendas($db); $vok = $vok && $vok0;
         try { $aj = array_map(fn($r) => ['id' => (int) $r['id'], 'pid' => (int) $r['produto_id'], 'dt' => $r['data_ajuste'], 'q' => (int) $r['qtd'], 'm' => $r['motivo']], $db->query('SELECT * FROM estoque_ajustes ORDER BY data_ajuste DESC, id DESC')->fetchAll()); } catch (PDOException $e) { $aj = []; }
@@ -337,8 +350,10 @@ try {
         out(['cfg' => ['ed' => (float) $c['energia_dia'], 'dd' => (float) $c['deprec_dia'], 'tx' => (float) $c['taxa_venda'], 'ma' => (float) $c['margem_alvo'], 'mm' => (float) $c['margem_min'], 'em' => (float) ($c['energia_mensal'] ?? 0)],
              'fil' => $fil, 'prod' => $prod, 'vendas' => $vendas, 'vok' => $vok, 'aj' => $aj, 'cli' => $cli, 'ex' => $ex, 'hev' => $hev, 'kpiVendas' => $kpi, 'fp' => $fp]);
     case 'cfg':
+        requirePerm($db, 'configuracoes', 'editar');
         saveCfg($db, $in); out(['ok' => 1]);
     case 'fil': // salvar filamentos
+        requirePerm($db, 'estoque', 'editar');
         $db->beginTransaction();
         saveFil($db, $in['fil'] ?? []);
         if (!empty($in['ren']) && count($in['ren']) == 2)
@@ -346,6 +361,7 @@ try {
         $db->commit(); out(['ok' => 1]);
     case 'fp': // gerenciar formas de pagamento: salvar (criar/editar) e excluir
         $op = $in['op'] ?? '';
+        if ($op === 'excluir') { requirePerm($db, 'configuracoes', 'excluir'); } else { requirePerm($db, 'configuracoes', 'editar'); }
         if ($op === 'excluir') {
             $id = (int) ($in['id'] ?? 0);
             if ($id <= 0) out(['erro' => 'Informe o id da forma de pagamento.'], 422);
@@ -365,6 +381,7 @@ try {
         out(['ok' => 1, 'id' => (int) $db->lastInsertId()]);
     case 'prod':
         $v = prodVals($in); $id = (int) ($in['id'] ?? 0);
+        requirePerm($db, 'produtos', $id > 0 ? 'editar' : 'criar');
         $comp = is_array($in['comp'] ?? null) ? $in['comp'] : [];
         $db->beginTransaction();
         if ($id > 0) {
@@ -401,6 +418,7 @@ try {
         }
         $db->commit(); out(['id' => $nid, 'cod' => $cod]);
     case 'delprod': // excluir lote: motivo obrigatorio, fica registrado em "exclusoes"
+        requirePerm($db, 'produtos', 'excluir');
         $id = (int) ($in['id'] ?? 0); $m = s($in['m'] ?? '', 255);
         if (strlen($m) < 3) out(['erro' => 'O motivo da exclusão é obrigatório.'], 422);
         $db->beginTransaction();
@@ -411,7 +429,9 @@ try {
         $db->prepare('DELETE FROM produtos WHERE id=?')->execute([$id]);
         $db->commit(); out(['ok' => 1]);
     case 'cliente': // cadastro de cliente: so o nome e obrigatorio
-        $id = (int) ($in['id'] ?? 0); $nm = s($in['n'] ?? '', 120); $tel = s($in['tel'] ?? '', 255); $em = s($in['em'] ?? '', 150); $end = s($in['end'] ?? '', 255);
+        $id = (int) ($in['id'] ?? 0);
+        requirePerm($db, 'clientes', $id > 0 ? 'editar' : 'criar');
+        $nm = s($in['n'] ?? '', 120); $tel = s($in['tel'] ?? '', 255); $em = s($in['em'] ?? '', 150); $end = s($in['end'] ?? '', 255);
         if ($nm === '') out(['erro' => 'O nome do cliente é obrigatório.'], 422);
         if ($em !== '' && !filter_var($em, FILTER_VALIDATE_EMAIL)) out(['erro' => 'E-mail inválido.'], 422);
         $st = $db->prepare('SELECT id FROM clientes WHERE nome=? AND id<>?'); $st->execute([$nm, $id]);
@@ -424,8 +444,10 @@ try {
         $db->prepare('INSERT INTO clientes (nome, telefones, email, endereco) VALUES (?,?,?,?)')->execute([$nm, $tel, $em, $end]);
         out(['id' => (int) $db->lastInsertId()]);
     case 'cliente_del': // as vendas antigas mantem o nome do cliente
+        requirePerm($db, 'clientes', 'excluir');
         $db->prepare('DELETE FROM clientes WHERE id=?')->execute([(int) ($in['id'] ?? 0)]); out(['ok' => 1]);
     case 'venda': // registra venda/consignacao/pedido/brinde e da baixa no estoque (qtd - saidas)
+        requirePerm($db, 'pedidos', !empty($in['id']) ? 'editar' : 'criar');
         error_log('VENDA DEBUG: id='.($in['id'] ?? 'nova').' t='.($in['t'] ?? '').' it='.json_encode($in['it'] ?? []));
         $t = ($in['t'] ?? '') === 'consignacao' ? 'consignacao' : (($in['t'] ?? '') === 'pedido' ? 'pedido' : (($in['t'] ?? '') === 'brinde' ? 'brinde' : 'venda'));
         $cid = (int) ($in['cid'] ?? 0); $cl = '';
@@ -551,6 +573,7 @@ try {
             out(['erro' => 'Erro ao gravar venda: ' . $e->getMessage()], 500);
         }
     case 'ajuste': // ajuste de estoque de um lote: data, quantidade (+/-) e motivo obrigatorios
+        requirePerm($db, 'estoque', 'criar');
         $pid = (int) ($in['pid'] ?? 0); $q = (int) ($in['q'] ?? 0); $dt = dataOk($in['dt'] ?? ''); $m = s($in['m'] ?? '', 255);
         if ($pid <= 0 || $q === 0 || abs($q) > 1000000 || !$dt) out(['erro' => 'Informe a data e uma quantidade diferente de zero.'], 422);
         if (strlen($m) < 3) out(['erro' => 'O motivo do ajuste é obrigatório.'], 422);
@@ -561,6 +584,7 @@ try {
         $db->prepare('INSERT INTO estoque_ajustes (produto_id, data_ajuste, qtd, motivo) VALUES (?,?,?,?)')->execute([$pid, $dt, $q, $m]);
         $db->commit(); out(['ok' => 1]);
     case 'montar': // montagem de produto composto: baixa componentes, adiciona estoque do composto
+        requirePerm($db, 'producao', 'criar');
         $pid = (int) ($in['pid'] ?? 0); $q = (int) n($in['q'] ?? 0, 1000000);
         $dt = dataOk($in['dt'] ?? ''); $m = s($in['m'] ?? '', 255);
         if ($pid <= 0 || $q <= 0 || !$dt) out(['erro' => 'Informe produto, quantidade e data.'], 422);
@@ -613,6 +637,8 @@ try {
         $db->commit(); out(['ok' => 1, 'montagem_id' => $mid, 'custo_unitario' => $custoUnitario]);
     case 'venda_op': // converter consignacao em venda | devolver consignacao | excluir | converter_parcial | devolver_parcial | venda_excluir
         $id = (int) ($in['id'] ?? 0); $op = $in['op'] ?? '';
+        $_opmap = ['converter'=>'editar','converter_parcial'=>'criar','devolver'=>'editar','devolver_parcial'=>'editar','excluir'=>'excluir','venda_excluir'=>'excluir'];
+        requirePerm($db, 'pedidos', $_opmap[$op] ?? 'editar');
         if ($op === 'venda_excluir') {
             $m = s($in['m'] ?? '', 255);
             if (strlen($m) < 3) out(['erro' => 'O motivo da exclusão é obrigatório.'], 422);
@@ -730,6 +756,7 @@ try {
         else out(['erro' => 'Operação desconhecida'], 400);
         out(['ok' => 1]);
     case 'import': // substitui tudo pelo conteudo de um backup
+        requirePerm($db, 'configuracoes', 'editar');
         foreach (VENDAS_DDL as $q) $db->exec($q); ensureSchema($db); // criar tabelas fora da transacao (DDL encerra transacoes no MySQL)
         $db->beginTransaction();
         if (isset($in['cfg'])) saveCfg($db, $in['cfg']);
@@ -765,6 +792,7 @@ try {
         }
         $db->commit(); out(['ok' => 1]);
     case 'reset': // zera todos os cadastros (menos configuracao). Exige confirm=1 e senha.
+        requirePerm($db, 'configuracoes', 'excluir');
         // Aceita tanto POST (form) quanto GET (query string) para contornar
         // bloqueios de Apache que negam POST a api.php em alguns servidores.
         $_in = array_merge($_GET ?? [], $in);
