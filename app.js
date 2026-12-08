@@ -86,10 +86,13 @@ async function boot(){
   try{
     const st=await api('status');
     if(!st.logado)return showLogin();
+    // Sempre inicia no Painel principal ao logar, independentemente da aba anterior
+    tab='painel';
     await carregar();
   }catch(e){
     if(e.message==='login')return showLogin();
-    document.getElementById('app').innerHTML='<div class="card"><h2>Erro ao carregar o sistema</h2><p>'+esc(e.message||'Erro desconhecido')+'</p><p class="hint">Verifique o console do navegador (F12) para mais detalhes. Se estiver usando Docker, confirme que o container PHP e o banco MySQL estão rodando e que config.php aponta para o banco correto.</p></div>';
+    const semPermissao = String(e.message||'').includes('não tem permissão');
+    document.getElementById('app').innerHTML='<div class="card"><h2>Erro ao carregar o sistema</h2><p>'+esc(e.message||'Erro desconhecido')+'</p>'+(semPermissao?'<p class="hint">Seu usuário não tem permissão para acessar o Painel. Peça ao administrador para liberar o móculo Dashboard no seu nível de acesso.</p>':'')+'<button class="b" onclick="location.reload()" style="margin-top:10px">Sair e tentar outra conta</button><p class="hint">Verifique o console do navegador (F12) para mais detalhes. Se estiver usando Docker, confirme que o container PHP e o banco MySQL estão rodando e que config.php aponta para o banco correto.</p></div>';
   }
 }
 const brl=n=>(+n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
