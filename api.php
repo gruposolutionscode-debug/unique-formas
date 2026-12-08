@@ -131,6 +131,25 @@ function ensureSchema($db) {
         $db->exec(HIST_EXC_VENDAS_DDL);
         $db->exec("CREATE TABLE IF NOT EXISTS kpi_vendas_dia (data DATE NOT NULL PRIMARY KEY, valor_vendas DECIMAL(10,2) NOT NULL DEFAULT 0.00, qtd_vendas INT UNSIGNED NOT NULL DEFAULT 0) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         $db->exec("CREATE TABLE IF NOT EXISTS formas_pagamento (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, nome VARCHAR(60) NOT NULL, ativo TINYINT(1) NOT NULL DEFAULT 1, KEY idx_fp_ativo (ativo)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        // Tabelas de autenticação e RBAC (usuários, níveis de acesso, permissões, log)
+        $db->exec("CREATE TABLE IF NOT EXISTS niveis_acesso (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, nome VARCHAR(60) NOT NULL, descricao VARCHAR(255) NOT NULL DEFAULT '', tipo_sistema ENUM('sistema','personalizado') NOT NULL DEFAULT 'personalizado', criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        if (!$db->query("SHOW COLUMNS FROM niveis_acesso LIKE 'tipo_sistema'")->fetch())
+            $db->exec("ALTER TABLE niveis_acesso ADD COLUMN tipo_sistema ENUM('sistema','personalizado') NOT NULL DEFAULT 'personalizado' AFTER descricao");
+        $db->exec("CREATE TABLE IF NOT EXISTS usuarios (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, nome VARCHAR(120) NOT NULL, email VARCHAR(150) NOT NULL DEFAULT '', usuario VARCHAR(60) NOT NULL DEFAULT '', senha_hash VARCHAR(255) NOT NULL DEFAULT '', nivel_id INT UNSIGNED NOT NULL DEFAULT 1, ativo TINYINT(1) NOT NULL DEFAULT 1, ultimo_acesso DATETIME NULL, criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, atualizado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, UNIQUE KEY uq_usuario (usuario), UNIQUE KEY uq_email (email), KEY idx_nivel (nivel_id), CONSTRAINT fk_u_nivel FOREIGN KEY (nivel_id) REFERENCES niveis_acesso(id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        $db->exec("CREATE TABLE IF NOT EXISTS permissoes (nivel_id INT UNSIGNED NOT NULL, modulo VARCHAR(40) NOT NULL, ver TINYINT(1) NOT NULL DEFAULT 0, criar TINYINT(1) NOT NULL DEFAULT 0, editar TINYINT(1) NOT NULL DEFAULT 0, excluir TINYINT(1) NOT NULL DEFAULT 0, PRIMARY KEY (nivel_id, modulo), KEY idx_p_mod (modulo), CONSTRAINT fk_p_nivel FOREIGN KEY (nivel_id) REFERENCES niveis_acesso(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        $db->exec("CREATE TABLE IF NOT EXISTS log_atividades (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, usuario_id INT UNSIGNED NULL, acao VARCHAR(60) NOT NULL DEFAULT '', detalhe VARCHAR(255) NOT NULL DEFAULT '', ip VARCHAR(45) NOT NULL DEFAULT '', criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, KEY idx_la_usuario (usuario_id), KEY idx_la_data (criado_em), CONSTRAINT fk_la_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE SET NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        // Semente de nível Administrador e usuário admin (bancos recém-criados)
+        if (!$db->query("SELECT 1 FROM niveis_acesso WHERE nome='Administrador' LIMIT 1")->fetch()) {
+            $db->prepare("INSERT INTO niveis_acesso (nome, descricao, tipo_sistema) VALUES (?,?,?)")->execute(['Administrador','Acesso completo ao sistema, incluindo gerenciamento de usuários e configurações.','sistema']);
+        }
+        $nid = (int) $db->query("SELECT id FROM niveis_acesso WHERE nome='Administrador' LIMIT 1")->fetchColumn();
+        if ($nid > 0 && !$db->query("SELECT 1 FROM usuarios WHERE usuario='admin' LIMIT 1")->fetch()) {
+            $hash = '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi'; // 'password'
+            $db->prepare("INSERT INTO usuarios (nome, email, usuario, senha_hash, nivel_id, ativo) VALUES (?,?,?,?,?,1)")->execute(['Administrador','admin@uniqueformas.local','admin',$hash,$nid]);
+            foreach (['dashboard','produtos','pedidos','clientes','estoque','producao','financeiro','relatorios','configuracoes','usuarios'] as $mod) {
+                $db->prepare("INSERT IGNORE INTO permissoes (nivel_id, modulo, ver, criar, editar, excluir) VALUES (?,?,1,1,1,1)")->execute([$nid, $mod]);
+            }
+        }
         // Produtos compostos / kits
         if (!$db->query("SHOW COLUMNS FROM produtos LIKE 'tipo'")->fetch())
             $db->exec("ALTER TABLE produtos ADD COLUMN tipo ENUM('simples','composto') DEFAULT 'simples' AFTER codigo, ADD COLUMN custo_adicional DECIMAL(10,2) DEFAULT 0.00 AFTER tipo, ADD COLUMN tipo_baixa ENUM('montagem','kit_virtual') DEFAULT 'kit_virtual' AFTER custo_adicional, ADD KEY idx_tipo (tipo)");

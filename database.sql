@@ -184,3 +184,83 @@ WHERE NOT EXISTS (SELECT 1 FROM produtos);
 INSERT INTO produtos (codigo, tipo, custo_adicional, tipo_baixa, cliente, data_impressao, nome, filamento, qtd, gramas, horas, outros, preco, obs)
 SELECT 'P0002','simples',0,'kit_virtual','',NULL,'CHAVEIRO SANDALIA','PLA',10,28.97,9.8,0,3.50,'Importado da planilha' FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM produtos WHERE nome = 'CHAVEIRO SANDALIA');
+
+-- ============================================================
+-- Autenticação e gerenciamento de usuários (RBAC)
+-- ============================================================
+
+-- Níveis de acesso (funções) criáveis pelo administrador
+CREATE TABLE IF NOT EXISTS niveis_acesso (
+  id          INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  nome        VARCHAR(60)  NOT NULL,
+  descricao   VARCHAR(255) NOT NULL DEFAULT '',
+  tipo_sistema ENUM('sistema','personalizado') NOT NULL DEFAULT 'personalizado',
+  criado_em   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Usuários do sistema (autenticação e RBAC)
+CREATE TABLE IF NOT EXISTS usuarios (
+  id           INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  nome         VARCHAR(120) NOT NULL,
+  email        VARCHAR(150) NOT NULL DEFAULT '',
+  usuario      VARCHAR(60)  NOT NULL DEFAULT '',
+  senha_hash   VARCHAR(255) NOT NULL DEFAULT '',
+  nivel_id     INT UNSIGNED NOT NULL DEFAULT 1,
+  ativo        TINYINT(1)   NOT NULL DEFAULT 1,
+  ultimo_acesso DATETIME    NULL,
+  criado_em    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  atualizado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_usuario (usuario),
+  UNIQUE KEY uq_email (email),
+  KEY idx_nivel (nivel_id),
+  CONSTRAINT fk_u_nivel FOREIGN KEY (nivel_id) REFERENCES niveis_acesso(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Matriz de permissões por nível de acesso (módulo × operação)
+CREATE TABLE IF NOT EXISTS permissoes (
+  nivel_id INT UNSIGNED NOT NULL,
+  modulo   VARCHAR(40) NOT NULL,
+  ver      TINYINT(1) NOT NULL DEFAULT 0,
+  criar    TINYINT(1) NOT NULL DEFAULT 0,
+  editar   TINYINT(1) NOT NULL DEFAULT 0,
+  excluir  TINYINT(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY (nivel_id, modulo),
+  KEY idx_p_mod (modulo),
+  CONSTRAINT fk_p_nivel FOREIGN KEY (nivel_id) REFERENCES niveis_acesso(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Log de atividades administrativas
+CREATE TABLE IF NOT EXISTS log_atividades (
+  id        INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  usuario_id INT UNSIGNED NULL,
+  acao      VARCHAR(60) NOT NULL DEFAULT '',
+  detalhe   VARCHAR(255) NOT NULL DEFAULT '',
+  ip        VARCHAR(45) NOT NULL DEFAULT '',
+  criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_la_usuario (usuario_id),
+  KEY idx_la_data (criado_em),
+  CONSTRAINT fk_la_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Seed: nível Administrador
+INSERT INTO niveis_acesso (nome, descricao, tipo_sistema)
+SELECT 'Administrador', 'Acesso completo ao sistema, incluindo gerenciamento de usuários e configurações.', 'sistema' FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM niveis_acesso WHERE nome='Administrador');
+
+-- Seed: usuário admin inicial. SENHA HASHEADA = 'password' (exemplo da documentação do PHP).
+-- TROQUE esta senha após o primeiro acesso, conforme orientado no LEIA-ME.
+INSERT INTO usuarios (nome, email, usuario, senha_hash, nivel_id, ativo)
+SELECT 'Administrador', 'admin@uniqueformas.local', 'admin', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 1, 1 FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM usuarios WHERE usuario='admin');
+
+-- Seed: permissões completas do Administrador em todos os módulos
+INSERT INTO permissoes (nivel_id, modulo, ver, criar, editar, excluir)
+SELECT na.id, m.modulo, 1, 1, 1, 1
+FROM niveis_acesso na
+JOIN (
+  SELECT 'dashboard' AS modulo UNION ALL SELECT 'produtos' UNION ALL SELECT 'pedidos'
+  UNION ALL SELECT 'clientes' UNION ALL SELECT 'estoque' UNION ALL SELECT 'producao'
+  UNION ALL SELECT 'financeiro' UNION ALL SELECT 'relatorios'
+  UNION ALL SELECT 'configuracoes' UNION ALL SELECT 'usuarios'
+) m ON na.nome = 'Administrador'
+WHERE NOT EXISTS (SELECT 1 FROM permissoes p WHERE p.nivel_id = na.id AND p.modulo = m.modulo);
