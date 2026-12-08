@@ -393,7 +393,7 @@ function pdfVenda(v){
   const cons=v.t=='consignacao',titulo=cons?'COMPROVANTE DE CONSIGNAÇÃO':'COMPROVANTE DE VENDA';
   np();R(0,772,595,70,'0.12');R(0,768,595,4,OR);
   T(40,797,'UNIQUE FORMAS',20,1,'1');T(555,799,titulo,11,1,'1','r');T(555,783,'Nº '+vnum(v),10,0,'1','r');
-  y=740;T(40,y,'Cliente:',11,1);T(92,y,fit(v.cl,330,11),11);T(555,y,'Data: '+fmtD(v.dt),11,1,'0','r');T(555,y+12,'Forma pgto: '+(v.fp||'-'),8.5,0,'0','r');T(555,y+24,'Hora: '+(v.cr?v.cr.substring(11,16):'-'),8.5,0,'0','r');const cc=S.cli.find(x=>x.id==v.cid);if(cc&&(cc.tel||cc.em||cc.end)){y-=16;T(40,y,fit([cc.tel,cc.em,cc.end].filter(Boolean).join('  ·  '),515,9),9,0,'0.35')}
+  y=740;T(40,y,'Cliente:',11,1);T(92,y,fit(v.cl,330,11),11);T(555,y,'Data: '+fmtD(v.dt),11,1,'0','r');const cc=S.cli.find(x=>x.id==v.cid);if(cc&&(cc.tel||cc.em||cc.end)){y-=16;T(40,y,fit([cc.tel,cc.em,cc.end].filter(Boolean).join('  ·  '),515,9),9,0,'0.35')}
   y-=18;T(40,y,'Situação:',11,1);T(98,y,v.st=='devolvida'?'Consignação devolvida':cons?'Em consignação (sujeita a acerto ou devolução)':'Venda concluída',11);
   if(v.obs){y-=18;T(40,y,'Obs.:',11,1);T(75,y,fit(v.obs,480,11),11)}
   y-=30;
