@@ -4,8 +4,15 @@ let F={q:''},keep=-1;
 let FP={tipo:'hoje',a:'',b:''};
 let sortCol=null, sortDir='asc';
 let tema=localStorage.getItem('tema')||(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+let csrfToken=null;
 async function api(a,body){
-  let r=await fetch(API+'?a='+a,{method:body?'POST':'GET',credentials:'same-origin',headers:{'X-Requested-With':'fetch','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+  // Garante token CSRF para requisicoes que modificam dados
+  if(body&&!csrfToken){
+    try{const d=await fetch(API+'?a=csrf-token',{credentials:'same-origin'});const j=await d.json();csrfToken=j.csrf_token;}catch(e){}
+  }
+  const headers={'X-Requested-With':'fetch','Content-Type':'application/json'};
+  if(csrfToken)headers['X-CSRF-Token']=csrfToken;
+  let r=await fetch(API+'?a='+a,{method:body?'POST':'GET',credentials:'same-origin',headers,body:body?JSON.stringify(body):undefined});
   let d={};try{d=await r.json()}catch(e){}
   // Fallback: se POST for rejeitado (403) pelo servidor, tenta via GET com os
   // mesmos parametros na query string. Ajuda em hosts que bloqueiam POST a PHP.

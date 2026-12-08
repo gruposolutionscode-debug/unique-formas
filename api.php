@@ -9,7 +9,59 @@ header('Cache-Control: no-store');
 session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS'])]);
 session_start();
 
+// Token CSRF: gerado na sessão e validado em ações que modificam dados
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+$csrf_token = $_SESSION['csrf_token'];
+
+// Lista de ações que só devem ser chamadas via POST com CSRF válido
+$csrfRequiredActions = [
+    'usuarios','niveis-acesso','permissoes','redefinir-senha','cfg','fil','fp','cliente','cliente_del',
+    'prod','delprod','venda','venda_op','montar','import','reset','log-atividades'
+];
+
+// Valida CSRF em requisições POST que modificam dados
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($a, $csrfRequiredActions)) {
+    $clientToken = $in['csrf_token'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
+    if (!hash_equals($csrf_token, (string) $clientToken)) {
+        out(['erro' => 'Token CSRF inválido.'], 403);
+    }
+}
+
 function out($d, $c = 200) { http_response_code($c); echo json_encode($d, JSON_UNESCAPED_UNICODE); exit; }
+
+// Rate limit para ações destrutivas (por IP + ação)
+$rateLimitActions = ['usuarios','reset','import','permissoes'];
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($a, $rateLimitActions)) {
+    $ip = $_SERVER['REMOTE_ADDR'] ?? '';
+    $rid = 'action|'.$ip.'|'.$a;
+    $st = $db->prepare('SELECT tentativas, bloqueio_ate FROM tentativas_login WHERE identificador=?');
+    $st->execute([$rid]); $row = $st->fetch();
+    if ($row && $row['bloqueio_ate'] !== null && (new DateTime()) < new DateTime($row['bloqueio_ate'])) {
+        out(['erro' => 'Muitas tentativas. Tente novamente em ' . AUTH_LOCKOUT_MINUTES . ' minutos.', 'bloqueado' => 1], 423);
+    }
+    if (!$row) {
+        $db->prepare('INSERT INTO tentativas_login (identificador, tentativas, bloqueio_ate) VALUES (?,0,NULL)')
+            ->execute([$rid]);
+    } else {
+        $tent = (int) $row['tentativas'] + 1;
+        $bloqueio = null;
+        if ($tent >= AUTH_MAX_ATTEMPTS) {
+            $bloqueio = (new DateTime("+".AUTH_LOCKOUT_MINUTES." minutes"))->format('Y-m-d H:i:s');
+        }
+        $db->prepare('UPDATE tentativas_login SET tentativas=?, bloqueio_ate=?, ultimo_em=CURRENT_TIMESTAMP WHERE identificador=?')
+            ->execute([$tent, $bloqueio, $rid]);
+        if ($tent >= AUTH_MAX_ATTEMPTS) {
+            out(['erro' => 'Muitas tentativas. Tente novamente em ' . AUTH_LOCKOUT_MINUTES . ' minutos.', 'bloqueado' => 1], 423);
+        }
+    }
+}
+
+// Endpoint para fornecer o token CSRF ao frontend
+if ($a === 'csrf-token') {
+    out(['csrf_token' => $csrf_token]);
+}
 
 $a  = $_GET['a'] ?? '';
 $in = [];
@@ -661,7 +713,9 @@ try {
             $st = $db->prepare('SELECT tipo,cliente,data_operacao FROM vendas WHERE id=?'); $st->execute([$id]); $cv = $st->fetch();
             if (!$cv) { out(['erro' => 'Venda não encontrada.'], 404); }
             $itens = [];
-            foreach ($db->query('SELECT produto_id,produto_nome,qtd,preco_unit FROM venda_itens WHERE venda_id='.$id) as $r) {
+            $st = $db->prepare('SELECT produto_id,produto_nome,qtd,preco_unit FROM venda_itens WHERE venda_id=?');
+            $st->execute([$id]);
+            foreach ($st->fetchAll() as $r) {
                 $itens[] = ['pid' => $r['produto_id'] === null ? null : (int) $r['produto_id'], 'n' => $r['produto_nome'], 'q' => (int) $r['qtd'], 'p' => (float) $r['preco_unit']];
             }
             $db->beginTransaction();
@@ -697,7 +751,9 @@ try {
         elseif ($op === 'devolver') {
             $st = $db->prepare('SELECT data_operacao FROM vendas WHERE id=?'); $st->execute([$id]); $dv = $st->fetch();
             $totalDev = 0.0; $qtdDev = 0;
-            foreach ($db->query('SELECT qtd,preco_unit FROM venda_itens WHERE venda_id='.$id) as $r) { $totalDev += (float) $r['qtd'] * (float) $r['preco_unit']; $qtdDev += (int) $r['qtd']; }
+            $st = $db->prepare('SELECT qtd,preco_unit FROM venda_itens WHERE venda_id=?');
+            $st->execute([$id]);
+            foreach ($st->fetchAll() as $r) { $totalDev += (float) $r['qtd'] * (float) $r['preco_unit']; $qtdDev += (int) $r['qtd']; }
             ajusteKpiVendaDia($db, $dv['data_operacao'], -$totalDev, -$qtdDev);
             $db->prepare("UPDATE vendas SET status='devolvida' WHERE id=? AND tipo IN ('consignacao','pedido') AND status='ativa'")->execute([$id]);
         }
@@ -707,7 +763,9 @@ try {
             $db->beginTransaction();
             $st = $db->prepare('SELECT tipo FROM vendas WHERE id=?'); $st->execute([$id]); $origTipo = $st->fetchColumn();
             $curItensMap = [];
-            foreach ($db->query('SELECT id,produto_id,qtd FROM venda_itens WHERE venda_id='.$id) as $r) {
+            $st = $db->prepare('SELECT id,produto_id,qtd FROM venda_itens WHERE venda_id=?');
+            $st->execute([$id]);
+            foreach ($st->fetchAll() as $r) {
                 $curItensMap[(int)$r['id']] = ['pid' => (int)$r['produto_id'], 'q' => (int)$r['qtd']];
             }
             $newVenda = null;
@@ -733,7 +791,7 @@ try {
             $st = $db->prepare('SELECT COUNT(*) FROM venda_itens WHERE venda_id='.$id); $st->execute();
             if ((int) $st->fetchColumn() === 0) {
                 $statusFinal = ($origTipo === 'pedido') ? 'finalizado' : 'devolvida';
-                $db->prepare("UPDATE vendas SET status='$statusFinal' WHERE id=".$id)->execute();
+                $db->prepare("UPDATE vendas SET status=? WHERE id=?")->execute([$statusFinal, $id]);
             }
             $db->commit();
         }
@@ -755,17 +813,17 @@ try {
                 $totalDevolvidoValor += (float) ($rpr['preco_unit'] ?? 0) * (float) $iiq;
                 $qtdDevolvida += (int) $iiq;
                 if ($iiq >= $curItensMap[$iiid]) {
-                    $db->prepare('DELETE FROM venda_itens WHERE id='.$iiid)->execute();
+                    $db->prepare('DELETE FROM venda_itens WHERE id=?')->execute([$iiid]);
                 } else {
-                    $db->prepare('UPDATE venda_itens SET qtd=qtd-? WHERE id='.$iiid)->execute([$iiq]);
+                    $db->prepare('UPDATE venda_itens SET qtd=qtd-? WHERE id=?')->execute([$iiq, $iiid]);
                 }
                 $totalDevolvido++;
             }
             if ($totalDevolvido === 0) { $db->rollBack(); out(['erro' => 'Nenhum item válido para devolução.'], 422); }
             ajusteKpiVendaDia($db, $dv['data_operacao'], -$totalDevolvidoValor, -$qtdDevolvida);
-            $st = $db->prepare('SELECT COUNT(*) FROM venda_itens WHERE venda_id='.$id); $st->execute();
+            $st = $db->prepare('SELECT COUNT(*) FROM venda_itens WHERE venda_id=?'); $st->execute([$id]);
             if ((int) $st->fetchColumn() === 0) {
-                $db->prepare("UPDATE vendas SET status='devolvida' WHERE id=".$id)->execute();
+                $db->prepare("UPDATE vendas SET status='devolvida' WHERE id=?")->execute([$id]);
             }
             $db->commit();
         }
@@ -806,14 +864,13 @@ try {
                 foreach (($v['it'] ?? []) as $it) $si->execute([$vid, $map[(int) ($it['pid'] ?? 0)] ?? null, s($it['n'] ?? '', 150), (int) n($it['q'] ?? 1, 1000000), n($it['p'] ?? 0)]);
             }
         }
-        $db->commit(); out(['ok' => 1]);
+        $db->commit();
+        authLimpaTentativas($db, $rid ?? '');
+        out(['ok' => 1]);
     case 'reset': // zera todos os cadastros (menos configuracao). Exige confirm=1 e senha.
         requirePerm($db, 'configuracoes', 'excluir');
-        // Aceita tanto POST (form) quanto GET (query string) para contornar
-        // bloqueios de Apache que negam POST a api.php em alguns servidores.
-        $_in = array_merge($_GET ?? [], $in);
-        if (($_in['confirm'] ?? '') != '1') out(['erro' => 'Informe confirm=1 para zerar o banco.'], 422);
-        if (($_in['senha'] ?? '') !== ADMIN_SENHA) out(['erro' => 'Senha de segurança incorreta.'], 403);
+        if (($in['confirm'] ?? '') != '1') out(['erro' => 'Informe confirm=1 para zerar o banco.'], 422);
+        if (($in['senha'] ?? '') !== ADMIN_SENHA) out(['erro' => 'Senha de segurança incorreta.'], 403);
         $db->exec('SET FOREIGN_KEY_CHECKS=0');
         $db->exec('DELETE FROM venda_itens');
         $db->exec('DELETE FROM vendas');
@@ -828,6 +885,7 @@ try {
         $db->exec('DELETE FROM filamentos');
         $db->exec('DELETE FROM kpi_vendas_dia');
         $db->exec('SET FOREIGN_KEY_CHECKS=1');
+        authLimpaTentativas($db, $rid ?? '');
         out(['ok' => 1]);
     // ===== Usuarios, níveis de acesso, permissoes, redefinicao de senha e log =====
     case 'usuarios': // CRUD e listagem de usuarios (RBAC)
@@ -887,6 +945,7 @@ try {
             $hash = password_hash($senha, PASSWORD_DEFAULT);
             $db->prepare('INSERT INTO usuarios (nome, email, usuario, senha_hash, nivel_id, ativo) VALUES (?,?,?,?,?,?)')->execute([$nm, $em, $us, $hash, $nivel, $ativo]);
             registrarLog($db, $_SESSION['usuario_id'] ?? null, 'usuario_criar', 'Criou usuário ' . $us);
+            authLimpaTentativas($db, $rid ?? '');
             out(['ok' => 1, 'id' => (int) $db->lastInsertId()]);
         }
         if ($op === 'editar') {
@@ -911,6 +970,7 @@ try {
             if (!$st->fetch()) out(['erro' => 'Nível de acesso inválido.'], 422);
             $db->prepare('UPDATE usuarios SET nome=?, email=?, usuario=?, nivel_id=?, ativo=?, atualizado_em=CURRENT_TIMESTAMP WHERE id=?')->execute([$nm, $em, $us, $nivel, $novoAtivo, $id]);
             registrarLog($db, $meuId, 'usuario_editar', 'Editou usuário id ' . $id);
+            authLimpaTentativas($db, $rid ?? '');
             out(['ok' => 1, 'id' => $id]);
         }
         if ($op === 'bloquear' || $op === 'desbloquear') {
@@ -929,6 +989,7 @@ try {
             }
             $db->prepare('UPDATE usuarios SET ativo=?, atualizado_em=CURRENT_TIMESTAMP WHERE id=?')->execute([$ativo, $id]);
             registrarLog($db, $meuId, $op === 'desbloquear' ? 'usuario_desbloquear' : 'usuario_bloquear', ($ativo ? 'Desbloqueou' : 'Bloqueou') . ' usuário id ' . $id);
+            authLimpaTentativas($db, $rid ?? '');
             out(['ok' => 1]);
         }
         if ($op === 'excluir') {
@@ -944,6 +1005,7 @@ try {
             }
             $db->prepare('DELETE FROM usuarios WHERE id=?')->execute([$id]);
             registrarLog($db, $meuId, 'usuario_excluir', 'Excluiu usuário id ' . $id);
+            authLimpaTentativas($db, $rid ?? '');
             out(['ok' => 1]);
         }
         out(['erro' => 'Operação desconhecida.'], 400);
@@ -1025,6 +1087,7 @@ try {
             }
             $db->commit();
             registrarLog($db, $_SESSION['usuario_id'] ?? null, 'permissoes_editar', 'Editou permissoes do nível ' . $nivel);
+            authLimpaTentativas($db, $rid ?? '');
             out(['ok' => 1]);
         } catch (PDOException $e) {
             if ($db->inTransaction()) $db->rollBack();
