@@ -170,7 +170,6 @@ function produtos(){
   <p><button class="b" id="add">+ Novo produto</button></p>
   <div class="fbar"><div class="fq"><label>Buscar por produto ou código<input id="fq" type="search" placeholder="Ex.: vaso, chaveiro, P0003..." value="${esc(F.q)}" autocomplete="off"></label></div>
   <button class="g" id="fclr">Limpar filtros</button><span id="fcount" class="hint"></span></div>
-  <div class="ptb"><div></div><div class="hs" id="hsTop"><div id="hsIn"></div></div><div class="vs" id="vsLeft"><div id="vsIn"></div></div>
   <div class="wrap pt"><table class="rt pt"><tr><th>Ações</th><th class="sortable" data-col="cod">Código${sortCol==='cod'?dirIcon:''}</th><th class="sortable" data-col="tipo">Tipo${sortCol==='tipo'?dirIcon:''}</th><th class="sortable" data-col="n">Produto${sortCol==='n'?dirIcon:''}</th>
   <th class="sortable" data-col="c.tot">Custo bandeja${sortCol==='c.tot'?dirIcon:''}</th><th class="sortable" data-col="c.un">Custo/un${sortCol==='c.un'?dirIcon:''}</th><th class="sortable" data-col="c.lu">Lucro/un${sortCol==='c.lu'?dirIcon:''}</th><th class="sortable" data-col="c.mg">Margem${sortCol==='c.mg'?dirIcon:''}</th><th class="sortable" data-col="c.lh">Lucro/hora${sortCol==='c.lh'?dirIcon:''}</th><th class="sortable" data-col="c.sug">Preço sugerido${sortCol==='c.sug'?dirIcon:''}</th><th class="sortable" data-col="disp">Disponível${sortCol==='disp'?dirIcon:''}</th><th class="sortable" data-col="c.st">Status${sortCol==='c.st'?dirIcon:''}</th><th>Alterar / Excluir</th></tr>
   ${prodList.map(({p,c},i)=>{const dispVal=disp(p);return `<tr>
@@ -186,25 +185,6 @@ function produtos(){
 
 const norm=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const PT_ROWS=15;
-function initPT(){
-  const w=document.querySelector('.wrap.pt'),ht=document.getElementById('hsTop'),vl=document.getElementById('vsLeft');
-  if(!w||!ht||!vl)return;
-  const tbl=w.querySelector('table'),hi=document.getElementById('hsIn'),vi=document.getElementById('vsIn');
-  const upd=()=>{
-    if(innerWidth>760){ // altura = cabeçalho + 15 linhas (+ barra horizontal)
-      const rows=[...tbl.rows].slice(1).filter(r=>r.offsetHeight>0),rh=rows.length?rows[0].offsetHeight:44,sbh=w.offsetHeight-w.clientHeight;
-      w.style.maxHeight=Math.round(tbl.rows[0].offsetHeight+rh*PT_ROWS+sbh+2)+'px';
-    }
-    ht.style.width=w.clientWidth+'px';hi.style.width=w.scrollWidth+'px';
-    vl.style.height=w.clientHeight+'px';vi.style.height=w.scrollHeight+'px';
-    ht.scrollLeft=w.scrollLeft;vl.scrollTop=w.scrollTop;
-  };
-  upd();
-  w.addEventListener('scroll',()=>{if(Math.round(ht.scrollLeft)!==Math.round(w.scrollLeft))ht.scrollLeft=w.scrollLeft;if(Math.round(vl.scrollTop)!==Math.round(w.scrollTop))vl.scrollTop=w.scrollTop});
-  ht.addEventListener('scroll',()=>{if(Math.round(w.scrollLeft)!==Math.round(ht.scrollLeft))w.scrollLeft=ht.scrollLeft});
-  vl.addEventListener('scroll',()=>{if(Math.round(w.scrollTop)!==Math.round(vl.scrollTop))w.scrollTop=vl.scrollTop});
-  if(window.ResizeObserver){const ro=new ResizeObserver(upd);ro.observe(w);ro.observe(tbl)}
-}
 function applyFilter(){
   const terms=norm(F.q).split(/\s+/).filter(Boolean),rows=[...document.querySelectorAll('table.pt tr')].slice(1);let n=0;
   rows.forEach((tr,i)=>{
@@ -790,7 +770,7 @@ function render(){
   if(tab=='estoque')renderEst();
   if(tab=='clientes')renderCli();
   if(tab=='config')renderFp();
-  if(tab=='produtos'){applyFilter();initPT()}
+  if(tab=='produtos'){applyFilter()}
   if(tab=='vendas')applyVFilter();
   scrollTo(0,y);
 }
