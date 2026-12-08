@@ -33,9 +33,54 @@ async function persist(g,i,ren){
 async function carregar(){const loading=document.getElementById('loading');if(loading)loading.classList.add('visible');try{const d=await api('load');S.cfg=d.cfg;if(!S.cfg.em && S.cfg.ed)S.cfg.em=S.cfg.ed*30;S.fil=d.fil;S.prod=d.prod.sort((a,b)=>b.id-a.id);S.vendas=d.vendas||[];S.aj=d.aj||[];S.cli=d.cli||[];S.ex=d.ex||[];S.hev=d.hev||[];S.kpiVendas=d.kpiVendas||[];S.fp=d.fp||[];S.vok=d.vok!==false;const cc=S.cli.find(x=>x.id==V.cid);if(V.cid&&!cc)V.cid=0;else if(cc)V.cl=cc.n;render()}finally{if(loading)loading.classList.remove('visible');}}
 function showLogin(){
   document.getElementById('nav').innerHTML='';
-  document.getElementById('app').innerHTML='<div class="card" style="max-width:360px;margin:60px auto"><h2>Entrar</h2><p><input type="password" id="pw" placeholder="Senha" style="color:#000"></p><p><button class="b" id="login">Entrar</button> <span id="lerr" style="color:#b71c1c"></span></p></div>';
-  document.getElementById('pw').focus();
+  document.getElementById('app').innerHTML=''
+  + '<div class="login-wrap">'
+  + ' <div class="login-card">'
+  + '  <div class="login-header">'
+  + '    <img src="assets/logo-unique.png" alt="Unique Formas" class="login-logo">'
+  + '    <h2 class="login-titulo">Bem-vindo de volta!</h2>'
+  + '    <p class="login-sub">Acesse sua conta para continuar.</p>'
+  + '  </div>'
+  + '  <div class="login-corpo">'
+  + '    <div class="login-field">'
+  + '      <label>Usuário ou e-mail</label>'
+  + '      <input type="text" id="lusu" autocomplete="username" placeholder="seu usuário ou e-mail">'
+  + '    </div>'
+  + '    <div class="login-field">'
+  + '      <label>Senha</label>'
+  + '      <div class="login-senha">'
+  + '        <input type="password" id="lsenha" autocomplete="current-password" placeholder="Sua senha">'
+  + '        <button type="button" id="lmostrar" class="login-toggle" title="Mostrar senha">👁️</button>'
+  + '      </div>'
+  + '    </div>'
+  + '    <div class="login-linha">'
+  + '      <label class="login-lembrar"><input type="checkbox" id="lembrar"> Lembrar acesso</label>'
+  + '      <a href="#" id="lrecuperar" class="login-link">Esqueceu a senha?</a>'
+  + '    </div>'
+  + '    <button type="button" id="login" class="login-botao"><span id="lspinner" style="display:none"></span>Entrar</button>'
+  + '    <span id="lerr" class="login-erro"></span>'
+  + '    <span id="lok" class="login-sucesso"></span>'
+  + '  </div>'
+  + ' </div>'
+  + '</div>';
+  var m=document.getElementById('lmostrar'),s=document.getElementById('lsenha');
+  m.onclick=function(){const show=s.type==='password';s.type=show?'text':'password';m.textContent=show?'🙈':'👁️';};
+  document.getElementById('lusu').focus();
+  document.getElementById('lrecuperar').onclick=function(e){e.preventDefault();abrirRecuperar();};
 }
+function abrirRecuperar(){
+  var el=document.getElementById('modal');
+  el.innerHTML='<div class="modal-conteudo"><h3>Redefinição de senha</h3><p>Informe seu usuário ou e-mail. O administrador será notificado e poderá redefinir sua senha em Configurações › Usuários e Permissões.</p><div class="fbar"><div class="fq"><label>Usuário ou e-mail <input type="text" id="rusu" placeholder="seu usuário ou e-mail"></label></div></div><div class="modal-botoes"><button class="b" id="rsolicitar">Solicitar redefinição</button> <button class="g" id="rfechar">Fechar</button></div><span id="rmsg"></span></div>';
+  el.style.display='block';
+  document.getElementById('rfechar').onclick=function(){el.style.display='none';};
+  document.getElementById('rsolicitar').onclick=function async(){
+    var usu=document.getElementById('rusu').value.trim();var msg=document.getElementById('rmsg');
+    if(!usu){msg.textContent='Informe o usuário ou e-mail.';return;}
+    api('usuarios',{op:'recuperar',usuario:usu}).then(function(){msg.textContent='Solicitação registrada. O administrador será notificado.';}).catch(function(x){msg.textContent=x.message;});
+  };
+}
+document.getElementById('lusu').addEventListener('keydown',function(e){if(e.key==='Enter')document.getElementById('lsenha').focus();});
+document.getElementById('lsenha').addEventListener('keydown',function(e){if(e.key==='Enter')document.getElementById('login').click();});
 async function boot(){
   aplicarTema();
   try{const st=await api('status');if(!st.logado)return showLogin();await carregar()}
@@ -914,7 +959,7 @@ document.addEventListener('click',async e=>{
   if(tabTarget){tab=tabTarget;okSale=0;E.adj=null;render();return}
   if(t.id=='pftipo'||t.id=='pfdataa'||t.id=='pfdatab')return
   if(d.logout){await api('logout',{});S.prod=[];showLogin();return}
-  if(t.id=='login'){try{await api('login',{senha:document.getElementById('pw').value});await carregar()}catch(x){document.getElementById('lerr').textContent=x.message}return}
+  if(t.id=='login'){var bt=document.getElementById('login'),sp=document.getElementById('lspinner');bt.disabled=true;sp.style.display='inline-block';document.getElementById('lerr').textContent='';document.getElementById('lok').textContent='';try{await api('login',{usuario:document.getElementById('lusu').value.trim(),senha:document.getElementById('lsenha').value,lembrar:document.getElementById('lembrar').checked?1:0});bt.disabled=false;sp.style.display='none';await carregar();}catch(x){bt.disabled=false;sp.style.display='none';document.getElementById('lerr').textContent=x.message}return}
   if(t.id=='fpsave'){
     const n=document.getElementById('fpn').value.trim();
     if(!n)return notify('Informe o nome da forma de pagamento.');
@@ -983,7 +1028,7 @@ document.addEventListener('focusin',e=>{
   if(t.id=='vcl')buscaVC(t.value);
   if(t.id=='vpq'&&!V.pid)buscaVP(t.value);
 });
-document.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.id=='pw')document.getElementById('login').click()});
+document.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.id=='lsenha')document.getElementById('login').click();if(e.key=='Enter'&&e.target.id=='lusu')document.getElementById('lsenha').focus();});
 document.addEventListener('scroll',()=>{
   document.querySelectorAll('.sres').forEach(r=>r.innerHTML='');
   document.getElementById('tip')&&(document.getElementById('tip').style.display='none');
