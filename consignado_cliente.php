@@ -1,28 +1,35 @@
 <?php
 // Página externa do cliente - acessada via QR Code/token
-// Sem autenticação de admin: valida apenas o token.
-// Uso: consignado_cliente.php?token=<token>
+// Sem autenticação de admin: valida apenas o token conectando diretamente ao banco.
 header('Content-Type: text/html; charset=utf-8');
+require __DIR__ . '/config.php';
 $token = $_GET['token'] ?? '';
 $consignado = null;
 $erro = '';
-if ($token !== '') {
-    $apiUrl = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http')
-        . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost')
-        . dirname($_SERVER['PHP_SELF'] ?? '/api.php') . '/api.php?a=consignado&op=detalhar&token=' . urlencode($token);
-    $json = @file_get_contents($apiUrl);
-    if ($json === false) {
-        $erro = 'Não foi possível consultar o consignado.';
-    } else {
-        $data = json_decode($json, true);
-        if ($data === null || !empty($data['erro'])) {
-            $erro = !empty($data['erro']) ? $data['erro'] : 'Consignado não encontrado.';
-        } elseif (!empty($data['ok'])) {
-            $consignado = $data['consignado'];
+try {
+    $db = new PDO('mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4', DB_USER, DB_PASS, [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::ATTR_EMULATE_PREPARES => false,
+    ]);
+    if ($token !== '') {
+        $st = $db->prepare('SELECT id, numero, cliente_nome, valor_total, valor_vendido, data_criacao FROM consignados WHERE token=? AND status="ativo"');
+        $st->execute([$token]);
+        $c = $st->fetch();
+        if (!$c) {
+            $erro = 'Consignado não encontrado.';
         } else {
-            $erro = 'Resposta inválida do servidor.';
+            $st = $db->prepare('SELECT id, produto_nome, qtd_entregue, qtd_vendida, preco_unit, subtotal FROM consignado_itens WHERE consignado_id=? ORDER BY id');
+            $st->execute([(int) $c['id']]);
+            $itens = [];
+            foreach ($st->fetchAll() as $r) {
+                $itens[] = ['id' => (int) $r['id'], 'produto_nome' => $r['produto_nome'], 'qtd_entregue' => (int) $r['qtd_entregue'], 'qtd_vendida' => (int) $r['qtd_vendida'], 'preco_unit' => (float) $r['preco_unit'], 'subtotal' => (float) $r['subtotal'], 'qtd_restante' => (int) $r['qtd_entregue'] - (int) $r['qtd_vendida']];
+            }
+            $consignado = ['id' => (int) $c['id'], 'numero' => $c['numero'], 'cliente_nome' => $c['cliente_nome'], 'valor_total' => (float) $c['valor_total'], 'valor_vendido' => (float) $c['valor_vendido'], 'data_criacao' => substr((string) $c['data_criacao'], 0, 16), 'token' => $token, 'itens' => $itens];
         }
     }
+} catch (PDOException $e) {
+    $erro = 'Erro ao consultar o banco de dados.';
 }
 ?>
 <!DOCTYPE html>
@@ -73,7 +80,7 @@ if ($token !== '') {
   <tbody>
   <?php foreach ($consignado['itens'] ?? [] as $it): ?>
   <tr>
-    <td><?= htmlspecialchars($it['produto_nome']) ?><?= $it['produto_id'] ? ' <small style="color:#888">(#'.htmlspecialchars($it['produto_id']).')</small>' : '' ?></td>
+    <td><?= htmlspecialchars($it['produto_nome']) ?><?= $it['id'] ? ' <small style="color:#888">(#'.htmlspecialchars($it['id']).')</small>' : '' ?></td>
     <td class="c"><?= (int) $it['qtd_entregue'] ?></td>
     <td class="c"><?= (int) $it['qtd_vendida'] ?></td>
     <td class="c"><b style="color:<?= (int) $it['qtd_restante'] <= 0 ? '#b71c1c' : '#1b5e20' ?>"><?= (int) $it['qtd_restante'] ?></b></td>
@@ -82,11 +89,11 @@ if ($token !== '') {
   <?php endforeach; ?>
   </tbody>
   </table>
-  <input type="hidden" name="token" value="<?= htmlspecialchars($token) ?>">
+  <input type="hidden" name="token" value="<?= htmlspecialchars($consignado['token']) ?>">
   <button type="button" class="btn" id="btnConfirmar">Confirmar venda</button>
   </form>
-  <div class="total">Valor total do consignado: <span>R$ <?= number_format((float) ($consignado['valor_total'] ?? 0), 2, ',', '.') ?></span></div>
-  <div class="total">Valor já vendido: <span>R$ <?= number_format((float) ($consignado['valor_vendido'] ?? 0), 2, ',', '.') ?></span></div>
+  <div class="total">Valor total do consignado: <span>R$ <?= number_format((float) $consignado['valor_total'], 2, ',', '.') ?></span></div>
+  <div class="total">Valor já vendido: <span>R$ <?= number_format((float) $consignado['valor_vendido'], 2, ',', '.') ?></span></div>
   <p class="hint">Ao confirmar, o administrador será notificado da venda.</p>
   <p class="hint"><a class="link" href="javascript:history.back()">Voltar</a></p>
 <?php else: ?>
@@ -120,7 +127,7 @@ btn.addEventListener('click', async () => {
         'Content-Type': 'application/json',
         'X-Requested-With': 'fetch'
       },
-      body: JSON.stringify({token: '<?= htmlspecialchars($token, ENT_QUOTES) ?>', itens: itens})
+      body: JSON.stringify({token: '<?= htmlspecialchars($consignado['token'], ENT_QUOTES) ?>', itens: itens})
     });
     const data = await resp.json();
     if (data.ok) {
