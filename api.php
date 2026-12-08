@@ -92,11 +92,15 @@ function ensureAuthSchema($db) {
         $db->prepare("INSERT INTO niveis_acesso (nome, descricao, tipo_sistema) VALUES (?,?,?)")->execute(['Administrador','Acesso completo ao sistema, incluindo gerenciamento de usuários e configurações.','sistema']);
     }
     $nid = (int) $db->query("SELECT id FROM niveis_acesso WHERE nome='Administrador' LIMIT 1")->fetchColumn();
-    if ($nid > 0 && !$db->query("SELECT 1 FROM usuarios WHERE usuario='admin' LIMIT 1")->fetch()) {
-        $hash = '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi'; // 'password'
-        $db->prepare("INSERT INTO usuarios (nome, email, usuario, senha_hash, nivel_id, ativo) VALUES (?,?,?,?,?,1)")->execute(['Administrador','admin@uniqueformas.local','admin',$hash,$nid]);
+    if ($nid > 0) {
+        // Garante que o Administrador sempre tenha permissões completas em todos os módulos (upsert)
         foreach (['dashboard','produtos','pedidos','clientes','estoque','producao','financeiro','relatorios','configuracoes','usuarios'] as $mod) {
-            $db->prepare("INSERT IGNORE INTO permissoes (nivel_id, modulo, ver, criar, editar, excluir) VALUES (?,?,1,1,1,1)")->execute([$nid, $mod]);
+            $db->prepare("INSERT INTO permissoes (nivel_id, modulo, ver, criar, editar, excluir) VALUES (?,?,1,1,1,1)
+                ON DUPLICATE KEY UPDATE ver=1, criar=1, editar=1, excluir=1")->execute([$nid, $mod]);
+        }
+        if (!$db->query("SELECT 1 FROM usuarios WHERE usuario='admin' LIMIT 1")->fetch()) {
+            $hash = '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi'; // 'password'
+            $db->prepare("INSERT INTO usuarios (nome, email, usuario, senha_hash, nivel_id, ativo) VALUES (?,?,?,?,?,1)")->execute(['Administrador','admin@uniqueformas.local','admin',$hash,$nid]);
         }
     }
 }
