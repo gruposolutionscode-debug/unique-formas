@@ -296,6 +296,7 @@ function updPF(){
 async function savePF(){
   const d=PF.d,er=document.getElementById('pferr'),bad=m=>{er.textContent=m};
   if(!d.n.trim())return bad('Informe o nome do produto.');
+  if(!d.f)return bad('Informe o filamento do produto.');
   const q=Math.floor(NUM(d.q));if(q<1)return bad('A quantidade por bandeja deve ser no mínimo 1.');
   if([d.g,d.h,d.o,d.v].some(x=>NUM(x)<0))return bad('Gramas, horas e valores não podem ser negativos.');
   if(d.tipo==='composto'&&!PF.comp.length)return bad('Produto composto deve ter pelo menos um componente.');
@@ -580,11 +581,13 @@ function openFilModal(){
       <button class="g" id="filprev" ${!prev?'disabled':''} style="padding:7px 16px;font-size:13px">Anterior</button>
       <button class="g" id="filnext" ${!next?'disabled':''} style="padding:7px 16px;font-size:13px">Próximo</button>
       <button class="b" id="filadd" style="padding:7px 18px;font-size:13px;margin-left:auto">+ Novo filamento</button>
+      <button class="b" id="filsave" style="padding:7px 18px;font-size:13px;background:#2e7d32">Salvar alterações</button>
       <button class="g" id="filclose" style="padding:7px 18px;font-size:13px">Fechar</button>
     </div>
   </div>`;
   m.style.display='flex';
   document.getElementById('filclose').onclick=()=>{closeFilModal();render();};
+  document.getElementById('filsave').onclick=async()=>{await persist('fil');notify('Filamentos salvos.','sucesso');};
   document.getElementById('filq').oninput=function(){FIL.q=this.value;FIL.page=0;openFilModal();};
   document.getElementById('filprev').onclick=()=>{if(FIL.page>0){FIL.page--;openFilModal();}};
   document.getElementById('filnext').onclick=()=>{if(start+FIL_PAGE<fil.length){FIL.page++;openFilModal();}};
