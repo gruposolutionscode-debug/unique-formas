@@ -938,8 +938,8 @@ function abrirUsuarioModal(id){
     if(!usuario)return msg.textContent='Informe o nome de usuário.';
     if(!ed){const s1=document.getElementById('usSenha').value,s2=document.getElementById('usSenha2').value;if(s1!==s2)return msg.textContent='Senha e confirmação não coincidem.';if(s1.length<6)return msg.textContent='A senha deve ter pelo menos 6 caracteres.';}
     try{
-      if(ed){await api('usuarios',{op:'editar',id:usuEditId,nome,email,usuario,nivel,ativo});}
-      else {await api('usuarios',{op:'criar',nome,email,usuario,senha:document.getElementById('usSenha').value,confirma_senha:document.getElementById('usSenha2').value,nivel,ativo});}
+      if(ed){await api('usuarios',{op:'editar',id:usuEditId,nome,email,usuario,nivel_id:nivel,ativo});}
+      else {await api('usuarios',{op:'criar',nome,email,usuario,senha:document.getElementById('usSenha').value,confirma_senha:document.getElementById('usSenha2').value,nivel_id:nivel,ativo});}
       document.getElementById('modal').style.display='none';await carregarUsuarios();notify(ed?'Usuário atualizado.':'Usuário criado.','sucesso');renderUsuarios();
     }catch(x){msg.textContent=x.message;}
   };
