@@ -351,73 +351,97 @@ try {
             }
         }
         if ($cl === '' || !$dt || (!$need && !$kitDeps)) out(['erro' => 'Informe cliente, data e ao menos um item.'], 422);
-        $db->beginTransaction();
+        // Edicao de venda existente (apenas pedidos e brindes ativos)
+        if (!empty($in['id'])) {
+            $vid = (int) $in['id'];
+            $st = $db->prepare('SELECT tipo,status FROM vendas WHERE id=?'); $st->execute([$vid]); $cv = $st->fetch();
+            if (!$cv) out(['erro' => 'Venda/pedido/brinde não encontrada.'], 404);
+            if (!in_array($cv['tipo'], ['pedido','brinde']) || $cv['status'] !== 'ativa') out(['erro' => 'Somente pedidos ou brindes ativos podem ser editados.'], 409);
+            // Reverter estoque_ajustes anterior para esse pedido/brinde
+            $db->prepare('DELETE FROM estoque_ajustes WHERE produto_id IN (SELECT produto_id FROM venda_itens WHERE venda_id=?) AND motivo LIKE ? AND data_ajuste=?')->execute([$vid, ($cv['tipo']==='pedido'?'Pedido pendente:%':'Brinde:%'), $dt]);
+            $db->prepare('DELETE FROM venda_itens WHERE venda_id=?')->execute([$vid]);
+            $db->prepare('UPDATE vendas SET tipo=?,cliente_id=?,cliente=?,data_operacao=?,obs=?,forma_pagamento=?,data_entrega=? WHERE id=? AND tipo IN (\'pedido\',\'brinde\') AND status=\'ativa\'')
+                ->execute([$t,$cid ?: null,$cl,$dt,s($in['obs'] ?? '',255),$fp,$t === 'pedido' ? $de : null,$vid]);
+        } else {
+            $db->beginTransaction();
+        }
         try {
             if ($cid <= 0) $cid = getCliId($db, $cl);
             $names = [];
             foreach ($need as $pid => $q) {
                 $info = loteInfo($db, $pid);
-                if (!$info) { $db->rollBack(); out(['erro' => 'Lote não encontrado. Recarregue a página.'], 422); }
-                if ($q > $info['disp']) { $db->rollBack(); out(['erro' => 'Estoque insuficiente de "' . $info['nome'] . '" neste lote (disponível: ' . max(0, $info['disp']) . ').'], 409); }
+                if (!$info) { if (!empty($in['id'])) { out(['erro' => 'Lote não encontrado. Recarregue a página.'], 422); } $db->rollBack(); out(['erro' => 'Lote não encontrado. Recarregue a página.'], 422); }
+                if ($q > $info['disp']) { if (!empty($in['id'])) { out(['erro' => 'Estoque insuficiente de "' . $info['nome'] . '" neste lote (disponível: ' . max(0, $info['disp']) . ').'], 409); } $db->rollBack(); out(['erro' => 'Estoque insuficiente de "' . $info['nome'] . '" neste lote (disponível: ' . max(0, $info['disp']) . ').'], 409); }
                 $names[$pid] = $info['nome'];
-            }
-            $stc = $db->prepare('INSERT INTO estoque_ajustes (produto_id, data_ajuste, qtd, motivo) VALUES (?,?,?,?)');
-            foreach ($kitDeps as $pid => $k) {
-                foreach ($k['comps'] as $comp) {
-                    $remaining = $comp['totalQ'];
-                    $sl = $db->prepare("SELECT id FROM produtos WHERE codigo=? ORDER BY data_impressao ASC, id ASC"); $sl->execute([$comp['cod']]);
-                    foreach ($sl->fetchAll() as $r) {
-                        $lid = (int) $r['id'];
-                        $info = loteInfo($db, $lid);
-                        $avail = max(0, $info['disp']);
-                        if ($avail <= 0) continue;
-                        $take = min($remaining, $avail);
-                        if ($take <= 0) continue;
-                        $stc->execute([$lid, $dt, -$take, 'Venda kit: '.$cl]);
-                        $remaining -= $take;
-                        if ($remaining <= 0) break;
-                    }
-                    if ($remaining > 0) { $db->rollBack(); out(['erro' => 'Estoque insuficiente do componente "'.$comp['cod'].'" para kit "'.$k['nome'].'" (faltam '.$remaining.' un).'], 409); }
-                }
-                $names[$pid] = $k['nome'];
-                $price[] = [$pid, $k['q'], $k['p']];
             }
             // Para pedidos e brindes, nao exige forma de pagamento
             $fp = $t === 'venda' ? s($in['forma_pagamento'] ?? '', 60) : '';
-            $db->prepare('INSERT INTO vendas (tipo, cliente_id, cliente, data_operacao, obs, forma_pagamento, data_entrega) VALUES (?,?,?,?,?,?,?)')->execute([$t, $cid ?: null, $cl, $dt, s($in['obs'] ?? '', 255), $fp, $t === 'pedido' ? $de : null]);
-            $vid = (int) $db->lastInsertId();
-            $st = $db->prepare('INSERT INTO venda_itens (venda_id, produto_id, produto_nome, qtd, preco_unit) VALUES (?,?,?,?,?)');
-            foreach ($price as [$pid, $q, $p]) {
-                try {
-                    $st->execute([$vid, $pid, $names[$pid], $q, $p]);
-                } catch (PDOException $e) {
-                    $db->rollBack();
-                    out(['erro' => 'Erro ao inserir item: ' . $e->getMessage()], 500);
-                }
-            }
-            // Registra no estoque_ajustes as colunas de pedido/brinde para rastreamento de baixa
-            if ($t === 'pedido' || $t === 'brinde') {
-                $stEst = $db->prepare('INSERT INTO estoque_ajustes (produto_id, data_ajuste, qtd, qtd_pedido, qtd_brinde, motivo) VALUES (?,?,?,?,?,?)');
-                foreach ($need as $pid => $q) {
-                    if ($t === 'pedido') {
-                        // Pedido nao baixa estoque fisico agora (entrega depois), mas registra a qtd pedida
-                        $stEst->execute([$pid, $dt, 0, $q, 0, 'Pedido pendente: '.$cl]);
-                    } else {
-                        // Brinde baixa estoque imediatamente (como venda)
-                        $stEst->execute([$pid, $dt, -$q, 0, $q, 'Brinde: '.$cl]);
+            if (!empty($in['id'])) {
+                // UPDATE: apenas atualiza itens e estoque_ajustes (venda ja atualizada acima)
+                $st = $db->prepare('INSERT INTO venda_itens (venda_id, produto_id, produto_nome, qtd, preco_unit) VALUES (?,?,?,?,?)');
+                foreach ($price as [$pid, $q, $p]) {
+                    try {
+                        $st->execute([$vid, $pid, $names[$pid], $q, $p]);
+                    } catch (PDOException $e) {
+                        $db->rollBack();
+                        out(['erro' => 'Erro ao inserir item: ' . $e->getMessage()], 500);
                     }
                 }
+                // Registra no estoque_ajustes as colunas de pedido/brinde para rastreamento de baixa
+                if ($t === 'pedido' || $t === 'brinde') {
+                    $stEst = $db->prepare('INSERT INTO estoque_ajustes (produto_id, data_ajuste, qtd, qtd_pedido, qtd_brinde, motivo) VALUES (?,?,?,?,?,?)');
+                    foreach ($need as $pid => $q) {
+                        if ($t === 'pedido') {
+                            $stEst->execute([$pid, $dt, 0, $q, 0, 'Pedido pendente: '.$cl]);
+                        } else {
+                            $stEst->execute([$pid, $dt, -$q, 0, $q, 'Brinde: '.$cl]);
+                        }
+                    }
+                }
+                // Para brindes: dar baixa no estoque imediatamente (como venda)
+                // Para pedidos: nao dar baixa agora (sao entregues depois)
+                if ($t === 'venda' || $t === 'brinde') {
+                    $total = 0.0; foreach ($price as [, $q, $p]) $total += (float) $q * (float) $p;
+                    $db->prepare("INSERT INTO kpi_vendas_dia (data, valor_vendas, qtd_vendas) VALUES (?, ?, 1)
+                        ON DUPLICATE KEY UPDATE valor_vendas = valor_vendas + ?, qtd_vendas = qtd_vendas + 1")
+                        ->execute([$dt, $total, $total]);
+                }
+                $db->commit();
+                out(['id' => $vid]);
+            } else {
+                $db->prepare('INSERT INTO vendas (tipo, cliente_id, cliente, data_operacao, obs, forma_pagamento, data_entrega) VALUES (?,?,?,?,?,?,?)')->execute([$t, $cid ?: null, $cl, $dt, s($in['obs'] ?? '', 255), $fp, $t === 'pedido' ? $de : null]);
+                $vid = (int) $db->lastInsertId();
+                $st = $db->prepare('INSERT INTO venda_itens (venda_id, produto_id, produto_nome, qtd, preco_unit) VALUES (?,?,?,?,?)');
+                foreach ($price as [$pid, $q, $p]) {
+                    try {
+                        $st->execute([$vid, $pid, $names[$pid], $q, $p]);
+                    } catch (PDOException $e) {
+                        $db->rollBack();
+                        out(['erro' => 'Erro ao inserir item: ' . $e->getMessage()], 500);
+                    }
+                }
+                // Registra no estoque_ajustes as colunas de pedido/brinde para rastreamento de baixa
+                if ($t === 'pedido' || $t === 'brinde') {
+                    $stEst = $db->prepare('INSERT INTO estoque_ajustes (produto_id, data_ajuste, qtd, qtd_pedido, qtd_brinde, motivo) VALUES (?,?,?,?,?,?)');
+                    foreach ($need as $pid => $q) {
+                        if ($t === 'pedido') {
+                            $stEst->execute([$pid, $dt, 0, $q, 0, 'Pedido pendente: '.$cl]);
+                        } else {
+                            $stEst->execute([$pid, $dt, -$q, 0, $q, 'Brinde: '.$cl]);
+                        }
+                    }
+                }
+                // Para brindes: dar baixa no estoque imediatamente (como venda)
+                // Para pedidos: nao dar baixa agora (sao entregues depois)
+                if ($t === 'venda' || $t === 'brinde') {
+                    $total = 0.0; foreach ($price as [, $q, $p]) $total += (float) $q * (float) $p;
+                    $db->prepare("INSERT INTO kpi_vendas_dia (data, valor_vendas, qtd_vendas) VALUES (?, ?, 1)
+                        ON DUPLICATE KEY UPDATE valor_vendas = valor_vendas + ?, qtd_vendas = qtd_vendas + 1")
+                        ->execute([$dt, $total, $total]);
+                }
+                $db->commit();
+                out(['id' => $vid]);
             }
-            // Para brindes: dar baixa no estoque imediatamente (como venda)
-            // Para pedidos: nao dar baixa agora (sao entregues depois)
-            if ($t === 'venda' || $t === 'brinde') {
-                $total = 0.0; foreach ($price as [, $q, $p]) $total += (float) $q * (float) $p;
-                $db->prepare("INSERT INTO kpi_vendas_dia (data, valor_vendas, qtd_vendas) VALUES (?, ?, 1)
-                    ON DUPLICATE KEY UPDATE valor_vendas = valor_vendas + ?, qtd_vendas = qtd_vendas + 1")
-                    ->execute([$dt, $total, $total]);
-            }
-            $db->commit();
-            out(['id' => $vid]);
         } catch (PDOException $e) {
             $db->rollBack();
             out(['erro' => 'Erro ao gravar venda: ' . $e->getMessage()], 500);

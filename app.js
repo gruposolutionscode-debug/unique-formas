@@ -355,7 +355,7 @@ function vendas(){
   <p class="hint" id="vsum"></p>
   <div class="wrap"><table class="rt" id="vtab"><tr><th>Data</th><th>Nº</th><th>Situação</th><th>Cliente</th><th>Itens</th><th>Total</th><th>Ações</th></tr>
   ${S.vendas.map(v=>`<tr><td>${fmtD(v.dt)}</td><td class="c">#${vnum(v)}</td><td class="c">${tag(v)}</td><td class="l"><b>${esc(v.cl)}</b></td><td class="l" style="white-space:normal;min-width:220px">${v.it.map(i=>i.q+'× '+esc(i.n)).join('; ')}</td><td><b>${brl(vtot(v))}</b></td>
-  <td class="c" style="white-space:normal"><button class="sm" data-pdf="${v.id}">PDF</button>${v.t=='consignacao'&&v.st=='ativa'?`<button class="sm" data-vop="converter" data-vid="${v.id}">Virou venda</button><button class="sm" data-vop="devolver" data-vid="${v.id}">Devolver</button>`:''}${v.t=='pedido'&&v.st=='ativa'?`<button class="sm" data-vop="converter" data-vid="${v.id}">Virou venda</button><button class="sm" data-vop="devolver" data-vid="${v.id}">Devolver</button>`:''}${v.t=='brinde'&&v.st=='ativa'?`<button class="sm" data-vop="devolver" data-vid="${v.id}">Devolver</button>`:''}<button class="sm" data-vop="excluir" data-vid="${v.id}">Excluir</button></td></tr>`).join('')}</table></div>`:'<p class="hint">Nenhuma venda, pedido ou brinde registrado ainda.</p>'}</div>`;
+  <td class="c" style="white-space:normal"><button class="sm" data-pdf="${v.id}">PDF</button>${v.t=='consignacao'&&v.st=='ativa'?`<button class="sm" data-vop="converter" data-vid="${v.id}">Virou venda</button><button class="sm" data-vop="devolver" data-vid="${v.id}">Devolver</button>`:''}${v.t=='pedido'&&v.st=='ativa'?`<button class="sm" data-vop="converter" data-vid="${v.id}">Virou venda</button><button class="sm" data-vop="devolver" data-vid="${v.id}">Devolver</button><button class="sm" data-vop="editar" data-vid="${v.id}">Editar</button>`:''}${v.t=='brinde'&&v.st=='ativa'?`<button class="sm" data-vop="devolver" data-vid="${v.id}">Devolver</button>`:''}<button class="sm" data-vop="excluir" data-vid="${v.id}">Excluir</button></td></tr>`).join('')}</table></div>`:'<p class="hint">Nenhuma venda, pedido ou brinde registrado ainda.</p>'}</div>`;
 }
 function buscaVC(v){
   const el=document.getElementById('vrescl');if(!el)return;
@@ -658,6 +658,13 @@ function openRetModal(vid){
 }
 function closeRet(){const m=document.getElementById('modal');m.style.display='none';m.innerHTML='';RET={vid:0,itens:[]};}
 document.addEventListener('keydown',e=>{if(e.key=='Escape'&&RET.vid){closeRet();render();return}});
+// ---- Editar pedido ----
+function editarPedido(vid){
+  const v=S.vendas.find(x=>x.id==vid);if(!v||v.t!=='pedido'||v.st!=='ativa')return;
+  V={t:'pedido',id:v.id,cid:v.cid||0,cl:v.cl,dt:v.dt,obs:v.obs||'',de:v.de||'',it:v.it.map(i=>({pid:i.pid,n:i.n,q:i.q,p:i.p,kit:i.kit||false})),pid:'',pn:'',q:''};
+  render();
+  document.querySelector('[data-vt="pedido"]').click();
+}
 // ---- Modal: excluir venda/consignacao com motivo ----
 let SELV={vid:0};
 function openDelSaleModal(vid){
@@ -885,12 +892,19 @@ document.addEventListener('click',async e=>{
     if(V.t==='venda'&&!V.fp)return notify('Informe a forma de pagamento.');
     if(V.t==='pedido'&&!V.de)return notify('Informe a data/hora de entrega.');
     for(const it of V.it){const p=S.prod.find(x=>x.id==it.pid);if(!(it.q>0))return notify('Quantidade inválida em "'+it.n+'".');if(p&&!it.kit&&it.q>disp(p))return notify(`Estoque insuficiente de "${it.n}" (disponível: ${disp(p)}).`)}
-    try{const r=await api('venda',{t:V.t,cid:V.cid,cl:V.cl.trim(),dt:V.dt,obs:V.obs,fp:V.fp||'',de:V.de||'',it:V.it});okSale=r.id;V={t:V.t,cid:0,cl:'',dt:hoje(),obs:'',fp:'',de:'',it:[],pid:'',pn:'',q:''};await carregar()}
-    catch(x){if(x.message!='login')notify(x.message)}return}
+    try{
+      if(V.id){
+        const r=await api('venda',{id:V.id,t:V.t,cid:V.cid,cl:V.cl.trim(),dt:V.dt,obs:V.obs,fp:V.fp||'',de:V.de||'',it:V.it});
+        okSale=r.id;V={t:V.t,cid:0,cl:'',dt:hoje(),obs:'',fp:'',de:'',it:[],pid:'',pn:'',q:'',id:0};await carregar()
+      } else {
+        const r=await api('venda',{t:V.t,cid:V.cid,cl:V.cl.trim(),dt:V.dt,obs:V.obs,fp:V.fp||'',de:V.de||'',it:V.it});okSale=r.id;V={t:V.t,cid:0,cl:'',dt:hoje(),obs:'',fp:'',de:'',it:[],pid:'',pn:'',q:'',id:0};await carregar()
+      }
+    }catch(x){if(x.message!='login')notify(x.message)}return}
   if(d.vop){
     if(d.vop==='converter'){openConvModal(+d.vid);return}
     if(d.vop==='devolver'){openRetModal(+d.vid);return}
     if(d.vop==='excluir'){openDelSaleModal(+d.vid);return}
+    if(d.vop==='editar'){editarPedido(+d.vid);return}
     const m={converter_parcial:'Converter itens selecionados em venda?',devolver_parcial:'Devolver itens selecionados ao estoque?',venda_excluir:'Excluir este registro? O motivo ficarÃ¡ no histÃ³rico.'}[d.vop];
     if(!confirm(m))return;
     try{await api('venda_op',{id:+d.vid,op:d.vop});okSale=0;await carregar()}catch(x){if(x.message!='login')notify(x.message)}return}
