@@ -1,6 +1,6 @@
 const API='api.php';
 let S={cfg:{ed:7,dd:15,tx:0,ma:50,mm:30,em:0},fil:[],prod:[],vendas:[],aj:[],cli:[],ex:[],hev:[],vok:true,sel:0,sp:'',sq:0},tab='painel';
-let F={q:'',a:'',b:''},keep=-1;
+let F={q:''},keep=-1;
 let FP={tipo:'hoje',a:'',b:''};
 let sortCol=null, sortDir='asc';
 let tema=localStorage.getItem('tema')||(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
@@ -169,15 +169,12 @@ function produtos(){
   return `<div class="card"><h2>Produtos</h2><p class="hint">Cada linha é uma produção (lote) e cada produto tem um código único. Use <b>+ Novo produto</b> para cadastrar, <b>+ Novo lote</b> para outra produção do mesmo produto (mantém o código) e <b>Alterar</b> para corrigir um lote. Tudo é salvo no banco ao clicar em Salvar.</p>
   <p><button class="b" id="add">+ Novo produto</button></p>
   <div class="fbar"><div class="fq"><label>Buscar por produto ou código<input id="fq" type="search" placeholder="Ex.: vaso, chaveiro, P0003..." value="${esc(F.q)}" autocomplete="off"></label></div>
-  <label>Impressão de<input id="fd1" type="date" value="${esc(F.a)}"></label>
-  <label>até<input id="fd2" type="date" value="${esc(F.b)}"></label>
   <button class="g" id="fclr">Limpar filtros</button><span id="fcount" class="hint"></span></div>
   <div class="ptb"><div></div><div class="hs" id="hsTop"><div id="hsIn"></div></div><div class="vs" id="vsLeft"><div id="vsIn"></div></div>
-  <div class="wrap pt"><table class="rt pt"><tr><th>Ações</th><th class="sortable" data-col="dt">Data de impressão${sortCol==='dt'?dirIcon:''}</th><th class="sortable" data-col="cod">Código${sortCol==='cod'?dirIcon:''}</th><th class="sortable" data-col="tipo">Tipo${sortCol==='tipo'?dirIcon:''}</th><th class="sortable" data-col="n">Produto${sortCol==='n'?dirIcon:''}</th>
+  <div class="wrap pt"><table class="rt pt"><tr><th>Ações</th><th class="sortable" data-col="cod">Código${sortCol==='cod'?dirIcon:''}</th><th class="sortable" data-col="tipo">Tipo${sortCol==='tipo'?dirIcon:''}</th><th class="sortable" data-col="n">Produto${sortCol==='n'?dirIcon:''}</th>
   <th class="sortable" data-col="c.tot">Custo bandeja${sortCol==='c.tot'?dirIcon:''}</th><th class="sortable" data-col="c.un">Custo/un${sortCol==='c.un'?dirIcon:''}</th><th class="sortable" data-col="c.lu">Lucro/un${sortCol==='c.lu'?dirIcon:''}</th><th class="sortable" data-col="c.mg">Margem${sortCol==='c.mg'?dirIcon:''}</th><th class="sortable" data-col="c.lh">Lucro/hora${sortCol==='c.lh'?dirIcon:''}</th><th class="sortable" data-col="c.sug">Preço sugerido${sortCol==='c.sug'?dirIcon:''}</th><th class="sortable" data-col="disp">Disponível${sortCol==='disp'?dirIcon:''}</th><th class="sortable" data-col="c.st">Status${sortCol==='c.st'?dirIcon:''}</th><th>Alterar / Excluir</th></tr>
   ${prodList.map(({p,c},i)=>{const dispVal=disp(p);return `<tr>
   <td style="white-space:nowrap"><button class="sm" title="Nova produção (lote) deste mesmo produto, mantendo o código" data-clone="${i}">+ Novo lote</button></td>
-  <td class="c">${p.dt?fmtD(p.dt):'-'}</td>
   <td class="c"><b>${esc(p.cod)}</b></td>
   <td class="c"><span class="st ${p.tipo==='composto'?'ATENÇÃO':'OK'}">${p.tipo==='composto'?'Composto':'Simples'}</span></td>
   <td class="l" data-full="${esc(p.n)}"><b class="pn">${esc(p.n)||'(sem nome)'}</b></td>
@@ -213,12 +210,11 @@ function applyFilter(){
   rows.forEach((tr,i)=>{
     const p=S.prod[i];if(!p)return;
     let ok=terms.every(t=>norm(p.n+' '+p.cod).includes(t));
-    if(ok&&(F.a||F.b))ok=!!p.dt&&(!F.a||p.dt>=F.a)&&(!F.b||p.dt<=F.b);
     if(i===keep)ok=true;
     tr.style.display=ok?'':'none';if(ok)n++;
   });
   const c=document.getElementById('fcount');if(!c)return;
-  const on=terms.length||F.a||F.b;
+  const on=terms.length;
   c.textContent=on?(n?`Mostrando ${n} de ${rows.length}`:'Nenhum produto encontrado'):`${rows.length} produtos`;
   c.style.color=on&&!n?'#b71c1c':'';
 }
@@ -243,7 +239,7 @@ function openPF(mode,i){
   <p class="hint" style="margin:-4px 0 10px">${PF.cod?`Código <b>${esc(PF.cod)}</b>${PF.lot?` · Lote <b>${PF.lot}</b>`:''}${mode=='lot'?' · será criado um novo lote deste produto':''}${mode=='edit'?' · alterar o nome renomeia todos os lotes deste código':''}`:'O código do produto é gerado automaticamente ao salvar.'}</p>
   <div class="pfg">${f('n','Produto * (sempre em maiúsculas)',`maxlength="150" style="text-transform:uppercase${lock?';background:#eee':''}" ${lock?'readonly':''}`,'wide')}
   <div style="grid-column:1/-1;font-size:12px;color:#555;display:flex;align-items:center;gap:10px;margin:6px 0 4px 0"><span style="width:70px;display:block;font-weight:600">Tipo do produto</span><span style="display:flex;align-items:center;gap:4px"><input name="pf_tipo" data-pf="tipo" type="radio" value="simples" ${d.tipo!=='composto'?'checked':''}> Simples</span><span style="display:flex;align-items:center;gap:4px;margin-left:14px"><input name="pf_tipo" data-pf="tipo" type="radio" value="composto" ${d.tipo==='composto'?'checked':''} ${lock?'disabled':''}> Composto</span></div>
-  ${f('dt','Data de impressão','type="date"')}<label>Filamento<span class="sbar" style="display:block;margin:0"><input data-pff="f" id="pffil" value="${fselTxt}" placeholder="Digite o filamento..." autocomplete="off"><div id="pffilres" class="sres"></div></span><input type="hidden" data-pf="f" value="${esc(d.f)}"></label>
+  <label>Filamento<span class="sbar" style="display:block;margin:0"><input data-pff="f" id="pffil" value="${fselTxt}" placeholder="Digite o filamento..." autocomplete="off"><div id="pffilres" class="sres"></div></span><input type="hidden" data-pf="f" value="${esc(d.f)}"></label>
   ${lock?'':`<div id="pfcomp" style="display:${d.tipo==='composto'?'block':'none'};margin:4px 0;padding:5px 7px;border:1px dashed #f57c00;border-radius:4px;background:#fff3e0"><div style="font-size:11px;color:#555;display:block;margin-bottom:2px">Componentes (selecione produtos já cadastrados)</div><div id="pfcomplist"></div><div class="fbar" style="margin-top:3px;gap:5px"><div class="fq" style="flex:1 1 200px;position:relative"><label style="font-size:11px">Componente<input data-pfc="n" type="search" placeholder="Buscar..." autocomplete="off" style="font-size:12px"></label><div id="pfcompres" class="sres"></div></div><label style="font-size:11px">Qtd<input data-pfc="q" type="number" min="1" step="1" value="1" style="width:60px;font-size:12px"></label><button class="b" id="pfaddcomp" style="padding:4px 9px;font-size:12px">+ Adicionar</button></div><div style="font-size:11px;color:#555;display:block;margin-top:4px">Custo adicional de montagem/acabamento (R$)<input data-pf="ca" type="number" step="any" min="0" value="${esc(d.ca||0)}" placeholder="0" style="width:90px;font-size:12px"></div><div style="font-size:11px;color:#555;display:block;margin-top:4px">Tipo de baixa ao vender<span style="font-weight:normal;margin-left:6px;display:flex;flex-direction:column;gap:6px"><span style="display:flex;align-items:center;gap:6px"><input name="pf_tb" data-pf="tb" type="radio" value="kit_virtual" ${d.tb!=='montagem'?'checked':''}> Kit virtual</span><span style="display:flex;align-items:center;gap:6px"><input name="pf_tb" data-pf="tb" type="radio" value="montagem" ${d.tb==='montagem'?'checked':''}> Com montagem</span></span></div></div>`}${f('q','Qtd por bandeja *','type="number" step="1" min="1"')}${f('g','Gramas gastas (bandeja)',nx)}
   ${f('h','Tempo (horas)',nx)}${f('o','Outros custos/un (R$)',nx)}
   ${f('v','Preço de venda/un (R$)',nx)}<span></span>
@@ -918,7 +914,7 @@ document.addEventListener('click',async e=>{
   if(t.id=='imp')document.getElementById('file').click();
 });
 document.addEventListener('input',e=>{
-  const t=e.target,k={fq:'q',fd1:'a',fd2:'b'}[t.id];
+  const t=e.target,k={fq:'q'}[t.id];
   if(k){F[k]=t.value;keep=-1;applyFilter()}
   if(t.id=='sbusca')buscaSim(t.value);
   const ek={efq:'q',efs:'st',efa:'a',efb:'b'}[t.id];if(ek){E[ek]=t.value;renderEst()}
