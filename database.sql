@@ -66,7 +66,6 @@ CREATE TABLE IF NOT EXISTS vendas (
   obs VARCHAR(255) NOT NULL DEFAULT '',
   forma_pagamento VARCHAR(60) NOT NULL DEFAULT '',
   data_entrega DATETIME NULL,
-  pedido_origem_id INT UNSIGNED NULL,
   criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY idx_vcliente (cliente),
   KEY idx_vdata (data_operacao),
