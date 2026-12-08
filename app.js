@@ -1011,7 +1011,7 @@ async function carregarPermissoes(nivel){
   document.getElementById('pmSalvar').onclick=async function(){
     const sel=document.getElementById('pmNivel').value;const lista=[];
     document.querySelectorAll('#pmWrap input[data-pm]').forEach(cb=>{lista.push({modulo:cb.dataset.pm,[cb.dataset.op]:cb.checked?1:0});});
-    try{api('permissoes',{op:'salvar',nivel_id:+sel,permissoes:lista}).then(async()=>{notify('Permissões salvas.','sucesso');await carregarPermissoes(+sel);}).catch(x=>notify(x.message));}catch(e){}
+    try{await api('permissoes',{op:'salvar',nivel_id:+sel,permissoes:lista});notify('Permissões salvas.','sucesso');await carregarPermissoes(+sel);}catch(x){notify(x.message||'Erro ao salvar permissões');}
   };
 }
 
