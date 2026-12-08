@@ -413,11 +413,11 @@ function pdfVenda(v){
   const R=(x,yy,w,h,col)=>{c+=`${cs(col)} ${x} ${yy} ${w} ${h} re f\n`};
   const L=(x1,yy,x2,col='0.8 G')=>{c+=`${col} 0.6 w ${x1} ${yy} m ${x2} ${yy} l S\n`};
   const np=()=>{if(c)pages.push(c);c='';y=792;};
-  const cons=v.t=='consignacao',titulo=cons?'COMPROVANTE DE CONSIGNAÇÃO':'COMPROVANTE DE VENDA';
+  const tipoTitulo={venda:'COMPROVANTE DE VENDA',consignacao:'COMPROVANTE DE CONSIGNAÇÃO',pedido:'COMPROVANTE DE PEDIDO',brinde:'COMPROVANTE DE BRINDE'},titulo=tipoTitulo[v.t]||'COMPROVANTE DE VENDA';
   np();R(0,772,595,70,'0.12');R(0,768,595,4,OR);
   T(40,797,'UNIQUE FORMAS',20,1,'1');T(555,799,titulo,11,1,'1','r');T(555,783,'Nº '+vnum(v),10,0,'1','r');
   y=740;T(40,y,'Cliente:',11,1);T(92,y,fit(v.cl,330,11),11);T(555,y,'Data: '+fmtD(v.dt),11,1,'0','r');const cc=S.cli.find(x=>x.id==v.cid);if(cc&&(cc.tel||cc.em||cc.end)){y-=16;T(40,y,fit([cc.tel,cc.em,cc.end].filter(Boolean).join('  ·  '),515,9),9,0,'0.35')}
-  y-=18;T(40,y,'Situação:',11,1);T(98,y,v.st=='devolvida'?'Consignação devolvida':cons?'Em consignação (sujeita a acerto ou devolução)':'Venda concluída',11);
+  y-=18;T(40,y,'Situação:',11,1);T(98,y,v.st=='devolvida'?'Devolvida':v.t=='pedido'?'Pedido aguardando entrega':v.t=='brinde'?'Brinde entregue':cons?'Em consignação (sujeita a acerto ou devolução)':'Venda concluída',11);
   if(v.obs){y-=18;T(40,y,'Obs.:',11,1);T(75,y,fit(v.obs,480,11),11)}
   y-=30;
   const head=()=>{R(40,y-6,515,22,OR);T(48,y,'Produto',10,1,'1');T(390,y,'Qtd',10,1,'1','r');T(470,y,'Preço un.',10,1,'1','r');T(548,y,'Subtotal',10,1,'1','r');y-=26};
@@ -445,7 +445,8 @@ function pdfVenda(v){
   out+=`xref\n0 ${n+1}\n0000000000 65535 f \n`+Array.from({length:n},(_,i)=>String(off[i+1]).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${n+1} /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF`;
   const bytes=new Uint8Array(out.length);for(let i=0;i<out.length;i++)bytes[i]=out.charCodeAt(i)&255;
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
-  a.download=(cons?'consignacao_':'venda_')+vnum(v)+'_'+(norm(v.cl).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'cliente')+'.pdf';
+  const tipoArq={venda:'venda',consignacao:'consignacao',pedido:'pedido',brinde:'brinde'},tArq=tipoArq[v.t]||'venda';
+  a.download=(tArq)+'_'+vnum(v)+'_'+(norm(v.cl).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'cliente')+'.pdf';
   document.body.appendChild(a);a.click();a.remove();
 }
 const fmtD=d=>d?d.split('-').reverse().join('/'):'';
@@ -618,13 +619,14 @@ function closeFilModal(){const m=document.getElementById('modal');m.style.displa
 let CONV={vid:0,itens:[]};
 function vnumStr(id){return String(id).padStart(4,'0')}
 function openConvModal(vid){
-  const v=S.vendas.find(x=>x.id==vid);if(!v||v.t!=='consignacao'||v.st!=='ativa')return;
+  const v=S.vendas.find(x=>x.id==vid);if(!v||!(v.t==='consignacao'||v.t==='pedido')||v.st!=='ativa')return;
   CONV.vid=vid;CONV.itens=v.it.map(i=>({id:i.id,pid:i.pid,n:i.n,q:i.q,sel:false,qtd:i.q,p:i.p||0}));
   const m=document.getElementById('modal');
   let rows=CONV.itens.map((it,k)=>`<tr style="font-size:12px"><td class="c" style="padding:2px 4px;width:70px"><label style="display:flex;align-items:center;justify-content:center;gap:4px;margin:0"><input type="checkbox" data-cs="${k}" style="width:14px;height:14px"></label></td><td style="padding:2px 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left"><span title="${esc(it.n)}">${esc(it.n)}</span><span style="color:#777;font-size:11px"> ${it.q}×</span></td><td class="c" style="padding:2px 4px;width:120px"><input type="number" min="1" step="1" data-cq="${k}" value="${it.qtd}" disabled style="width:70px;font-size:12px;padding:1px 3px"></td></tr>`).join('');
   const fpAtivas=S.fp.filter(x=>x.a);
+  const tipoLabel=v.t==='pedido'?'pedido':'consignação';
   const fpHtml=fpAtivas.length?`<div class="fbar" style="margin-top:8px"><div class="fq"><label>Forma de pagamento <span style="color:#b71c1c">*</span><label class="hint" style="font-weight:400;font-size:11px">apenas vendas</label></label><select id="convfp"><option value="">Selecione a forma de pagamento</option>${fpAtivas.map(x=>`<option value="${esc(x.n)}">${esc(x.n)}</option>`).join('')}</select></div></div>`:'<p class="hint" style="margin-top:8px">Cadastre formas de pagamento em Configurações antes de converter.</p>';
-  m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:820px;width:96vw;max-height:none;overflow:visible;padding:10px"><h2 style="border-color:#f57c00;margin:0 0 6px 0;font-size:15px">Converter itens da consignação #${vnumStr(vid)} em venda</h2>
+  m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:820px;width:96vw;max-height:none;overflow:visible;padding:10px"><h2 style="border-color:#f57c00;margin:0 0 6px 0;font-size:15px">Converter itens do ${tipoLabel} #${vnumStr(vid)} em venda</h2>
   <p style="font-size:12px;color:#555;margin:0 0 8px 0">Marque os itens e ajuste a quantidade. Somente os selecionados serão transformados em venda.</p>
   <table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="border-bottom:2px solid #f57c00"><th style="text-align:center;padding:4px 4px;font-size:12px;width:70px">Selecionar</th><th style="text-align:left;padding:4px 4px;font-size:12px">Produto</th><th style="text-align:center;padding:4px 4px;font-size:12px;width:120px">Qtd a converter</th></tr></thead><tbody>${rows}</tbody></table>${fpHtml}
   <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="g" id="ccancel" style="padding:6px 14px;font-size:13px">Cancelar</button><button class="b" id="csave" disabled style="padding:6px 16px;font-size:13px">Converter selecionados</button></div></div>`;
@@ -647,11 +649,13 @@ document.addEventListener('keydown',e=>{if(e.key=='Escape'&&CONV.vid){closeConv(
 // ---- Modal: devolver consignacao (parcial) ----
 let RET={vid:0,itens:[]};
 function openRetModal(vid){
-  const v=S.vendas.find(x=>x.id==vid);if(!v||v.t!=='consignacao'||v.st!=='ativa')return;
+  const v=S.vendas.find(x=>x.id==vid);if(!v||!(v.t==='consignacao'||v.t==='pedido'||v.t==='brinde')||v.st!=='ativa')return;
   RET.vid=vid;RET.itens=v.it.map(i=>({id:i.id,pid:i.pid,n:i.n,q:i.q,qtd:i.q,p:i.p||0,sel:false}));
   const m=document.getElementById('modal');
   let rows=RET.itens.map((it,k)=>`<tr style="font-size:12px"><td class="c" style="padding:2px 4px;width:70px"><label style="display:flex;align-items:center;justify-content:center;gap:4px;margin:0"><input type="checkbox" data-rs="${k}" style="width:14px;height:14px"></label></td><td style="padding:2px 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left"><span title="${esc(it.n)}">${esc(it.n)}</span><span style="color:#777;font-size:11px"> ${it.q}×</span></td><td class="c" style="padding:2px 4px;width:110px"><input type="number" min="1" step="1" data-rq="${k}" value="${it.qtd}" max="${it.q}" style="width:70px;font-size:12px;padding:1px 3px"></td></tr>`).join('');
-  m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:820px;width:96vw;max-height:none;overflow:visible;padding:10px"><h2 style="border-color:#f57c00;margin:0 0 6px 0;font-size:15px">Devolver itens da consignação #${vnumStr(vid)} ao estoque</h2>
+  const tipoLabel=v.t==='pedido'?'pedido':v.t==='brinde'?'brinde':'consignação';
+  const tipoVerb=v.t==='pedido'?'devolver ao estoque (cancelar pedido)':v.t==='brinde'?'devolver ao estoque':'devolver ao estoque';
+  m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:820px;width:96vw;max-height:none;overflow:visible;padding:10px"><h2 style="border-color:#f57c00;margin:0 0 6px 0;font-size:15px">Devolver itens do ${tipoLabel} #${vnumStr(vid)} ${tipoVerb}</h2>
   <p style="font-size:12px;color:#555;margin:0 0 8px 0">Marque os itens e ajuste a quantidade. Somente os selecionados serão devolvidos ao estoque.</p>
   <table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="border-bottom:2px solid #f57c00"><th style="text-align:center;padding:4px 4px;font-size:12px;width:70px">Selecionar</th><th style="text-align:left;padding:4px 4px;font-size:12px">Produto</th><th style="text-align:center;padding:4px 4px;font-size:12px;width:110px">Qtd a devolver</th></tr></thead><tbody>${rows}</tbody></table>
   <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="g" id="rcancel" style="padding:6px 14px;font-size:13px">Cancelar</button><button class="b" id="rsave" disabled style="padding:6px 16px;font-size:13px">Devolver selecionados</button></div></div>`;

@@ -490,8 +490,11 @@ try {
         if (in_array($op, ['converter','converter_parcial','devolver','devolver_parcial'])) {
             $st = $db->prepare('SELECT tipo,status FROM vendas WHERE id=?'); $st->execute([$id]);
             $cur = $st->fetch();
-            if (!$cur) out(['erro' => 'Venda/consignação/pedido não encontrada.'], 404);
-            if (!in_array($cur['tipo'], ['consignacao','pedido']) || $cur['status'] !== 'ativa') out(['erro' => 'Operação só permite consignações ou pedidos ativos.'], 409);
+            if (!$cur) out(['erro' => 'Venda/consignação/pedido/brinde não encontrada.'], 404);
+            $tiposConvert = ['consignacao','pedido'];
+            $tiposDevolver = ['consignacao','pedido','brinde'];
+            $tiposPermitidos = in_array($op, ['devolver','devolver_parcial']) ? $tiposDevolver : $tiposConvert;
+            if (!in_array($cur['tipo'], $tiposPermitidos) || $cur['status'] !== 'ativa') out(['erro' => 'Operação só permite consignações, pedidos ou brindes ativos.'], 409);
         }
         if ($op === 'excluir') {
             $db->prepare('DELETE FROM vendas WHERE id=?')->execute([$id]);
