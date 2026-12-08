@@ -637,8 +637,8 @@ try {
         }
         $db->commit(); out(['ok' => 1]);
     case 'reset': // zera todos os cadastros (menos configuracao). Exige confirm=1 e senha.
-        if (($in['confirm'] ?? '') != '1') out(['erro' => 'Informe confirm=1 para zerar o banco.'], 422);
-        if ($in['senha'] ?? '' !== '1nf0Unir') out(['erro' => 'Senha de segurança incorreta.'], 403);
+        if (($in['confirm'] ?? '') != '1') out(['erro' => 'Informe confirm=1 para zerar o banco.', 'debug' => ['in' => $in, 'post' => $_POST, 'raw' => substr($raw ?? '', 0, 200)]], 422);
+        if ($in['senha'] ?? '' !== '1nf0Unir') out(['erro' => 'Senha de segurança incorreta.', 'debug' => ['in' => $in, 'post' => $_POST, 'raw' => substr($raw ?? '', 0, 200)]], 403);
         $db->exec('SET FOREIGN_KEY_CHECKS=0');
         $db->exec('DELETE FROM venda_itens');
         $db->exec('DELETE FROM vendas');
