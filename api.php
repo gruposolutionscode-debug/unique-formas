@@ -379,6 +379,19 @@ try {
                     out(['erro' => 'Erro ao inserir item: ' . $e->getMessage()], 500);
                 }
             }
+            // Registra no estoque_ajustes as colunas de pedido/brinde para rastreamento de baixa
+            if ($t === 'pedido' || $t === 'brinde') {
+                $stEst = $db->prepare('INSERT INTO estoque_ajustes (produto_id, data_ajuste, qtd, qtd_pedido, qtd_brinde, motivo) VALUES (?,?,?,?,?,?)');
+                foreach ($need as $pid => $q) {
+                    if ($t === 'pedido') {
+                        // Pedido nao baixa estoque fisico agora (entrega depois), mas registra a qtd pedida
+                        $stEst->execute([$pid, $dt, 0, $q, 0, 'Pedido pendente: '.$cl]);
+                    } else {
+                        // Brinde baixa estoque imediatamente (como venda)
+                        $stEst->execute([$pid, $dt, -$q, 0, $q, 'Brinde: '.$cl]);
+                    }
+                }
+            }
             // Para brindes: dar baixa no estoque imediatamente (como venda)
             // Para pedidos: nao dar baixa agora (sao entregues depois)
             if ($t === 'venda' || $t === 'brinde') {
