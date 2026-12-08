@@ -413,7 +413,7 @@ function pdfVenda(v){
   const R=(x,yy,w,h,col)=>{c+=`${cs(col)} ${x} ${yy} ${w} ${h} re f\n`};
   const L=(x1,yy,x2,col='0.8 G')=>{c+=`${col} 0.6 w ${x1} ${yy} m ${x2} ${yy} l S\n`};
   const np=()=>{if(c)pages.push(c);c='';y=792;};
-  const tipoTitulo={venda:'COMPROVANTE DE VENDA',consignacao:'COMPROVANTE DE CONSIGNAÇÃO',pedido:'COMPROVANTE DE PEDIDO',brinde:'COMPROVANTE DE BRINDE'},titulo=tipoTitulo[v.t]||'COMPROVANTE DE VENDA';
+  const cons=v.t==='consignacao',tipoTitulo={venda:'COMPROVANTE DE VENDA',consignacao:'COMPROVANTE DE CONSIGNAÇÃO',pedido:'COMPROVANTE DE PEDIDO',brinde:'COMPROVANTE DE BRINDE'},titulo=tipoTitulo[v.t]||'COMPROVANTE DE VENDA';
   np();R(0,772,595,70,'0.12');R(0,768,595,4,OR);
   T(40,797,'UNIQUE FORMAS',20,1,'1');T(555,799,titulo,11,1,'1','r');T(555,783,'Nº '+vnum(v),10,0,'1','r');
   y=740;T(40,y,'Cliente:',11,1);T(92,y,fit(v.cl,330,11),11);T(555,y,'Data: '+fmtD(v.dt),11,1,'0','r');const cc=S.cli.find(x=>x.id==v.cid);if(cc&&(cc.tel||cc.em||cc.end)){y-=16;T(40,y,fit([cc.tel,cc.em,cc.end].filter(Boolean).join('  ·  '),515,9),9,0,'0.35')}
