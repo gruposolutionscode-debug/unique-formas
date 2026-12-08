@@ -5,8 +5,15 @@ let FP={tipo:'hoje',a:'',b:''};
 let sortCol=null, sortDir='asc';
 let tema=localStorage.getItem('tema')||(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
 async function api(a,body){
-  const r=await fetch(API+'?a='+a,{method:body?'POST':'GET',credentials:'same-origin',headers:{'X-Requested-With':'fetch','Content-Type':'application/x-www-form-urlencoded'},body:body?new URLSearchParams(body).toString():undefined});
+  let r=await fetch(API+'?a='+a,{method:body?'POST':'GET',credentials:'same-origin',headers:{'X-Requested-With':'fetch','Content-Type':'application/x-www-form-urlencoded'},body:body?new URLSearchParams(body).toString():undefined});
   let d={};try{d=await r.json()}catch(e){}
+  // Fallback: se POST for rejeitado (403) pelo servidor, tenta via GET com os
+  // mesmos parametros na query string. Ajuda em hosts que bloqueiam POST a PHP.
+  if (r.status === 403 && body) {
+    const qs = new URLSearchParams(body).toString();
+    r = await fetch(API + '?a=' + a + '&' + qs, {method:'GET',credentials:'same-origin',headers:{'X-Requested-With':'fetch'}});
+    d = {}; try { d = await r.json() } catch(e) {}
+  }
   if(r.status==401&&a!='login'){showLogin();throw new Error('login')}
   if(!r.ok)throw new Error(d.erro||('Erro '+r.status));
   return d;
