@@ -942,7 +942,7 @@ function abrirUsuarioModal(id){
   };
 }
 async function carregarUsuarios(){
-  try{const d=await api('usuarios',{op:'listar',q:usuQ,nivel_id:usuNivel,ativo:usuAtivo,pagina:usuPagina});S.usuarios=d.data||[];}catch(e){S.usuarios=[];}
+  try{const d=await api('usuarios',{op:'listar',q:usuQ,nivel_id:usuNivel,ativo:usuAtivo,pagina:usuPagina});S.usuarios=d.data||[];}catch(e){S.usuarios=[];notify(e.message||'Não foi possível carregar usuários','erro');}
 }
 function excluirUsuario(id){
   const u=(S.usuarios||[]).find(x=>x.id==id);if(!u)return;
