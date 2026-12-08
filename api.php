@@ -478,8 +478,8 @@ try {
                 if ($iiq > $curItensMap[$iiid]['q']) { $db->rollBack(); out(['erro' => 'Quantidade excede o disponível na consignação para o item #'.$iiid.'.'], 409); }
                 if (!$newVenda) {
                     $st = $db->prepare('SELECT cliente_id,cliente,data_operacao,obs FROM vendas WHERE id=?'); $st->execute([$id]); $cv = $st->fetch();
-                    $db->prepare('INSERT INTO vendas (tipo,status,cliente_id,cliente,data_operacao,obs) VALUES (\'venda\',\'ativa\',?,?,?,?)')
-                        ->execute([$cv['cliente_id'], $cv['cliente'], $cv['data_operacao'], $cv['obs']]);
+                    $db->prepare('INSERT INTO vendas (tipo,status,cliente_id,cliente,data_operacao,obs,forma_pagamento) VALUES (\'venda\',\'ativa\',?,?,?,?,?)')
+                        ->execute([$cv['cliente_id'], $cv['cliente'], $cv['data_operacao'], $cv['obs'], $in['forma_pagamento'] ?? '']);
                     $newVenda = (int) $db->lastInsertId();
                 }
                 $si = $db->prepare('INSERT INTO venda_itens (venda_id,produto_id,produto_nome,qtd,preco_unit) SELECT ?,produto_id,produto_nome,?,preco_unit FROM venda_itens WHERE id='.$iiid);
