@@ -1222,6 +1222,70 @@ try {
             }
             out(['erro' => 'Informe o token ou o id do consignado.'], 422);
         }
+        if ($op === 'atualizar_venda_cliente') {
+            // Chamado pela pagina externa do cliente: valida apenas o token, nao exige sessao de admin.
+            $token = s($in['token'] ?? '', 64);
+            $itens = $in['itens'] ?? [];
+            if ($token === '') out(['erro' => 'Token invalido.'], 401);
+            if (!is_array($itens) || count($itens) === 0) out(['erro' => 'Informe ao menos um item.'], 422);
+            $st = $db->prepare('SELECT id, numero FROM consignados WHERE token=? AND status="ativo"'); $st->execute([$token]);
+            $c = $st->fetch();
+            if (!$c) out(['erro' => 'Consignado não encontrado ou inativo.'], 404);
+            $consId = (int) $c['id'];
+            $db->beginTransaction();
+            $totalValor = 0.0; $totalQtd = 0; $confirmouAlgo = false;
+            $stVer = $db->prepare('SELECT id, qtd_entregue, qtd_vendida, preco_unit FROM consignado_itens WHERE id=? AND consignado_id=? FOR UPDATE');
+            $stIns = $db->prepare('INSERT INTO consignado_vendas (consignado_id, consignado_item_id, qtd_vendida, valor, data_hora, ip) VALUES (?,?,?,?,CURRENT_TIMESTAMP,?)');
+            $stUpd = $db->prepare('UPDATE consignado_itens SET qtd_vendida=qtd_vendida+? WHERE id=? AND consignado_id=?');
+            $ip = $_SERVER['REMOTE_ADDR'] ?? '';
+            foreach ($itens as $it) {
+                $itemId = (int) ($it['id'] ?? 0);
+                $q = (int) n($it['q'] ?? 0, 1000000);
+                if (!$itemId || $q <= 0) continue;
+                $stVer->execute([$itemId, $consId]); $row = $stVer->fetch();
+                if (!$row) continue;
+                $qtdEntregue = (int) $row['qtd_entregue']; $qtdVendida = (int) $row['qtd_vendida'];
+                $qtdRestante = $qtdEntregue - $qtdVendida;
+                if ($q > $qtdRestante) { $db->rollBack(); out(['erro' => 'Quantidade excede o disponível para o item #' . $itemId . ' (restante: ' . $qtdRestante . ').'], 409); }
+                $pu = (float) $row['preco_unit'];
+                $stIns->execute([$consId, $itemId, $q, (float) $q * $pu, $ip]);
+                $stUpd->execute([$q, $itemId, $consId]);
+                $totalValor += (float) $q * $pu;
+                $totalQtd += $q;
+                $confirmouAlgo = true;
+            }
+            if (!$confirmouAlgo) { $db->rollBack(); out(['erro' => 'Nenhum item válido para venda.'], 422); }
+            $db->prepare('UPDATE consignados SET valor_vendido = valor_vendido + ? WHERE id=?')->execute([$totalValor, $consId]);
+            $db->prepare('INSERT INTO consignado_notificacoes (consignado_id, tipo, lida) VALUES (?, \'nova_venda\', 0)')->execute([$consId]);
+            // Se todos os itens foram totalmente vendidos, marca como concluido
+            $stCheck = $db->prepare('SELECT COUNT(*) AS pend FROM consignado_itens WHERE consignado_id=? AND qtd_vendida < qtd_entregue');
+            $stCheck->execute([$consId]);
+            if ((int) $stCheck->fetchColumn() === 0) {
+                $db->prepare('UPDATE consignados SET status=\'concluido\' WHERE id=?')->execute([$consId]);
+            }
+            $db->commit();
+            registrarLog($db, null, 'consignado_venda_cliente', 'Cliente confirmou venda no consignado ' . $c['numero']);
+            out(['ok' => 1, 'valor_total_vendido' => $totalValor, 'qtd_total_vendida' => $totalQtd]);
+        }
+        if ($op === 'notificacoes') {
+            requirePerm($db, 'consignados', 'ver');
+            $st = $db->prepare('SELECT n.id, n.consignado_id, c.numero, n.tipo, n.lida, n.data_criacao FROM consignado_notificacoes n JOIN consignados c ON c.id=n.consignado_id ORDER BY n.data_criacao DESC, n.id DESC');
+            $st->execute();
+            $data = [];
+            foreach ($st->fetchAll() as $r) {
+                $data[] = ['id' => (int) $r['id'], 'consignado_id' => (int) $r['consignado_id'], 'numero' => $r['numero'],
+                    'tipo' => $r['tipo'], 'lida' => (int) $r['lida'],
+                    'data_criacao' => substr((string) $r['data_criacao'], 0, 16)];
+            }
+            out(['ok' => 1, 'notificacoes' => $data]);
+        }
+        if ($op === 'marcar_lida') {
+            requirePerm($db, 'consignados', 'editar');
+            $id = (int) ($in['id'] ?? 0);
+            if ($id <= 0) out(['erro' => 'Informe o id da notificação.'], 422);
+            $db->prepare('UPDATE consignado_notificacoes SET lida=1 WHERE id=?')->execute([$id]);
+            out(['ok' => 1]);
+        }
         out(['erro' => 'Operação desconhecida.'], 400);
     default:
         out(['erro' => 'Ação desconhecida'], 404);
