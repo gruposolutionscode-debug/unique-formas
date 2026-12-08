@@ -674,7 +674,30 @@ function openDelSaleModal(vid){
   };
 }
 function closeDelSale(){const m=document.getElementById('modal');m.style.display='none';m.innerHTML='';SELV={vid:0};}
-document.addEventListener('keydown',e=>{if(e.key=='Escape'&&SELV.vid){closeDelSale();render();return}});
+
+// ---- Modal: zerar banco de dados ----
+let DBR={step:0};
+function closeReset(){const m=document.getElementById('modal');m.style.display='none';m.innerHTML='';DBR={step:0};}
+function openResetModal(){
+  const m=document.getElementById('modal');
+  m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:520px;width:92vw;padding:16px;border:2px solid #b71c1c;border-radius:8px;background:#ffebee"><div style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><span style="font-size:24px">⚠️</span><h2 style="margin:0;font-size:16px;color:#b71c1c">Zerar banco de dados</h2></div><p style="font-size:13px;color:#1f1f1f;margin:0 0 14px 0">Isso vai APAGAR TODOS os cadastros (produtos, clientes, vendas, estoque, ajustes e excluídos). As configurações são mantidas. <b>Não tem desfazer.</b></p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="g" id="rback" style="padding:6px 16px;font-size:13px">Cancelar</button><button class="b" id="rsave" style="background:#b71c1c;padding:6px 16px;font-size:13px">Sim, zerar banco</button></div></div>`;
+  m.style.display='flex';
+  document.getElementById('rback').onclick=()=>{closeReset();render();};
+  document.getElementById('rsave').onclick=()=>{renderResetSenha();};
+}
+function renderResetSenha(){
+  const m=document.getElementById('modal');
+  m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:520px;width:92vw;padding:16px;border:2px solid #b71c1c;border-radius:8px;background:#ffebee"><div style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><span style="font-size:24px">🔒</span><h2 style="margin:0;font-size:16px;color:#b71c1c">Confirme a senha</h2></div><p style="font-size:13px;color:#1f1f1f;margin:0 0 14px 0">Informe a senha de administração para prosseguir com a exclusão total dos dados.</p><label style="display:block;font-size:12px;color:#555;margin-bottom:4px">Senha (oculta)</label><input type="password" id="rpw" value="" style="width:100%;font-size:13px;padding:6px 8px;border:1px solid #bbb;border-radius:4px"><p id="rerr" style="color:#b71c1c;font-size:12px;min-height:16px;margin:8px 0 0 0"></p><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="g" id="rvoltar" style="padding:6px 16px;font-size:13px">Voltar</button><button class="b" id="rsenha" style="background:#b71c1c;padding:6px 16px;font-size:13px">Confirmar exclusão</button></div></div>`;
+  m.style.display='flex';
+  document.getElementById('rvoltar').onclick=()=>{openResetModal();};
+  document.getElementById('rsenha').onclick=async()=>{
+    const senha=document.getElementById('rpw').value;
+    if(!senha){document.getElementById('rerr').textContent='Informe a senha.';document.getElementById('rpw').focus();return;}
+    try{await api('reset',{confirm:1,senha});closeReset();okSale=0;await carregar();notify('Banco zerado. Todos os cadastros foram apagados.','sucesso')}catch(x){if(x.message!='login')document.getElementById('rerr').textContent=x.message;document.getElementById('rpw').focus();}
+  };
+  const inp=document.getElementById('rpw');inp.focus();inp.oninput=function(){document.getElementById('rerr').textContent='';};
+}
+document.addEventListener('keydown',e=>{if(e.key=='Escape'&&DBR.step){closeReset();render();return}});
 // ---- Modal: montagem de produto composto ----
 let MON={pid:0,q:0,dt:'',m:''};
 function openMontarModal(i){
@@ -877,12 +900,7 @@ document.addEventListener('click',async e=>{
     const n=document.getElementById('fpn').value.trim();
     if(!n)return notify('Informe o nome da forma de pagamento.');
     try{await api('fp',{n});document.getElementById('fpn').value='';await carregar();notify('Forma de pagamento salva.','sucesso')}catch(x){if(x.message!='login')notify(x.message)}return}
-  if(t.id=='dbreset'){
-    const senha=prompt('Informe a senha de segurança para zerar o banco:');
-    if(!senha||senha!=='1nf0Unir')return notify('Senha incorreta. Operação cancelada.');
-    if(!confirm('TEM CERTEZA? Isso vai APAGAR TODOS os cadastros (produtos, clientes, vendas, estoque, ajustes, excluídos). As configurações são mantidas. Não tem desfazer.'))return;
-    if(!confirm('Confirme: apagar tudo e começar do zero?'))return;
-    try{await api('reset',{confirm:1,senha});await carregar();notify('Banco zerado. Todos os cadastros foram apagados.','sucesso')}catch(x){if(x.message!='login')notify(x.message)}return}
+  if(t.id=='dbreset'){openResetModal();return}
   if(d.fpdel!==undefined){
     if(!confirm('Excluir esta forma de pagamento? Vendas já registradas continuam com ela.'))return;
     try{await api('fp',{op:'excluir',id:+d.fpdel});await carregar();notify('Forma de pagamento excluída.','sucesso')}catch(x){if(x.message!='login')notify(x.message)}return}
