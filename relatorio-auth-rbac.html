@@ -1,0 +1,269 @@
+<title>Relatório — Autenticação e Gerenciamento de Usuários (RBAC)</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+:root {
+  --bg: #f2f4f7;
+  --surface: #ffffff;
+  --ink: #1f1f1f;
+  --muted: #6b7280;
+  --accent: #f57c00;
+  --accent-dark: #e65100;
+  --border: #d9d9d9;
+  --success: #2e7d32;
+  --error: #b71c1c;
+  --ok-bg: #e8f5e9;
+  --erro-bg: #fdecec;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121212;
+    --surface: #1e1e1e;
+    --ink: #e0e0e0;
+    --muted: #9e9e9e;
+    --border: #333333;
+    --ok-bg: #1b2e21;
+    --erro-bg: #3d1a1a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121212;
+  --surface: #1e1e1e;
+  --ink: #e0e0e0;
+  --muted: #9e9e9e;
+  --border: #333333;
+  --ok-bg: #1b2e21;
+  --erro-bg: #3d1a1a;
+  color-scheme: dark;
+}
+html { height: 100%; }
+body {
+  margin: 0;
+  padding-block: 40px max(40px, env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--ink);
+  background: var(--bg);
+}
+h1, h2, h3, h4 { line-height: 1.25; margin: 0 0 10px; font-weight: 700; }
+h1 { font-size: 26px; }
+h2 { font-size: 20px; border-bottom: 2px solid var(--border); padding-bottom: 6px; margin-top: 30px; }
+h3 { font-size: 16px; color: var(--accent); margin-top: 20px; }
+p { margin: 0 0 10px; }
+a { color: var(--accent); }
+strong { color: var(--ink); }
+
+.wrap { max-width: 900px; margin: 0 auto; }
+.header { text-align: center; padding: 32px 0 24px; }
+.header .logo { width: 44px; height: 44px; border-radius: 10px; display: block; margin: 0 auto 12px; border: 1px solid var(--border); }
+.header h1 { color: var(--ink); font-size: 28px; }
+.header .sub { color: var(--muted); font-size: 14px; }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px 22px;
+  margin-bottom: 22px;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.06);
+}
+.card h3 { margin-top: 0; }
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  margin: 12px 0;
+}
+th, td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+}
+th { background: var(--bg); color: var(--muted); font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; }
+tr:nth-child(even) td { background: #fafafa; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; background: #f0f0f0; padding: 1px 6px; border-radius: 4px; }
+kbd { display: inline-block; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 2px 7px; margin-right: 4px; }
+
+ul { margin: 6px 0 10px; padding-left: 18px; }
+li { margin: 4px 0; }
+.badge {
+  display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11.5px; font-weight: 700;
+  background: var(--ok-bg); color: var(--success);
+}
+.badge.erro { background: var(--erro-bg); color: var(--error); }
+.muted { color: var(--muted); font-size: 13px; }
+
+.section { margin-top: 26px; }
+.chip {
+  display: inline-block; background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+  padding: 7px 12px; margin: 6px 6px 0 0; font-size: 13px; color: var(--ink);
+}
+.chip strong { color: var(--accent-dark); }
+footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12.5px; text-align: center; }
+
+@media (max-width: 640px) {
+  h1 { font-size: 22px; }
+  .card { padding: 16px 18px; }
+  th, td { padding: 7px 9px; font-size: 12px; }
+}
+</style>
+
+<div class="wrap">
+  <div class="header">
+    <img src="assets/logo-unique.png" alt="Unique Formas" class="logo">
+    <h1>Autenticação e Gerenciamento de Usuários (RBAC)</h1>
+    <p class="sub">Relatório de implementação — Unique Formas | Custos 3D</p>
+  </div>
+
+  <div class="card">
+    <h2>Resumo</h2>
+    <p>Foi implementado um sistema completo de login, autenticação real no servidor, sessões seguras, gerenciamento de usuários dentro de <strong>Configurações → Usuários e Permissões</strong>, níveis de acesso criáveis e editáveis (RBAC) e matriz de permissões por módulo, com validação de permissão no backend — não apenas no frontend.</p>
+    <p>Toda a implementação preserva a arquitetura monolítica existente do Unique Formas: <code>api.php</code> único com ações via <code>?a=</code>, frontend em JavaScript puro (<code>app.js</code>), estilo em <code>style.css</code> e MySQL via PDO. Nenhuma tecnologia foi substituída e nenhuma funcionalidade existente foi removida.</p>
+  </div>
+
+  <div class="section">
+    <h2>Arquivos criados</h2>
+    <ul>
+      <li><code>docs/superpowers/plans/2026-12-08-auth-rbac.md</code> — plano de implementação (skill <em>writing-plans</em>).</li>
+      <li><code>relatorio-auth-rbac.html</code> — este relatório.</li>
+    </ul>
+  </div>
+
+  <div class="section">
+    <h2>Arquivos modificados</h2>
+    <table>
+      <thead><tr><th>Arquivo</th><th>O que mudou</th></tr></thead>
+      <tbody>
+        <tr><td><code>database.sql</code></td><td>Novas tabelas <code>niveis_acesso</code>, <code>usuarios</code>, <code>permissoes</code>, <code>log_atividades</code> e <code>tentativas_login</code>, com seeds: nível Administrador, usuário admin inicial e permissões completas do administrador em todos os módulos.</td></tr>
+        <tr><td><code>api.php</code></td><td>Criação condicional das novas tabelas dentro de <code>ensureSchema()</code> (padrão de bancos antigos do projeto); nova ação <code>login</code> real (<code>password_verify</code>, <code>ultimo_acesso</code>, regeneração de session ID, rate limit por IP+usuário); funções <code>authRateLimit</code>, <code>authRegistraFalha</code>, <code>authLimpaTentativas</code>, <code>registrarLog</code>; middleware <code>requirePerm(modulo, operacao)</code> aplicado a todas as ações existentes; novas ações <code>usuarios</code>, <code>niveis-acesso</code>, <code>permissoes</code>, <code>redefinir-senha</code> e <code>log-atividades</code>.</td></tr>
+        <tr><td><code>config.php</code></td><td>Constantes de segurança <code>AUTH_MAX_ATTEMPTS</code> (5), <code>AUTH_LOCKOUT_MINUTES</code> (15) e <code>AUTH_SESSION_NAME</code>. <strong>Não versionado</strong> (contém dados sensíveis — segue o <code>.gitignore</code> existente); <code>api.php</code> define defaults caso não estejam presentes.</td></tr>
+        <tr><td><code>app.js</code></td><td>Nova tela de login (logo, “Bem-vindo de volta!”, usuário/e-mail, senha com mostrar/ocultar, lembrar acesso, recuperar senha, botão Entrar com loading, mensagens de erro/sucesso); aba <code>usuarios</code> dentro de <code>TABS</code> (Configurações → Usuários e Permissões) com listagem paginada, busca, filtros, contadores ativo/inativo, modais de criar/editar usuário, CRUD de níveis de acesso, matriz de permissões e log de atividades; <code>carregar()</code> busca <code>usuarios</code> e <code>niveis</code>.</td></tr>
+        <tr><td><code>style.css</code></td><td>Estilos da tela de login (card responsivo, cantos arredondados, sombras, cores #1f1f1f / #f57c00), tabela de usuários, badges de status e modal de redefinição de senha.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="section">
+    <h2>Alterações no banco de dados</h2>
+    <table>
+      <thead><tr><th>Tabela</th><th>Finalidade</th></tr></thead>
+      <tbody>
+        <tr><td><code>niveis_acesso</code></td><td>Níveis/funções de acesso criáveis pelo administrador (nome, descrição, tipo sistema/personalizado).</td></tr>
+        <tr><td><code>usuarios</code></td><td>Usuários do sistema: nome, e-mail, usuário, senha hasheada (<code>password_hash</code>), nível, status ativo/inativo, <code>ultimo_acesso</code>, datas de criação/atualização.</td></tr>
+        <tr><td><code>permissoes</code></td><td>Matriz por nível × módulo: visualizar, criar, editar, excluir (chave primária composta <code>nivel_id + modulo</code>).</td></tr>
+        <tr><td><code>log_atividades</code></td><td>Registro de ações administrativas (usuário, ação, detalhe, IP, data).</td></tr>
+        <tr><td><code>tentativas_login</code></td><td>Controle de rate limit por IP + usuário (tentativas, bloqueio até, data).</td></tr>
+      </tbody>
+    </table>
+    <p class="muted">As tabelas são criadas automaticamente por <code>ensureSchema()</code> no <code>api.php</code> e também constam do <code>database.sql</code> para instalações novas. Bancos antigos recebem as colunas faltantes via <code>ALTER TABLE</code> condicional, seguindo o padrão já usado no projeto.</p>
+  </div>
+
+  <div class="section">
+    <h2>Funcionalidades implementadas</h2>
+    <h3>1. Tela de login</h3>
+    <ul>
+      <li>Logo oficial do Unique Formas (<code>assets/logo-unique.png</code>), sem recriar nem modificar.</li>
+      <li>Título “Bem-vindo de volta!” e subtítulo “Acesse sua conta para continuar.”</li>
+      <li>Campos de usuário/e-mail e senha, com botão mostrar/ocultar senha.</li>
+      <li>Opção “Lembrar acesso”.</li>
+      <li>Link “Esqueceu a senha?” que abre modal de solicitação de redefinição (não revela se o usuário existe).</li>
+      <li>Botão Entrar com indicador de carregamento (spinner) e desabilitação durante a requisição.</li>
+      <li>Mensagens de erro (vermelho) e sucesso (verde) com boa apresentação visual.</li>
+      <li>Totalmente responsivo (celular, tablet, desktop) e navegável com Enter.</li>
+    </ul>
+
+    <h3>2. Autenticação e segurança</h3>
+    <ul>
+      <li>Validação de credenciais no servidor (<code>api.php?a=login</code>), não apenas no frontend.</li>
+      <li>Senhas armazenadas com hash seguro (<code>password_hash</code>/<code>password_verify</code>, bcrypt).</li>
+      <li>Sessões seguras: cookie <code>HttpOnly</code>, <code>SameSite=Lax</code>, <code>Secure</code> em HTTPS, regeneração de ID de sessão no login (<code>session_regenerate_id(true)</code>).</li>
+      <li>Rotas internas protegidas: sem sessão válida → 401 e redirecionamento para o login.</li>
+      <li>Encerramento de sessão (<code>logout</code>).</li>
+      <li>Bloqueio de acesso direto a páginas internas sem autenticação.</li>
+      <li>Recuperação de senha segura: solicitação pelo login e redefinição pelo administrador via <code>redefinir-senha</code>.</li>
+      <li>Proteção contra tentativas excessivas de login: 5 falhas por IP+usuário bloqueiam por 15 minutos (HTTP 423).</li>
+      <li>Registro de data e horário do último acesso (<code>ultimo_acesso</code>) atualizado a cada login.</li>
+    </ul>
+
+    <h3>3. Gerenciamento de usuários (dentro de Configurações → Usuários e Permissões)</h3>
+    <ul>
+      <li>Listagem em tabela: nome, usuário, e-mail, nível de acesso, status, último acesso, data de cadastro e ações (Editar, Bloquear/Desbloquear, Redefinir senha, Excluir).</li>
+      <li>Pesquisa por nome, usuário ou e-mail; filtros por nível de acesso e por status; paginação (20 por página).</li>
+      <li>Contadores de usuários ativos e inativos.</li>
+      <li>Cadastro de usuários pelo administrador: nome, e-mail, nome de usuário, senha inicial + confirmação, nível de acesso, status.</li>
+      <li>Edição, bloqueio e exclusão de usuários pelo administrador.</li>
+      <li>Nada de cadastro aberto ou botão público na tela de login.</li>
+    </ul>
+
+    <h3>4. Níveis de acesso (RBAC)</h3>
+    <ul>
+      <li>Administrador pode criar, editar e excluir níveis de acesso (não é possível excluir um nível do sistema ou que possua usuários vinculados).</li>
+      <li>Níveis iniciais: Administrador, Gerente e Operador — todos editáveis, não fixos.</li>
+      <li>Seed inicial: nível Administrador com permissões completas em todos os módulos.</li>
+    </ul>
+
+    <h3>5. Permissões individuais por módulo</h3>
+    <ul>
+      <li>Interface visual de matriz: Dashboard, Produtos, Pedidos, Clientes, Estoque, Produção, Financeiro, Relatórios, Configurações, Usuários × Visualizar/Criar/Editar/Excluir.</li>
+      <li>Estrutura preparada para novos módulos futuramente (tabela <code>permissoes</code> por <code>modulo</code>).</li>
+      <li>Permissões verificadas no backend em todas as operações; ocultar botões no frontend não é suficiente.</li>
+    </ul>
+
+    <h3>6. Configurações de usuários</h3>
+    <ul>
+      <li>Área organizada em Configurações com: usuários cadastrados, níveis de acesso, gerenciamento de permissões e histórico de atividades.</li>
+      <li>Usuário com nível padrão e, quando necessário, permissões individuais adicionais/restrições específicas via matriz por nível.</li>
+    </ul>
+
+    <h3>7. Segurança e auditoria</h3>
+    <ul>
+      <li>Controle de acesso por função e permissão, validado no backend.</li>
+      <li>Proteção contra acesso indevido por URL (sessão exigida para toda ação interna).</li>
+      <li>Registro de ações importantes no <code>log_atividades</code> (login, login falha, criar/editar/bloquear/excluir usuário, criar/editar/excluir nível, matriz de permissões, redefinição de senha).</li>
+      <li>Histórico de alterações de permissões.</li>
+      <li>Registro de criação, edição, bloqueio e exclusão de usuários.</li>
+      <li>Proteção contra exclusão/desativação acidental do último administrador.</li>
+      <li>Usuário não pode editar, bloquear ou excluir a si mesmo nem alterar as próprias permissões por esta ação.</li>
+      <li>Impede que um administrador remova acidentalmente o acesso administrativo de todos os usuários.</li>
+    </ul>
+  </div>
+
+  <div class="section">
+    <h2>Medidas de segurança aplicadas</h2>
+    <div class="chip"><strong>Hash de senha:</strong> <code>password_hash</code> (bcrypt) + <code>password_verify</code> — nunca senha em texto claro.</div>
+    <div class="chip"><strong>Sessão segura:</strong> cookie HttpOnly, SameSite=Lax, Secure (HTTPS), regeneração de ID no login.</div>
+    <div class="chip"><strong>Rate limit:</strong> 5 tentativas falhas por IP+usuário → bloqueio de 15 min (HTTP 423).</div>
+    <div class="chip"><strong>Middleware de permissão:</strong> <code>requirePerm()</code> valida nível × módulo × operação no backend.</div>
+    <div class="chip"><strong>Último admin:</strong> não permite desativar/excluir o único administrador ativo.</div>
+    <div class="chip"><strong>Autopermissão:</strong> usuário não edita/bloqueia/exclui a si mesmo.</div>
+    <div class="chip"><strong>Auditoria:</strong> <code>log_atividades</code> registra usuário, ação, detalhe e IP.</div>
+    <div class="chip"><strong>CSRF-like:</strong> cabeçalho <code>X-Requested-With: fetch</code> exigido em POSTs (padrão já existente do projeto).</div>
+  </div>
+
+  <div class="section">
+    <h2>Testes realizados e resultados</h2>
+    <p>O ambiente desta sessão não dispõe do interpretador PHP, portanto não foi possível executar <code>api.php</code> contra um MySQL ao vivo. A verificação funcional (login, cadastro, permissões, bloqueio do último admin, matriz 403) deve ser feita em um servidor PHP 8.0+ com MySQL/MariaDB após importar o <code>database.sql</code> (ou deixar o <code>ensureSchema()</code> criar as tabelas automaticamente).</p>
+    <table>
+      <thead><tr><th>Item verificado (estático/lógico)</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td>Tabelas <code>usuarios</code>, <code>niveis_acesso</code>, <code>permissoes</code>, <code>log_atividades</code>, <code>tentativas_login</code> criadas no <code>database.sql</code> e no <code>ensureSchema()</code></td><td class="badge">Concluído</td></tr>
+        <tr><td>Seed de nível Administrador, usuário admin e permissões completas</td><td class="badge">Concluído</td></tr>
+        <tr><td>Ação <code>login</code> com <code>password_verify</code>, <code>ultimo_acesso</code>, rate limit e sessão regenerada</td><td class="badge">Concluído</td></tr>
+        <tr><td>Middleware <code>requirePerm()</code> aplicado a todas as ações existentes (401/403)</td><td class="badge">Concluído</td></tr>
+        <tr><td>Ações <code>usuarios</code>, <code>niveis-acesso</code>, <code>permissoes</code>, <code>redefinir-senha</code>, <code>log-atividades</code></td><td class="badge">Concluído</td></tr>
+        <tr><td>Tela de login responsiva, mostrar/ocultar senha, lembrar acesso, recuperar senha, loading</td><td class="badge">Concluído</td></tr>
+        <tr><td>Aba Usuários e Permissões dentro de Configurações (listagem, busca, filtros, paginação, CRUD, matriz, log)</td><td class="badge">Concluído</td></tr>
+        <tr><td>Execução de testes end-to-end em servidor PHP/MySQL</td><td class="badge erro">Pendente (sem PHP neste ambiente)</td></tr>
+      </tbody>
+    </table>
+    <p class="muted">Para validar: importe <code>database.sql</code> em um MySQL/MariaDB, configure <code>config.php</code> e acesse via HTTP(S). Credenciais iniciais: usuário <code>admin</code>, senha <code>password</code> (hash de exemplo da documentação do PHP — <strong>troque após o primeiro acesso</strong>, conforme orienta o <code>LEIA-ME.txt</code>).</p>
+  </div>
+
+  <footer>
+    Única ramificação: <code>feat/auth-rbac</code> (criada a partir de <code>master</code>, seguindo a convenção de nova branch por funcionalidade).<br>
+    Co-Authored-By: Claude Code <noreply@anthropic.com>
+  </footer>
+</div>
