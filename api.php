@@ -1002,7 +1002,9 @@ try {
         if (!$st->fetch()) out(['erro' => 'Nível de acesso inválido.'], 422);
         if ($op === 'listar') {
             $data = [];
-            foreach ($db->query('SELECT modulo, ver, criar, editar, excluir FROM permissoes WHERE nivel_id=? ORDER BY modulo') as $r) {
+            $st = $db->prepare('SELECT modulo, ver, criar, editar, excluir FROM permissoes WHERE nivel_id=? ORDER BY modulo');
+            $st->execute([$nivel]);
+            foreach ($st->fetchAll() as $r) {
                 $data[] = ['modulo' => $r['modulo'], 'ver' => (int) $r['ver'], 'criar' => (int) $r['criar'], 'editar' => (int) $r['editar'], 'excluir' => (int) $r['excluir']];
             }
             out(['ok' => 1, 'data' => $data]);
