@@ -14,6 +14,7 @@ $raw = @file_get_contents('php://input');
 if ($raw !== false && $raw !== '') {
     $decoded = json_decode($raw, true);
     if (is_array($decoded)) $in = $decoded;
+    else parse_str($raw, $in); // aplicação/x-www-form-urlencoded
 }
 // Fallback para $_POST quando o corpo nao chega como JSON (ex.: alguns servidores
 // nao expõem php://input com Content-Type application/json)
