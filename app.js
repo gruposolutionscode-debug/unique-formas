@@ -592,7 +592,7 @@ function openFilModal(){
   document.getElementById('filq').oninput=function(){FIL.q=this.value;FIL.page=0;openFilModal();};
   document.getElementById('filprev').onclick=()=>{if(FIL.page>0){FIL.page--;openFilModal();}};
   document.getElementById('filnext').onclick=()=>{if(start+FIL_PAGE<fil.length){FIL.page++;openFilModal();}};
-  document.getElementById('filadd').onclick=()=>{S.fil.push({n:'',p:0});FIL.page=Math.ceil(fil.length/FIL_PAGE)-1;if(FIL.page<0)FIL.page=0;openFilModal();persist('fil');};
+  document.getElementById('filadd').onclick=()=>{S.fil.push({n:'',p:0});FIL.page=Math.ceil(fil.length/FIL_PAGE)-1;if(FIL.page<0)FIL.page=0;openFilModal();persist('fil');setTimeout(()=>{const inp=document.querySelector(`[data-p="fil.${S.fil.length-1}.n"]`);if(inp){inp.focus();inp.select();}},100);};
   m.querySelectorAll('[data-delfil]').forEach(b=>{
     b.onclick=function(){const idx=+this.dataset.delfil;if(confirm(`Excluir o filamento "${S.fil[idx].n||'(sem nome)'}"?`)){S.fil.splice(idx,1);if(FIL.page*FIL_PAGE>=S.fil.length&&FIL.page>0)FIL.page--;openFilModal();persist('fil');}};
   });
