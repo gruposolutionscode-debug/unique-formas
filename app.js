@@ -1222,7 +1222,7 @@ function openQrModal(numero,token){
   const m=document.getElementById('modal');
   m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:420px;width:92vw;padding:16px;text-align:center"><h2 style="margin:0 0 10px 0;font-size:15px">QR Code - ${esc(numero)}</h2>
   <div id="qrcode" style="margin:10px auto"></div>
-  <p style="font-size:12px;color:#666;margin:0 0 10px">Link: <span style="word-break:break-all">consignado_cliente.php?token=${esc(token)}</span></p>
+  <p style="font-size:12px;color:#666;margin:0 0 10px">Link: <span style="word-break:break-all">${window.location.origin}/consignado_cliente.php?token=${esc(token)}</span></p>
   <div style="display:flex;justify-content:flex-end"><button class="g" id="cqclose" style="padding:6px 16px">Fechar</button></div></div>`;
   m.style.display='flex';
   document.getElementById('cqclose').onclick=()=>{m.style.display='none';m.innerHTML='';render();};
@@ -1230,10 +1230,10 @@ function openQrModal(numero,token){
   if(!window.QRCode){
     const s=document.createElement('script');
     s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
-    s.onload=()=>new QRCode(document.getElementById('qrcode'),{text:'consignado_cliente.php?token='+token,width:220,height:220,colorDark:'#000000',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.H});
+    s.onload=()=>new QRCode(document.getElementById('qrcode'),{text:window.location.origin+'/consignado_cliente.php?token='+token,width:220,height:220,colorDark:'#000000',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.H});
     document.head.appendChild(s);
   }else{
-    new QRCode(document.getElementById('qrcode'),{text:'consignado_cliente.php?token='+token,width:220,height:220,colorDark:'#000000',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.H});
+    new QRCode(document.getElementById('qrcode'),{text:window.location.origin+'/consignado_cliente.php?token='+token,width:220,height:220,colorDark:'#000000',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.H});
   }
 }
 async function carregar(){const loading=document.getElementById('loading');if(loading)loading.classList.add('visible');try{const d=await api('load');S.cfg=d.cfg;if(!S.cfg.em && S.cfg.ed)S.cfg.em=S.cfg.ed*30;S.fil=d.fil;S.prod=d.prod.sort((a,b)=>b.id-a.id);S.vendas=d.vendas||[];S.aj=d.aj||[];S.cli=d.cli||[];S.ex=d.ex||[];S.hev=d.hev||[];S.kpiVendas=d.kpiVendas||[];S.fp=d.fp||[];S.vok=d.vok!==false;S.usuarios=[];S.niveis=[];await carregarConsignados();const cc=S.cli.find(x=>x.id==V.cid);if(V.cid&&!cc)V.cid=0;else if(cc)V.cl=cc.n;render()}finally{if(loading)loading.classList.remove('visible');}}
