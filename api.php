@@ -352,26 +352,30 @@ try {
         }
         if ($cl === '' || !$dt || (!$need && !$kitDeps)) out(['erro' => 'Informe cliente, data e ao menos um item.'], 422);
         // Edicao de venda existente (apenas pedidos e brindes ativos)
-        if (!empty($in['id'])) {
+        $isEdit = !empty($in['id']);
+        if ($isEdit) {
             $vid = (int) $in['id'];
             $st = $db->prepare('SELECT tipo,status FROM vendas WHERE id=?'); $st->execute([$vid]); $cv = $st->fetch();
             if (!$cv) out(['erro' => 'Venda/pedido/brinde não encontrada.'], 404);
             if (!in_array($cv['tipo'], ['pedido','brinde']) || $cv['status'] !== 'ativa') out(['erro' => 'Somente pedidos ou brindes ativos podem ser editados.'], 409);
-            // Reverter estoque_ajustes anterior para esse pedido/brinde
-            $db->prepare('DELETE FROM estoque_ajustes WHERE produto_id IN (SELECT produto_id FROM venda_itens WHERE venda_id=?) AND motivo LIKE ? AND data_ajuste=?')->execute([$vid, ($cv['tipo']==='pedido'?'Pedido pendente:%':'Brinde:%'), $dt]);
+            $db->beginTransaction();
+            // Reverter estoque_ajustes anterior (por venda_id e motivo, nao por data)
+            $db->prepare('DELETE FROM estoque_ajustes WHERE produto_id IN (SELECT produto_id FROM venda_itens WHERE venda_id=?) AND motivo LIKE ?')->execute([$vid, ($cv['tipo']==='pedido'?'Pedido pendente:%':'Brinde:%')]);
             $db->prepare('DELETE FROM venda_itens WHERE venda_id=?')->execute([$vid]);
             $db->prepare('UPDATE vendas SET tipo=?,cliente_id=?,cliente=?,data_operacao=?,obs=?,forma_pagamento=?,data_entrega=? WHERE id=? AND tipo IN (\'pedido\',\'brinde\') AND status=\'ativa\'')
                 ->execute([$t,$cid ?: null,$cl,$dt,s($in['obs'] ?? '',255),$fp,$t === 'pedido' ? $de : null,$vid]);
         } else {
             $db->beginTransaction();
+            $vid = 0;
         }
         try {
             if ($cid <= 0) $cid = getCliId($db, $cl);
             $names = [];
             foreach ($need as $pid => $q) {
                 $info = loteInfo($db, $pid);
-                if (!$info) { if (!empty($in['id'])) { out(['erro' => 'Lote não encontrado. Recarregue a página.'], 422); } $db->rollBack(); out(['erro' => 'Lote não encontrado. Recarregue a página.'], 422); }
-                if ($q > $info['disp']) { if (!empty($in['id'])) { out(['erro' => 'Estoque insuficiente de "' . $info['nome'] . '" neste lote (disponível: ' . max(0, $info['disp']) . ').'], 409); } $db->rollBack(); out(['erro' => 'Estoque insuficiente de "' . $info['nome'] . '" neste lote (disponível: ' . max(0, $info['disp']) . ').'], 409); }
+                if (!$info) { $db->rollBack(); out(['erro' => 'Lote não encontrado. Recarregue a página.'], 422); }
+                // Para pedidos nao baixa estoque fisico, entao nao bloqueia por disponibilidade
+                if ($t !== 'pedido' && $q > $info['disp']) { $db->rollBack(); out(['erro' => 'Estoque insuficiente de "' . $info['nome'] . '" neste lote (disponível: ' . max(0, $info['disp']) . ').'], 409); }
                 $names[$pid] = $info['nome'];
             }
             // Para pedidos e brindes, nao exige forma de pagamento
