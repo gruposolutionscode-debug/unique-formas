@@ -1481,6 +1481,13 @@ table.usuarios tr:last-child td { border-bottom: 0; }
 .badge-ativo { background: #e8f5e9; color: #1b5e20; }
 .badge-inativo { background: var(--border); color: var(--muted); }
 
+/* Consignados */
+.cons-nota { font-size: 12px; color: #666; padding: 6px 0; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; }
+.cons-nota.nova .tag { color: #b71c1d; font-weight: 700; }
+.cons-nota .tag { font-size: 10px; padding: 1px 6px; border-radius: 3px; text-transform: uppercase; }
+.cons-total { font-size: 13px; text-align: right; margin-top: 6px; }
+.cons-total b { color: #f57c00; }
+
 @media (max-width: 760px) {
   .login-card { padding: 24px 16px; }
   .login-titulo { font-size: 20px; }

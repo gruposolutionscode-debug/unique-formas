@@ -19,7 +19,7 @@ $a = $_GET['a'] ?? '';
 // Lista de ações que só devem ser chamadas via POST com CSRF válido
 $csrfRequiredActions = [
     'usuarios','niveis-acesso','permissoes','redefinir-senha','cfg','fil','fp','cliente','cliente_del',
-    'prod','delprod','venda','venda_op','montar','import','reset','log-atividades'
+    'prod','delprod','venda','venda_op','montar','import','reset','log-atividades','consignado'
 ];
 
 // Valida CSRF em requisições POST que modificam dados
@@ -147,7 +147,7 @@ function ensureAuthSchema($db) {
     $nid = (int) $db->query("SELECT id FROM niveis_acesso WHERE nome='Administrador' LIMIT 1")->fetchColumn();
     if ($nid > 0) {
         // Garante que o Administrador sempre tenha permissões completas em todos os módulos (upsert)
-        foreach (['dashboard','produtos','pedidos','clientes','estoque','producao','financeiro','relatorios','configuracoes','usuarios'] as $mod) {
+        foreach (['dashboard','produtos','pedidos','clientes','estoque','producao','financeiro','relatorios','configuracoes','usuarios','consignados'] as $mod) {
             $db->prepare("INSERT INTO permissoes (nivel_id, modulo, ver, criar, editar, excluir) VALUES (?,?,1,1,1,1)
                 ON DUPLICATE KEY UPDATE ver=1, criar=1, editar=1, excluir=1")->execute([$nid, $mod]);
         }
@@ -187,6 +187,12 @@ function getCliId($db, $nome, $x = null) {
 }
 const EXCLUSOES_DDL = "CREATE TABLE IF NOT EXISTS exclusoes (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, produto_id INT UNSIGNED NULL, codigo VARCHAR(12) NOT NULL DEFAULT '', nome VARCHAR(150) NOT NULL DEFAULT '', qtd INT UNSIGNED NOT NULL DEFAULT 0, data_impressao DATE NULL, vendas_qtd INT NOT NULL DEFAULT 0, motivo VARCHAR(255) NOT NULL, excluido_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
 const HIST_EXC_VENDAS_DDL = "CREATE TABLE IF NOT EXISTS historico_exclusoes_vendas (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, venda_id INT UNSIGNED NOT NULL, tipo ENUM('venda','consignacao') NOT NULL DEFAULT 'venda', cliente VARCHAR(120) NOT NULL DEFAULT '', data_operacao DATE NULL, itens_json TEXT NOT NULL DEFAULT '', motivo VARCHAR(255) NOT NULL, excluido_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, KEY idx_hev_venda (venda_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
+const CONSIGNADOS_DDL = [
+    "CREATE TABLE IF NOT EXISTS consignados (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, numero VARCHAR(20) NOT NULL UNIQUE, cliente_id INT UNSIGNED NULL, cliente_nome VARCHAR(120) NOT NULL DEFAULT '', status ENUM('ativo','concluido','cancelado') NOT NULL DEFAULT 'ativo', token VARCHAR(64) NOT NULL UNIQUE, data_criacao TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, valor_total DECIMAL(10,2) NOT NULL DEFAULT 0, valor_vendido DECIMAL(10,2) NOT NULL DEFAULT 0, observacao VARCHAR(255) NOT NULL DEFAULT '', KEY idx_cons_numero (numero), KEY idx_cons_token (token), KEY idx_cons_status (status), KEY idx_cons_cliente (cliente_id), CONSTRAINT fk_cons_cliente FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE SET NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+    "CREATE TABLE IF NOT EXISTS consignado_itens (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, consignado_id INT UNSIGNED NOT NULL, produto_id INT UNSIGNED NULL, produto_nome VARCHAR(150) NOT NULL DEFAULT '', qtd_entregue INT UNSIGNED NOT NULL DEFAULT 0, qtd_vendida INT UNSIGNED NOT NULL DEFAULT 0, preco_unit DECIMAL(10,2) NOT NULL DEFAULT 0, subtotal DECIMAL(10,2) NOT NULL DEFAULT 0, KEY idx_ci_consignado (consignado_id), KEY idx_ci_produto (produto_id), CONSTRAINT fk_ci_consignado FOREIGN KEY (consignado_id) REFERENCES consignados(id) ON DELETE CASCADE, CONSTRAINT fk_ci_produto FOREIGN KEY (produto_id) REFERENCES produtos(id) ON DELETE SET NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+    "CREATE TABLE IF NOT EXISTS consignado_vendas (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, consignado_id INT UNSIGNED NOT NULL, consignado_item_id INT UNSIGNED NOT NULL, qtd_vendida INT UNSIGNED NOT NULL DEFAULT 0, valor DECIMAL(10,2) NOT NULL DEFAULT 0, data_hora DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, ip VARCHAR(45) NOT NULL DEFAULT '', KEY idx_cv_consignado (consignado_id), KEY idx_cv_item (consignado_item_id), CONSTRAINT fk_cv_consignado FOREIGN KEY (consignado_id) REFERENCES consignados(id) ON DELETE CASCADE, CONSTRAINT fk_cv_item FOREIGN KEY (consignado_item_id) REFERENCES consignado_itens(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+    "CREATE TABLE IF NOT EXISTS consignado_notificacoes (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, consignado_id INT UNSIGNED NOT NULL, tipo ENUM('nova_venda','estoque_baixo','concluido') NOT NULL DEFAULT 'nova_venda', lida TINYINT(1) NOT NULL DEFAULT 0, data_criacao TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, KEY idx_cn_consignado (consignado_id), KEY idx_cn_lida (lida), CONSTRAINT fk_cn_consignado FOREIGN KEY (consignado_id) REFERENCES consignados(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+];
 function nextCode($db) {
     $m = (int) $db->query("SELECT COALESCE(MAX(CAST(SUBSTRING(codigo,2) AS UNSIGNED)),0) FROM produtos WHERE codigo REGEXP '^P[0-9]+$'")->fetchColumn();
     return 'P' . str_pad($m + 1, 4, '0', STR_PAD_LEFT);
@@ -1076,7 +1082,7 @@ try {
             $db->beginTransaction();
             $db->prepare('DELETE FROM permissoes WHERE nivel_id=?')->execute([$nivel]);
             $st = $db->prepare('INSERT INTO permissoes (nivel_id, modulo, ver, criar, editar, excluir) VALUES (?,?,?,?,?,?)');
-            $modulos = ['dashboard','produtos','pedidos','clientes','estoque','producao','financeiro','relatorios','configuracoes','usuarios'];
+            $modulos = ['dashboard','produtos','pedidos','clientes','estoque','producao','financeiro','relatorios','configuracoes','usuarios','consignados'];
             if (is_array($perms)) {
                 foreach ($perms as $p) {
                     $mod = s($p['modulo'] ?? '', 40);
@@ -1117,6 +1123,178 @@ try {
             $data[] = ['id' => (int) $r['id'], 'usuario_id' => $r['usuario_id'] === null ? null : (int) $r['usuario_id'], 'usuario_nome' => $r['usuario_nome'] ?? '(sistema)', 'acao' => $r['acao'], 'detalhe' => $r['detalhe'], 'ip' => $r['ip'], 'criado_em' => substr((string) $r['criado_em'], 0, 16)];
         }
         out(['ok' => 1, 'data' => $data, 'total' => $total, 'pagina' => $pagina, 'limite' => $limite]);
+    case 'consignado': // gestao de consignados: criar, listar, detalhar
+        // Garante que as tabelas existam (bancos ja criados antes deste modulo)
+        foreach (CONSIGNADOS_DDL as $q) { try { $db->exec($q); } catch (PDOException $e) {} }
+        $op = $in['op'] ?? 'listar';
+        if ($op === 'criar') {
+            requirePerm($db, 'consignados', 'criar');
+            $clienteId = (int) ($in['cliente_id'] ?? 0);
+            $clienteNome = s($in['cliente_nome'] ?? '', 120);
+            $itens = $in['itens'] ?? [];
+            if (!is_array($itens) || count($itens) === 0) out(['erro' => 'Informe ao menos um produto.'], 422);
+            if ($clienteId > 0) {
+                $st = $db->prepare('SELECT nome FROM clientes WHERE id=?'); $st->execute([$clienteId]);
+                $cl = (string) ($st->fetchColumn() ?: '');
+                if ($cl === '') $clienteId = 0;
+            }
+            if ($clienteId <= 0) {
+                if ($clienteNome === '') out(['erro' => 'Informe o cliente.'], 422);
+                $st = $db->prepare('SELECT id FROM clientes WHERE nome=?'); $st->execute([$clienteNome]);
+                if ($id = $st->fetchColumn()) $clienteId = (int) $id;
+                else $clienteNome = up($clienteNome);
+            }
+            $db->beginTransaction();
+            $st = $db->prepare('SELECT COALESCE(MAX(id),0) FROM consignados FOR UPDATE'); $st->execute();
+            $prox = (int) $st->fetchColumn() + 1;
+            $numero = 'CONS-' . str_pad($prox, 4, '0', STR_PAD_LEFT);
+            $token = bin2hex(random_bytes(16));
+            $obs = s($in['observacao'] ?? '', 255);
+            $db->prepare('INSERT INTO consignados (numero, cliente_id, cliente_nome, token, observacao) VALUES (?,?,?,?,?)')
+                ->execute([$numero, $clienteId > 0 ? $clienteId : null, $clienteNome, $token, $obs]);
+            $consId = (int) $db->lastInsertId();
+            $valorTotal = 0.0;
+            $stIt = $db->prepare('INSERT INTO consignado_itens (consignado_id, produto_id, produto_nome, qtd_entregue, qtd_vendida, preco_unit, subtotal) VALUES (?,?,?,?,0,?,?)');
+            foreach ($itens as $it) {
+                $pid = (int) ($it['produto_id'] ?? 0);
+                $q = (int) n($it['qtd_entregue'] ?? 0, 1000000);
+                $pn = s($it['produto_nome'] ?? '', 150);
+                $pu = (float) n($it['preco_unit'] ?? 0);
+                if ($pid <= 0 || $q <= 0 || $pn === '') continue;
+                if ($pid > 0) {
+                    $stp = $db->prepare('SELECT nome FROM produtos WHERE id=?'); $stp->execute([$pid]);
+                    $pnDb = (string) ($stp->fetchColumn() ?: '');
+                    if ($pnDb === '') continue;
+                    $pn = $pnDb;
+                }
+                $subtotal = (float) $q * $pu;
+                $valorTotal += $subtotal;
+                $stIt->execute([$consId, $pid, $pn, $q, $pu, $subtotal]);
+            }
+            $db->prepare('UPDATE consignados SET valor_total=? WHERE id=?')->execute([$valorTotal, $consId]);
+            $db->commit();
+            registrarLog($db, $_SESSION['usuario_id'] ?? null, 'consignado_criar', 'Criou consignado ' . $numero);
+            out(['id' => $consId, 'numero' => $numero, 'token' => $token, 'url_qr' => 'consignado_cliente.php?token=' . $token]);
+        }
+        if ($op === 'listar') {
+            requirePerm($db, 'consignados', 'ver');
+            $st = $db->prepare('SELECT c.id, c.numero, c.cliente_id, c.cliente_nome, c.status, c.token, c.data_criacao, c.valor_total, c.valor_vendido,
+                (SELECT COUNT(*) FROM consignado_itens i WHERE i.consignado_id=c.id) as qtd_itens,
+                (SELECT COALESCE(SUM(i.qtd_vendida),0) FROM consignado_itens i WHERE i.consignado_id=c.id) as qtd_vendida_total
+                FROM consignados c ORDER BY c.data_criacao DESC, c.id DESC');
+            $st->execute();
+            $data = [];
+            foreach ($st->fetchAll() as $r) {
+                $data[] = ['id' => (int) $r['id'], 'numero' => $r['numero'], 'cliente_id' => $r['cliente_id'] === null ? null : (int) $r['cliente_id'],
+                    'cliente_nome' => $r['cliente_nome'], 'status' => $r['status'], 'token' => $r['token'],
+                    'data_criacao' => substr((string) $r['data_criacao'], 0, 16), 'valor_total' => (float) $r['valor_total'],
+                    'valor_vendido' => (float) $r['valor_vendido'], 'qtd_itens' => (int) $r['qtd_itens'], 'qtd_vendida_total' => (int) $r['qtd_vendida_total']];
+            }
+            out(['ok' => 1, 'consignados' => $data]);
+        }
+        if ($op === 'detalhar') {
+            $token = s($in['token'] ?? '', 64);
+            $id = (int) ($in['id'] ?? 0);
+            if ($token !== '') {
+                $st = $db->prepare('SELECT id, numero, cliente_nome, status, valor_total, valor_vendido, data_criacao FROM consignados WHERE token=? AND status="ativo"');
+                $st->execute([$token]);
+                $c = $st->fetch();
+                if (!$c) out(['erro' => 'Consignado não encontrado.'], 404);
+                $st = $db->prepare('SELECT id, produto_id, produto_nome, qtd_entregue, qtd_vendida, preco_unit, subtotal FROM consignado_itens WHERE consignado_id=? ORDER BY id');
+                $st->execute([(int) $c['id']]);
+                $itens = [];
+                foreach ($st->fetchAll() as $r) {
+                    $itens[] = ['id' => (int) $r['id'], 'produto_id' => $r['produto_id'] === null ? null : (int) $r['produto_id'],
+                        'produto_nome' => $r['produto_nome'], 'qtd_entregue' => (int) $r['qtd_entregue'],
+                        'qtd_vendida' => (int) $r['qtd_vendida'], 'preco_unit' => (float) $r['preco_unit'], 'subtotal' => (float) $r['subtotal'],
+                        'qtd_restante' => (int) $r['qtd_entregue'] - (int) $r['qtd_vendida']];
+                }
+                out(['ok' => 1, 'consignado' => ['id' => (int) $c['id'], 'numero' => $c['numero'], 'cliente_nome' => $c['cliente_nome'],
+                    'valor_total' => (float) $c['valor_total'], 'valor_vendido' => (float) $c['valor_vendido'],
+                    'data_criacao' => substr((string) $c['data_criacao'], 0, 16), 'itens' => $itens]]);
+            }
+            if ($id > 0) {
+                requirePerm($db, 'consignados', 'ver');
+                $st = $db->prepare('SELECT * FROM consignados WHERE id=?'); $st->execute([$id]);
+                $c = $st->fetch();
+                if (!$c) out(['erro' => 'Consignado não encontrado.'], 404);
+                $st = $db->prepare('SELECT * FROM consignado_itens WHERE consignado_id=? ORDER BY id'); $st->execute([$id]);
+                $itens = [];
+                foreach ($st->fetchAll() as $r) {
+                    $itens[] = ['id' => (int) $r['id'], 'produto_id' => $r['produto_id'] === null ? null : (int) $r['produto_id'],
+                        'produto_nome' => $r['produto_nome'], 'qtd_entregue' => (int) $r['qtd_entregue'],
+                        'qtd_vendida' => (int) $r['qtd_vendida'], 'preco_unit' => (float) $r['preco_unit'], 'subtotal' => (float) $r['subtotal']];
+                }
+                $c['itens'] = $itens;
+                out(['ok' => 1, 'consignado' => $c]);
+            }
+            out(['erro' => 'Informe o token ou o id do consignado.'], 422);
+        }
+        if ($op === 'atualizar_venda_cliente') {
+            // Chamado pela pagina externa do cliente: valida apenas o token, nao exige sessao de admin.
+            $token = s($in['token'] ?? '', 64);
+            $itens = $in['itens'] ?? [];
+            if ($token === '') out(['erro' => 'Token invalido.'], 401);
+            if (!is_array($itens) || count($itens) === 0) out(['erro' => 'Informe ao menos um item.'], 422);
+            $st = $db->prepare('SELECT id, numero FROM consignados WHERE token=? AND status="ativo"'); $st->execute([$token]);
+            $c = $st->fetch();
+            if (!$c) out(['erro' => 'Consignado não encontrado ou inativo.'], 404);
+            $consId = (int) $c['id'];
+            $db->beginTransaction();
+            $totalValor = 0.0; $totalQtd = 0; $confirmouAlgo = false;
+            $stVer = $db->prepare('SELECT id, qtd_entregue, qtd_vendida, preco_unit FROM consignado_itens WHERE id=? AND consignado_id=? FOR UPDATE');
+            $stIns = $db->prepare('INSERT INTO consignado_vendas (consignado_id, consignado_item_id, qtd_vendida, valor, data_hora, ip) VALUES (?,?,?,?,CURRENT_TIMESTAMP,?)');
+            $stUpd = $db->prepare('UPDATE consignado_itens SET qtd_vendida=qtd_vendida+? WHERE id=? AND consignado_id=?');
+            $ip = $_SERVER['REMOTE_ADDR'] ?? '';
+            foreach ($itens as $it) {
+                $itemId = (int) ($it['id'] ?? 0);
+                $q = (int) n($it['q'] ?? 0, 1000000);
+                if (!$itemId || $q <= 0) continue;
+                $stVer->execute([$itemId, $consId]); $row = $stVer->fetch();
+                if (!$row) continue;
+                $qtdEntregue = (int) $row['qtd_entregue']; $qtdVendida = (int) $row['qtd_vendida'];
+                $qtdRestante = $qtdEntregue - $qtdVendida;
+                if ($q > $qtdRestante) { $db->rollBack(); out(['erro' => 'Quantidade excede o disponível para o item #' . $itemId . ' (restante: ' . $qtdRestante . ').'], 409); }
+                $pu = (float) $row['preco_unit'];
+                $stIns->execute([$consId, $itemId, $q, (float) $q * $pu, $ip]);
+                $stUpd->execute([$q, $itemId, $consId]);
+                $totalValor += (float) $q * $pu;
+                $totalQtd += $q;
+                $confirmouAlgo = true;
+            }
+            if (!$confirmouAlgo) { $db->rollBack(); out(['erro' => 'Nenhum item válido para venda.'], 422); }
+            $db->prepare('UPDATE consignados SET valor_vendido = valor_vendido + ? WHERE id=?')->execute([$totalValor, $consId]);
+            $db->prepare('INSERT INTO consignado_notificacoes (consignado_id, tipo, lida) VALUES (?, \'nova_venda\', 0)')->execute([$consId]);
+            // Se todos os itens foram totalmente vendidos, marca como concluido
+            $stCheck = $db->prepare('SELECT COUNT(*) AS pend FROM consignado_itens WHERE consignado_id=? AND qtd_vendida < qtd_entregue');
+            $stCheck->execute([$consId]);
+            if ((int) $stCheck->fetchColumn() === 0) {
+                $db->prepare('UPDATE consignados SET status=\'concluido\' WHERE id=?')->execute([$consId]);
+            }
+            $db->commit();
+            registrarLog($db, null, 'consignado_venda_cliente', 'Cliente confirmou venda no consignado ' . $c['numero']);
+            out(['ok' => 1, 'valor_total_vendido' => $totalValor, 'qtd_total_vendida' => $totalQtd]);
+        }
+        if ($op === 'notificacoes') {
+            requirePerm($db, 'consignados', 'ver');
+            $st = $db->prepare('SELECT n.id, n.consignado_id, c.numero, n.tipo, n.lida, n.data_criacao FROM consignado_notificacoes n JOIN consignados c ON c.id=n.consignado_id ORDER BY n.data_criacao DESC, n.id DESC');
+            $st->execute();
+            $data = [];
+            foreach ($st->fetchAll() as $r) {
+                $data[] = ['id' => (int) $r['id'], 'consignado_id' => (int) $r['consignado_id'], 'numero' => $r['numero'],
+                    'tipo' => $r['tipo'], 'lida' => (int) $r['lida'],
+                    'data_criacao' => substr((string) $r['data_criacao'], 0, 16)];
+            }
+            out(['ok' => 1, 'notificacoes' => $data]);
+        }
+        if ($op === 'marcar_lida') {
+            requirePerm($db, 'consignados', 'editar');
+            $id = (int) ($in['id'] ?? 0);
+            if ($id <= 0) out(['erro' => 'Informe o id da notificação.'], 422);
+            $db->prepare('UPDATE consignado_notificacoes SET lida=1 WHERE id=?')->execute([$id]);
+            out(['ok' => 1]);
+        }
+        out(['erro' => 'Operação desconhecida.'], 400);
     default:
         out(['erro' => 'Ação desconhecida'], 404);
     }
