@@ -30,10 +30,7 @@ async function persist(g,i,ren){
     else if(g=='prod'){const p=S.prod[+i],r=await api('prod',p);p.id=r.id;if(r.cod)p.cod=r.cod}
   }catch(e){fail(e)}
 }
-async function carregar(){const loading=document.getElementById('loading');if(loading)loading.classList.add('visible');try{const d=await api('load');S.cfg=d.cfg;if(!S.cfg.em && S.cfg.ed)S.cfg.em=S.cfg.ed*30;S.fil=d.fil;S.prod=d.prod.sort((a,b)=>b.id-a.id);S.vendas=d.vendas||[];S.aj=d.aj||[];S.cli=d.cli||[];S.ex=d.ex||[];S.hev=d.hev||[];S.kpiVendas=d.kpiVendas||[];S.fp=d.fp||[];S.vok=d.vok!==false;
-        try{S.usuarios=(await api('usuarios',{op:'listar',pagina:1})).data||[];}catch(e){S.usuarios=[];}
-        try{S.niveis=(await api('niveis-acesso',{op:'listar'})).data||[];}catch(e){S.niveis=[];}
-        const cc=S.cli.find(x=>x.id==V.cid);if(V.cid&&!cc)V.cid=0;else if(cc)V.cl=cc.n;render()}finally{if(loading)loading.classList.remove('visible');}}
+async function carregar(){const loading=document.getElementById('loading');if(loading)loading.classList.add('visible');try{const d=await api('load');S.cfg=d.cfg;if(!S.cfg.em && S.cfg.ed)S.cfg.em=S.cfg.ed*30;S.fil=d.fil;S.prod=d.prod.sort((a,b)=>b.id-a.id);S.vendas=d.vendas||[];S.aj=d.aj||[];S.cli=d.cli||[];S.ex=d.ex||[];S.hev=d.hev||[];S.kpiVendas=d.kpiVendas||[];S.fp=d.fp||[];S.vok=d.vok!==false;S.usuarios=[];S.niveis=[];const cc=S.cli.find(x=>x.id==V.cid);if(V.cid&&!cc)V.cid=0;else if(cc)V.cl=cc.n;render()}finally{if(loading)loading.classList.remove('visible');}}
 function showLogin(){
   document.getElementById('nav').innerHTML='';
   document.getElementById('app').innerHTML=''
@@ -86,8 +83,14 @@ document.getElementById('lusu').addEventListener('keydown',function(e){if(e.key=
 document.getElementById('lsenha').addEventListener('keydown',function(e){if(e.key==='Enter')document.getElementById('login').click();});
 async function boot(){
   aplicarTema();
-  try{const st=await api('status');if(!st.logado)return showLogin();await carregar()}
-  catch(e){if(e.message!='login')document.getElementById('app').innerHTML='<div class="card"><h2>Sem conexão com o servidor</h2><p>'+esc(e.message)+'</p><p class="hint">Abra o sistema pelo endereço do seu site (ou pelo localhost do XAMPP), não clicando no arquivo index.html.</p></div>'}
+  try{
+    const st=await api('status');
+    if(!st.logado)return showLogin();
+    await carregar();
+  }catch(e){
+    if(e.message==='login')return showLogin();
+    document.getElementById('app').innerHTML='<div class="card"><h2>Erro ao carregar o sistema</h2><p>'+esc(e.message||'Erro desconhecido')+'</p><p class="hint">Verifique o console do navegador (F12) para mais detalhes. Se estiver usando Docker, confirme que o container PHP e o banco MySQL estão rodando e que config.php aponta para o banco correto.</p></div>';
+  }
 }
 const brl=n=>(+n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const pc=n=>((+n||0)*100).toFixed(1).replace('.',',')+'%';
@@ -1031,14 +1034,14 @@ async function carregarLog(){
     }
   }catch(e){w.innerHTML='<p class="hint">Não foi possível carregar o log.</p>';}
 }
-function render(){
+async function render(){
   const y=scrollY;
   document.getElementById('nav').innerHTML=Object.entries(TABS).map(([k,[n]])=>`<button class="${k==tab?'on':''}" data-tab="${k}">${n}</button>`).join('')+'<button id="temaBtn" style="margin-left:24px" title="Alternar tema">'+(tema==='dark'?'☀️':'🌙')+'</button><button data-logout="1" style="margin-left:24px">Sair</button>';
   document.getElementById('app').innerHTML=TABS[tab][1]();
   labelRT();
   if(tab=='estoque')renderEst();
   if(tab=='clientes')renderCli();
-  if(tab=='usuarios')usuarios();
+  if(tab=='usuarios'){await carregarUsuarios();await carregarNiveis();usuarios();}
   if(tab=='config')renderFp();
   if(tab=='produtos'){applyFilter()}
   if(tab=='vendas')applyVFilter();
