@@ -122,7 +122,7 @@ CREATE TABLE IF NOT EXISTS exclusoes (
 CREATE TABLE IF NOT EXISTS historico_exclusoes_vendas (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   venda_id INT UNSIGNED NOT NULL,
-  tipo ENUM('venda','consignacao') NOT NULL DEFAULT 'venda',
+  tipo ENUM('venda','consignacao','pedido','brinde') NOT NULL DEFAULT 'venda',
   cliente VARCHAR(120) NOT NULL DEFAULT '',
   data_operacao DATE NULL,
   itens_json TEXT NOT NULL DEFAULT '',
