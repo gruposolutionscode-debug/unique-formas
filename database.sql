@@ -264,3 +264,14 @@ JOIN (
   UNION ALL SELECT 'configuracoes' UNION ALL SELECT 'usuarios'
 ) m ON na.nome = 'Administrador'
 WHERE NOT EXISTS (SELECT 1 FROM permissoes p WHERE p.nivel_id = na.id AND p.modulo = m.modulo);
+
+-- Controle de tentativas de login (rate limit por IP + usuário)
+CREATE TABLE IF NOT EXISTS tentativas_login (
+  id           INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  identificador VARCHAR(120) NOT NULL,
+  tentativas    INT UNSIGNED NOT NULL DEFAULT 0,
+  bloqueio_ate  DATETIME NULL,
+  ultimo_em     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_identificador (identificador),
+  KEY idx_bloqueio (bloqueio_ate)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

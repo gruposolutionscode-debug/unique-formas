@@ -26,9 +26,36 @@ if (empty($in) && !empty($_POST)) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') !== 'fetch') out(['erro' => 'Requisição inválida'], 400);
 
 if ($a === 'login') {
-    if (hash_equals((string) ADMIN_SENHA, (string) ($in['senha'] ?? ''))) { session_regenerate_id(true); $_SESSION['ok'] = 1; out(['ok' => 1]); }
-    sleep(1);
-    out(['erro' => 'Senha incorreta'], 401);
+    $ip = $_SERVER['REMOTE_ADDR'] ?? '';
+    $login = s($in['usuario'] ?? $in['email'] ?? '', 120);
+    $senha = (string) ($in['senha'] ?? '');
+    $idt = authIdentificador($ip, $login);
+    $limite = authRateLimit($db, $idt);
+    if ($limite['bloqueado']) {
+        out(['erro' => 'Muitas tentativas falhas. Tente novamente em ' . AUTH_LOCKOUT_MINUTES . ' minutos.', 'bloqueado' => 1, 'bloqueio_ate' => $limite['bloqueio_ate']], 423);
+    }
+    if ($login === '') { sleep(1); out(['erro' => 'Informe o usuário ou e-mail.'], 422); }
+    if ($senha === '') { sleep(1); out(['erro' => 'Informe a senha.'], 422); }
+    $st = $db->prepare('SELECT u.id, u.nome, u.usuario, u.email, u.senha_hash, u.nivel_id, u.ativo FROM usuarios u WHERE (u.usuario=? OR u.email=?) AND u.ativo=1 LIMIT 1');
+    $st->execute([$login, $login]);
+    $u = $st->fetch();
+    $ok = $u && password_verify($senha, (string) $u['senha_hash']);
+    if (!$ok) {
+        authRegistraFalha($db, $idt);
+        sleep(1);
+        registrarLog($db, null, 'login_falha', 'Login falhou para ' . $login);
+        out(['erro' => 'Usuário ou senha incorretos.'], 401);
+    }
+    session_regenerate_id(true);
+    $_SESSION['ok'] = 1;
+    $_SESSION['usuario_id'] = (int) $u['id'];
+    $_SESSION['usuario'] = $u['usuario'];
+    $_SESSION['nome'] = $u['nome'];
+    $_SESSION['nivel_id'] = (int) $u['nivel_id'];
+    $db->prepare('UPDATE usuarios SET ultimo_acesso=CURRENT_TIMESTAMP, atualizado_em=CURRENT_TIMESTAMP WHERE id=?')->execute([(int) $u['id']]);
+    authLimpaTentativas($db, $idt);
+    registrarLog($db, (int) $u['id'], 'login', 'Usuário entrou no sistema');
+    out(['ok' => 1, 'usuario' => ['id' => (int) $u['id'], 'nome' => $u['nome'], 'usuario' => $u['usuario'], 'nivel_id' => (int) $u['nivel_id']]]);
 }
 if ($a === 'logout') { session_destroy(); out(['ok' => 1]); }
 if ($a === 'status') out(['logado' => !empty($_SESSION['ok'])]);
@@ -150,6 +177,7 @@ function ensureSchema($db) {
                 $db->prepare("INSERT IGNORE INTO permissoes (nivel_id, modulo, ver, criar, editar, excluir) VALUES (?,?,1,1,1,1)")->execute([$nid, $mod]);
             }
         }
+        $db->exec("CREATE TABLE IF NOT EXISTS tentativas_login (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, identificador VARCHAR(120) NOT NULL, tentativas INT UNSIGNED NOT NULL DEFAULT 0, bloqueio_ate DATETIME NULL, ultimo_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, UNIQUE KEY uq_identificador (identificador), KEY idx_bloqueio (bloqueio_ate)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         // Produtos compostos / kits
         if (!$db->query("SHOW COLUMNS FROM produtos LIKE 'tipo'")->fetch())
             $db->exec("ALTER TABLE produtos ADD COLUMN tipo ENUM('simples','composto') DEFAULT 'simples' AFTER codigo, ADD COLUMN custo_adicional DECIMAL(10,2) DEFAULT 0.00 AFTER tipo, ADD COLUMN tipo_baixa ENUM('montagem','kit_virtual') DEFAULT 'kit_virtual' AFTER custo_adicional, ADD KEY idx_tipo (tipo)");
@@ -237,6 +265,50 @@ function saveFil($db, $list) {
     $db->exec('DELETE FROM filamentos');
     $st = $db->prepare('INSERT INTO filamentos (nome, preco_kg, cor, nome_cor) VALUES (?, ?, ?, ?)');
     foreach ($list as $f) $st->execute([s($f['n'] ?? '', 60), n($f['p'] ?? 0), s($f['c'] ?? '#f57c00', 7), s($f['cn'] ?? '', 60)]);
+}
+// Identificador único para rate limit: IP + login tentado
+function authIdentificador($ip, $login) { return $ip . '|' . s($login, 120); }
+// Retorna se o identificador está bloqueado e quantas tentativas restam
+function authRateLimit($db, $identificador) {
+    $st = $db->prepare('SELECT tentativas, bloqueio_ate FROM tentativas_login WHERE identificador=?'); $st->execute([$identificador]);
+    $row = $st->fetch();
+    if (!$row) return ['bloqueado' => false, 'restante' => AUTH_MAX_ATTEMPTS, 'bloqueio_ate' => null];
+    if ($row['bloqueio_ate'] !== null && (new DateTime()) < new DateTime($row['bloqueio_ate'])) {
+        return ['bloqueado' => true, 'restante' => 0, 'bloqueio_ate' => $row['bloqueio_ate']];
+    }
+    // Bloqueio expirado: limpa contador
+    $db->prepare('DELETE FROM tentativas_login WHERE identificador=?')->execute([$identificador]);
+    return ['bloqueado' => false, 'restante' => AUTH_MAX_ATTEMPTS, 'bloqueio_ate' => null];
+}
+// Registra uma tentativa falha; bloqueia por AUTH_LOCKOUT_MINUTES ao atingir o limite
+function authRegistraFalha($db, $identificador) {
+    $db->beginTransaction();
+    $st = $db->prepare('SELECT tentativas FROM tentativas_login WHERE identificador=? FOR UPDATE'); $st->execute([$identificador]);
+    $row = $st->fetch();
+    $tent = $row ? (int) $row['tentativas'] + 1 : 1;
+    $bloqueio = null;
+    if ($tent >= AUTH_MAX_ATTEMPTS) {
+        $bloqueio = (new DateTime("+".AUTH_LOCKOUT_MINUTES." minutes"))->format('Y-m-d H:i:s');
+    }
+    if ($row) {
+        $db->prepare('UPDATE tentativas_login SET tentativas=?, bloqueio_ate=?, ultimo_em=CURRENT_TIMESTAMP WHERE identificador=?')
+            ->execute([$tent, $bloqueio, $identificador]);
+    } else {
+        $db->prepare('INSERT INTO tentativas_login (identificador, tentativas, bloqueio_ate) VALUES (?,?,?)')
+            ->execute([$identificador, $tent, $bloqueio]);
+    }
+    $db->commit();
+    return ['tentativas' => $tent, 'bloqueado' => $bloqueio !== null];
+}
+// Limpa tentativas de um identificador (login bem-sucedido)
+function authLimpaTentativas($db, $identificador) { $db->prepare('DELETE FROM tentativas_login WHERE identificador=?')->execute([$identificador]); }
+// Registra uma atividade administrativa no log
+function registrarLog($db, $usuarioId, $acao, $detalhe) {
+    try {
+        $ip = $_SERVER['REMOTE_ADDR'] ?? '';
+        $db->prepare('INSERT INTO log_atividades (usuario_id, acao, detalhe, ip) VALUES (?,?,?,?)')
+            ->execute([$usuarioId === null ? null : (int) $usuarioId, s($acao, 60), s($detalhe, 255), s($ip, 45)]);
+    } catch (PDOException $e) { /* log não deve quebrar o fluxo principal */ }
 }
 
 try {
