@@ -28,6 +28,21 @@ if (empty($in) && !empty($_POST)) {
 // Protecao contra requisicoes forjadas: todo POST precisa deste cabecalho (so o nosso site envia)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') !== 'fetch') out(['erro' => 'Requisição inválida'], 400);
 
+// Conecta ao banco ANTES de processar qualquer acao (incluindo login) para
+// garantir que as tabelas de autenticacao existam e $db esteja disponível.
+try {
+    $db = new PDO('mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4', DB_USER, DB_PASS, [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::ATTR_EMULATE_PREPARES => false,
+    ]);
+} catch (PDOException $e) {
+    out(['erro' => 'Não consegui conectar ao banco. Confira os dados no config.php.'], 500);
+}
+
+// Garante que as tabelas de auth existam antes de exigir sessao (evita deadlock)
+ensureAuthSchema($db);
+
 if ($a === 'login') {
     $ip = $_SERVER['REMOTE_ADDR'] ?? '';
     $login = s($in['usuario'] ?? $in['email'] ?? '', 120);
@@ -61,21 +76,6 @@ if ($a === 'login') {
     out(['ok' => 1, 'usuario' => ['id' => (int) $u['id'], 'nome' => $u['nome'], 'usuario' => $u['usuario'], 'nivel_id' => (int) $u['nivel_id']]]);
 }
 if ($a === 'logout') { session_destroy(); out(['ok' => 1]); }
-
-// Conecta ao banco ANTES da verificação de sessao para garantir que as
-// tabelas de autenticacao existam mesmo quando nao ha usuario logado.
-try {
-    $db = new PDO('mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4', DB_USER, DB_PASS, [
-        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-        PDO::ATTR_EMULATE_PREPARES => false,
-    ]);
-} catch (PDOException $e) {
-    out(['erro' => 'Não consegui conectar ao banco. Confira os dados no config.php.'], 500);
-}
-
-// Garante que as tabelas de auth existam antes de exigir sessao (evita deadlock)
-ensureAuthSchema($db);
 
 if ($a === 'status') out(['logado' => !empty($_SESSION['ok'])]);
 if (empty($_SESSION['ok'])) out(['erro' => 'login'], 401);
