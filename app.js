@@ -904,6 +904,7 @@ function renderUsuariosList(w){
   ${page.map(u=>`<tr><td class="l"><b>${esc(u.nome)}</b></td><td class="l">${esc(u.usuario)}</td><td class="l">${esc(u.email)||'-'}</td><td class="l">${esc(niveis[u.nivel_id]||'-')}</td><td class="c"><span class="badge ${u.ativo==1?'badge-ativo':'badge-inativo'}">${u.ativo==1?'Ativo':'Inativo'}</span></td><td class="l">${u.ultimo_acesso||'-'}</td><td class="l">${u.criado_em||'-'}</td><td class="c" style="white-space:nowrap">
     <button class="sm" data-uedit="${u.id}">Editar</button>
     <button class="sm" data-ublock="${u.id}">${u.ativo==1?'Bloquear':'Desbloquear'}</button>
+    <button class="sm" data-usenha="${u.id}">Redefinir senha</button>
     <button class="sm" data-uexcluir="${u.id}" style="color:var(--error)">Excluir</button>
   </td></tr>`).join('')}</table>
   <div style="margin-top:8px;display:flex;gap:6px;align-items:center">
@@ -955,6 +956,28 @@ function bloquearUsuario(id,ativo){
   const u=(S.usuarios||[]).find(x=>x.id==id);
   if(!confirm((ativo?'Desbloquear':'Bloquear')+` o usuário "${esc(u.nome)}"?`))return;
   try{api('usuarios',{op:ativo?'desbloquear':'bloquear',id}).then(async()=>{notify(ativo?'Usuário desbloqueado.':'Usuário bloqueado.','sucesso');await carregarUsuarios();renderUsuarios();}).catch(x=>notify(x.message));}catch(e){}
+}
+
+// ----- Redefinição de senha por administrador -----
+function abrirNovaSenhaModal(id){
+  const u=(S.usuarios||[]).find(x=>x.id==id);if(!u)return;
+  const el=document.getElementById('modal');
+  el.innerHTML=`<div class="modal-conteudo"><h3>Nova senha para ${esc(u.nome)}</h3>
+  <p class="hint">Defina uma senha temporária. Informe o usuário por outro meio (o sistema não envia e-mails).</p>
+  <div class="fbar"><div class="fq" style="flex:1 1 100%"><label>Nova senha <input type="password" id="nsSenha" placeholder="Mínimo 6 caracteres"></label></div></div>
+  <div class="fbar"><div class="fq" style="flex:1 1 100%"><label>Confirmar senha <input type="password" id="nsSenha2" placeholder="Repita a senha"></label></div></div>
+  <div class="modal-botoes"><button class="b" id="nsSalvar">Salvar</button> <button class="g" id="nsFechar">Fechar</button></div><span id="nsMsg"></span></div>`;
+  el.style.display='block';
+  document.getElementById('nsFechar').onclick=function(){document.getElementById('modal').style.display='none';};
+  document.getElementById('nsSalvar').onclick=async function(){
+    const senha=document.getElementById('nsSenha').value,senha2=document.getElementById('nsSenha2').value;const msg=document.getElementById('nsMsg');msg.textContent='';
+    if(senha!==senha2)return msg.textContent='Senha e confirmação não coincidem.';
+    if(senha.length<6)return msg.textContent='A senha deve ter pelo menos 6 caracteres.';
+    try{
+      await api('redefinir-senha',{id,senha});
+      document.getElementById('modal').style.display='none';notify('Senha redefinida.','sucesso');
+    }catch(x){msg.textContent=x.message;}
+  };
 }
 
 // ----- Níveis de acesso -----
@@ -1009,8 +1032,13 @@ async function carregarPermissoes(nivel){
   <div class="fbar" style="margin-top:10px"><button class="b" id="pmSalvar">Salvar permissões</button></div>`;
   }catch(e){w.innerHTML='<p class="hint">Não foi possível carregar as permissões.</p>';}
   document.getElementById('pmSalvar').onclick=async function(){
-    const sel=document.getElementById('pmNivel').value;const lista=[];
-    document.querySelectorAll('#pmWrap input[data-pm]').forEach(cb=>{lista.push({modulo:cb.dataset.pm,[cb.dataset.op]:cb.checked?1:0});});
+    const sel=document.getElementById('pmNivel').value;const lista=[];const porModulo={};
+    document.querySelectorAll('#pmWrap input[data-pm]').forEach(cb=>{
+      const m=cb.dataset.pm,op=cb.dataset.op;
+      if(!porModulo[m])porModulo[m]={modulo:m,ver:0,criar:0,editar:0,excluir:0};
+      porModulo[m][op]=cb.checked?1:0;
+    });
+    Object.values(porModulo).forEach(p=>lista.push(p));
     try{await api('permissoes',{op:'salvar',nivel_id:+sel,permissoes:lista});notify('Permissões salvas.','sucesso');await carregarPermissoes(+sel);}catch(x){notify(x.message||'Erro ao salvar permissões');}
   };
 }
@@ -1154,6 +1182,7 @@ document.addEventListener('click',async e=>{
   if(d.uedit){abrirUsuarioModal(+d.uedit);return}
   if(d.ublock){const u=(S.usuarios||[]).find(x=>x.id==+d.ublock);bloquearUsuario(+d.ublock,u&&u.ativo==1?0:1);return}
   if(d.uexcluir){excluirUsuario(+d.uexcluir);return}
+  if(d.usenha){abrirNovaSenhaModal(+d.usenha);return}
   if(t.id=='usuNovo'){abrirUsuarioModal();return}
   if(d.upag){usuPagina=+d.upag;carregarUsuarios();renderUsuarios();return}
   if(d.nedit){abrirNivelModal(+d.nedit);return}
