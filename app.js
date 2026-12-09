@@ -371,10 +371,10 @@ function renderPFCores(){
     inp.oninput=function(){buscaPFCor(k,this.value);};
     inp.onfocus=function(){try{this.select();}catch(e){} buscaPFCor(k,this.value);};
   });
-  el.querySelectorAll('[data-pfcorpick]').forEach(i=>{i.oninput=function(){const k=+this.dataset.pfcorpick;PF.cores[k].cor=this.value;const dot=el.querySelector(`[data-pfcordot="${k}"]`);if(dot)dot.style.background=this.value;};});
+  el.querySelectorAll('[data-pfcorpick]').forEach(i=>{i.oninput=function(){const k=+this.dataset.pfcorpick;PF.cores[k].cor=this.value;const dot=el.querySelector(`[data-pfcordot="${k}"]`);if(dot)dot.style.background=this.value;updPF();};});
   el.querySelectorAll('[data-pfcornome]').forEach(i=>{i.oninput=function(){PF.cores[+this.dataset.pfcornome].nome_cor=this.value;};});
-  el.querySelectorAll('[data-pfcorg]').forEach(i=>{i.oninput=function(){PF.cores[+this.dataset.pfcorg].gramas=this.value;const t=document.getElementById('pfcortot');if(t)t.textContent=(Math.round(pfCoresTotal()*100)/100)+' g';};});
-  el.querySelectorAll('[data-pfcordel]').forEach(b=>{b.onclick=function(){PF.cores.splice(+this.dataset.pfcordel,1);renderPFCores();};});
+  el.querySelectorAll('[data-pfcorg]').forEach(i=>{i.oninput=function(){PF.cores[+this.dataset.pfcorg].gramas=this.value;const t=document.getElementById('pfcortot');if(t)t.textContent=(Math.round(pfCoresTotal()*100)/100)+' g';updPF();};});
+  el.querySelectorAll('[data-pfcordel]').forEach(b=>{b.onclick=function(){PF.cores.splice(+this.dataset.pfcordel,1);renderPFCores();updPF();};});
 }
 function pfArqItemHTML(a,idx){
   const nome=a.file?a.file.name:a.nome;
@@ -490,9 +490,15 @@ function updPF(){
     if(!PF.comp.length){el.textContent='Adicione ao menos um componente para ver o custo por unidade.';return}
     PF.comp.forEach(cx=>{const p=S.prod.find(x=>x.cod===cx.cod);if(p)compCusto+=calc(p).un*cx.q;});
   } else {
-    if(!(NUM(d.g)||NUM(d.h))){el.textContent='Preencha gramas e horas para ver o custo por unidade.';return}
-    const c=calc({q,g:NUM(d.g),h:NUM(d.h),o:NUM(d.o),v:NUM(d.v),f:d.f});
+    // Mesma regra do salvamento: soma das cores (se houver) substitui as gramas manuais
+    const somaCores=pfCoresTotal();
+    const gEfetivo=somaCores>0?somaCores:NUM(d.g);
+    if(!(gEfetivo||NUM(d.h))){el.textContent='Preencha gramas e horas para ver o custo por unidade.';return}
+    const c=calc({q,g:gEfetivo,h:NUM(d.h),o:NUM(d.o),v:NUM(d.v),f:d.f});
     custoProducaoUn=c.un;
+    // Exibe a soma das cores no campo de gramas (somente leitura visual; salva pelo backend)
+    const gInp=document.querySelector('[data-pf="g"]');
+    if(gInp&&somaCores>0)gInp.value=somaCores;
   }
   const custoTotalUn=custoProducaoUn+compCusto+custoAdicional;
   const tx=d.v>0?d.v*S.cfg.tx/100:0;
