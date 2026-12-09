@@ -1190,8 +1190,15 @@ function renderConsignadosLeve(){
   const app=document.getElementById('app'); if(!app)return;
   const modal=document.getElementById('modal');
   const mHTML=modal?modal.innerHTML:'', mDisp=modal?modal.style.display:'';
+  // Preserva foco/selecao do campo de busca: o re-render destroi e recria o input a cada tecla.
+  const ae=document.activeElement;
+  const focoId=ae&&ae.id?ae.id:'';
   app.innerHTML=TABS.consignados[1]();
   if(modal){modal.innerHTML=mHTML;modal.style.display=mDisp;}
+  if(focoId){
+    const novo=document.getElementById(focoId);
+    if(novo){novo.focus();try{const v=novo.value||'';novo.setSelectionRange(v.length,v.length);}catch(e){}}
+  }
 }
 function iniciarPollConsignados(){
   if(CONS.pollTimer)return;
