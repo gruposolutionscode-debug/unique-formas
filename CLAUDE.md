@@ -85,9 +85,14 @@ consignado` (+ gestão de sessão/CSRF).
    na `master`. Convenção: `feat/<nome>`, `fix/<nome>`.
 3. **Hostinger só com autorização explícita** na sessão. Ao subir, envie
    **somente os arquivos alterados**, nunca o projeto inteiro.
-4. **Deploy via MCP da Hostinger:** gerar URL de upload →
-   upload TUS do zip → `hosting_websites_deploy-static-site-archive`.
-   As credenciais de upload expiram rápido: gerar e usar na hora.
+   **Nunca usar `hosting_websites_deploy-static-site-archive` com zip
+   parcial** — esse endpoint sobrescreve **todo** o `public_html` e
+   derruba o site (403). Se usar archive, enviar o site **completo**.
+4. **Deploy via Git (hPanel, configurado em 2026-12-09):** repositório
+   `gruposolutionscode-debug/unique-formas`, branch `master`, auto-deploy
+   a cada `push`. Fluxo obrigatório: `feat/<nome>` → PR → merge na
+   `master` → `git push origin master` (o Hostinger aplica só o diff).
+   **Nunca** committar `config.php`/backups `.sql` (`.gitignore`).
 5. **Não sobrescrever funcionalidade existente sem necessidade.** Mudanças
    devem ser mínimas e cirúrgicas; preserve padrões e nomenclatura.
 6. **Não considerar concluído sem verificar a implementação** no código.
