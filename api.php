@@ -511,6 +511,19 @@ try {
         $v = prodVals($in); $id = (int) ($in['id'] ?? 0);
         requirePerm($db, 'produtos', $id > 0 ? 'editar' : 'criar');
         $comp = is_array($in['comp'] ?? null) ? $in['comp'] : [];
+        // Cores de filamento (opcional): ate 4; soma das gramas vira produtos.gramas
+        $coresIn = $in['cores'] ?? null;
+        $coresLim = [];
+        if (is_array($coresIn)) {
+            if (count($coresIn) > 4) out(['erro' => 'Máximo de 4 cores por produto.'], 422);
+            foreach ($coresIn as $ci) {
+                $hex = s($ci['cor'] ?? '', 7);
+                if (!preg_match('/^#[0-9a-fA-F]{6}$/', $hex)) $hex = '#f57c00';
+                $coresLim[] = ['cor' => strtolower($hex), 'nome_cor' => s($ci['nome_cor'] ?? '', 60), 'gramas' => n($ci['gramas'] ?? 0, 100000)];
+            }
+            $somaCores = 0.0; foreach ($coresLim as $cl) $somaCores += (float) $cl['gramas'];
+            if ($somaCores > 0) $v[4] = $somaCores; // indice 4 = gramas em prodVals()/COLS
+        }
         $db->beginTransaction();
         if ($id > 0) {
             $st = $db->prepare('SELECT codigo, nome FROM produtos WHERE id=? FOR UPDATE'); $st->execute([$id]); $old = $st->fetch();
@@ -525,6 +538,11 @@ try {
                     if ($cc && $cq > 0) $stc->execute([$old['codigo'], $cc, $cq]);
                 }
             }
+            if (is_array($coresIn)) { // substitui as cores do lote (somente quando o front envia o campo)
+                $db->prepare('DELETE FROM produto_cores WHERE produto_id=?')->execute([$id]);
+                $stcor = $db->prepare('INSERT INTO produto_cores (produto_id, ordem, cor, nome_cor, gramas) VALUES (?,?,?,?,?)');
+                foreach ($coresLim as $k => $cl) $stcor->execute([$id, $k + 1, $cl['cor'], $cl['nome_cor'], $cl['gramas']]);
+            }
             $db->commit(); out(['id' => $id, 'cod' => $old['codigo'] ?? '']);
         }
         $cod = s($in['cod'] ?? '', 12);
@@ -536,6 +554,10 @@ try {
         if ($cod === '') $cod = nextCode($db);
         $db->prepare('INSERT INTO produtos SET ' . COLS . ', codigo=?')->execute([...$v, $cod]);
         $nid = (int) $db->lastInsertId();
+        if (is_array($coresIn)) {
+            $stcor = $db->prepare('INSERT INTO produto_cores (produto_id, ordem, cor, nome_cor, gramas) VALUES (?,?,?,?,?)');
+            foreach ($coresLim as $k => $cl) $stcor->execute([$nid, $k + 1, $cl['cor'], $cl['nome_cor'], $cl['gramas']]);
+        }
         if ($v[9] === 'composto') {
             if ($reusoCod) $db->prepare('DELETE FROM produto_componentes WHERE produto_pai=?')->execute([$cod]); // nao duplicar componentes do lote anterior
             $stc = $db->prepare('INSERT INTO produto_componentes (produto_pai, produto_componente, quantidade) VALUES (?,?,?)');
