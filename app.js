@@ -360,7 +360,9 @@ function buscaPFCor(k,v){
       if(f){PF.cores[kk].filNome=f.n;PF.cores[kk].nome_cor=f.cn||'';PF.cores[kk].cor=f.c||'#f57c00';}
       const box=document.querySelector(`[data-pfcorcustom="${kk}"]`);if(box)box.style.display='none';
       const dot=document.querySelector(`[data-pfcordot="${kk}"]`);if(dot)dot.style.background=PF.cores[kk].cor||'#f57c00';
-      const inp=document.querySelector(`[data-pfcorbusca="${kk}"]`);if(inp&&f){inp.value=f.n+(f.cn?' · '+f.cn:'');inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length);}
+      const inp=document.querySelector(`[data-pfcorbusca="${kk}"]`);if(inp&&f){inp.value=f.n+(f.cn?' · '+f.cn:'');}
+      // Apos selecionar a cor, pula para o campo de gramas logo abaixo
+      const ginp=document.querySelector(`[data-pfcorg="${kk}"]`);if(ginp){ginp.focus();try{ginp.select();}catch(e){}}
     }
     res.innerHTML='';
   };});
@@ -443,7 +445,13 @@ function setupPFMidia(){
   const m=document.getElementById('pmodal');if(!m||!PF)return;
   renderPFCores();
   const add=document.getElementById('pfaddcor');
-  if(add)add.onclick=()=>{if(PF.cores.length>=PF_CORES_MAX)return mqerr('Máximo de 4 cores por produto.');const f0=(S.fil[0]||{});PF.cores.push({cor:f0.c||'#f57c00',nome_cor:f0.cn||'',filNome:f0.n||'',gramas:''});renderPFCores();};
+  if(add)add.onclick=()=>{
+    if(PF.cores.length>=PF_CORES_MAX)return mqerr('Máximo de 4 cores por produto.');
+    PF.cores.push({cor:'#f57c00',nome_cor:'',filNome:'',gramas:''});
+    renderPFCores();
+    const novo=document.querySelector(`[data-pfcorbusca="${PF.cores.length-1}"]`);
+    if(novo)novo.focus();
+  };
   renderPFMidia();
   const dm=document.getElementById('pfdropmod'),im=document.getElementById('pfmodinput');
   if(dm&&im){
