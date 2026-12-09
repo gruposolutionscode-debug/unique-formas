@@ -66,6 +66,11 @@ Deploy Hostinger:
 - job `01a25b26-b41f-71d2-8bc7-30ce17e46b35`, status `succeeded` (envio
   deste deploy: `api.php` e `app.js` com busca/filtros de consignados,
   filtro de periodo, coluna Criado em dd/mm/aaaa hh:mm). Site no ar.
+- job `01a25b3e-b6eb-732b-b248-cf212b41868b`, status `succeeded`
+  (restauração completa: envio do site completo com todos os arquivos
+  `index.html`, `app.js`, `style.css`, `api.php`, `config.php`,
+  `consignado_*.php`, `.htaccess`, `assets/`). Site de volta ao ar após
+  incidente 403.
 
 Branch atual de trabalho: `master` (merge de `fix/estoque-colunas-consignado`,
 de `feat/consignado-cliente-mobile-responsive` e de
@@ -163,7 +168,7 @@ Pendências conhecidas restantes (ver `ROADMAP.md`):
 
 ## Ponto exato onde o desenvolvimento foi interrompido
 
-Após o deploy do job `01a25b26-b41f-71d2-8bc7-30ce17e46b35` (status
-`succeeded`) na Hostinger, em 2026-12-09, com a branch
-`feat/consignados-filtros-busca` mergada na `master`. Desenvolvimento parado
-aguardando o reteste do usuário do QR Code no Android.
+Após o deploy do job `01a25b3e-b6eb-732b-b248-cf212b41868b` (status
+`succeeded`) na Hostinger, em 2026-12-09, com o site completo restaurado
+após incidente 403. Desenvolvimento parado aguardando o reteste do usuário
+do QR Code no Android.
