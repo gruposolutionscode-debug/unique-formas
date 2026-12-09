@@ -63,9 +63,13 @@ Deploy Hostinger:
   (restauração: envio do site completo com `index.html`, `app.js`, `style.css`,
   `api.php`, `config.php` de produção, `consignado_*.php`, `.htaccess`,
   `assets/`). Site voltou ao ar.
+- job `01a25b26-b41f-71d2-8bc7-30ce17e46b35`, status `succeeded` (envio
+  deste deploy: `api.php` e `app.js` com busca/filtros de consignados,
+  filtro de periodo, coluna Criado em dd/mm/aaaa hh:mm). Site no ar.
 
-Branch atual de trabalho: `master` (merge de `fix/estoque-colunas-consignado`
-e de `feat/consignado-cliente-mobile-responsive` concluídos).
+Branch atual de trabalho: `master` (merge de `fix/estoque-colunas-consignado`,
+de `feat/consignado-cliente-mobile-responsive` e de
+`feat/consignados-filtros-busca` concluídos).
 
 **2026-12-09 (esta sessão) — Nova branch em desenvolvimento:**
 - `feat/consignados-filtros-busca` (commit `b44397e`, nao mergada na master,
@@ -159,7 +163,7 @@ Pendências conhecidas restantes (ver `ROADMAP.md`):
 
 ## Ponto exato onde o desenvolvimento foi interrompido
 
-Após o merge da branch `fix/estoque-colunas-consignado` na `master` (commit
-`3a585f5`) e a migração/remoção das pendências do QR Code e do
-`deploy_hostinger/`, em 2026-12-09. Desenvolvimento parado aguardando o
-reteste do usuário do QR Code no Android.
+Após o deploy do job `01a25b26-b41f-71d2-8bc7-30ce17e46b35` (status
+`succeeded`) na Hostinger, em 2026-12-09, com a branch
+`feat/consignados-filtros-busca` mergada na `master`. Desenvolvimento parado
+aguardando o reteste do usuário do QR Code no Android.
