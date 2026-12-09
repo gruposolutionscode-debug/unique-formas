@@ -771,12 +771,15 @@ table.rt tr:focus-within td select {
 }
 
 .pfbox {
-  max-width: 660px;
+  max-width: 880px;
+  width: 96vw;
   display: flex;
   flex-direction: column;
-  max-height: 92vh;
+  max-height: 96vh;
   overflow: hidden;
+  padding: 12px 20px 10px;
 }
+.pfbox h2 { font-size: 17px; margin: 0 0 10px; }
 .pf-scroll {
   overflow-y: auto;
   overflow-x: hidden;
@@ -784,14 +787,59 @@ table.rt tr:focus-within td select {
   min-height: 0;
   padding-right: 2px;
 }
+.pfg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px 14px;
+}
+.pfg label {
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+  color: var(--muted);
+  gap: 3px;
+}
+.pfg input[type="text"],
+.pfg input[type="number"] {
+  height: 32px;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--input-bg);
+  color: var(--text);
+  font-size: 13px;
+  width: 100%;
+}
+.pfg input:focus { outline: none; border-color: var(--accent); }
+.pfg .pf-num-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr 1fr;
+  gap: 14px;
+  grid-column: 1/-1;
+}
+.pfg .pf-num-row label { display: flex; flex-direction: column; font-size: 12px; color: var(--muted); gap: 3px; }
+.pfg .pf-num-row input { height: 32px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--input-bg); color: var(--text); font-size: 13px; width: 100%; }
+.pfbox .pfbox-x {
+  position: absolute; top: 10px; right: 14px;
+  background: none; border: 0; color: var(--muted);
+  font-size: 20px; line-height: 1; cursor: pointer; padding: 4px;
+}
+.pfbox .pfbox-x:hover { color: var(--text); }
+.pf-img-duas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.pf-img-duas .pf-drop { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .pf-foot {
   flex: none;
   display: flex;
   gap: 8px;
   justify-content: flex-end;
   flex-wrap: wrap;
-  padding-top: 10px;
-  margin-top: 4px;
+  padding-top: 8px;
+  margin-top: 2px;
   border-top: 1px solid var(--border);
   background: var(--card-bg);
 }
@@ -817,19 +865,25 @@ table.rt tr:focus-within td select {
 .pfprev {
   background: var(--calc-bg);
   border-radius: 4px;
-  padding: 6px 9px;
-  font-size: 12.5px;
-  margin: 8px 0;
+  padding: 5px 9px;
+  font-size: 12px;
+  margin: 6px 0;
   color: var(--text);
 }
+.pfbox textarea {
+  min-height: 30px;
+  resize: vertical;
+}
+.pfbox .hint { margin-bottom: 6px !important; }
+.pfbox h2 { margin-bottom: 6px; }
 
 /* Modal de produto: secoes de cores e anexos */
 .pf-sec {
   grid-column: 1/-1;
   border: 1px solid var(--border);
   border-radius: 8px;
-  padding: 12px;
-  margin-top: 4px;
+  padding: 8px 10px;
+  margin-top: 2px;
   background: var(--card-bg);
 }
 .pf-sec-tit {
@@ -840,7 +894,7 @@ table.rt tr:focus-within td select {
   font-size: 13px;
   font-weight: 700;
   color: var(--text);
-  margin: 0 0 10px;
+  margin: 0 0 7px;
 }
 .pf-badge {
   font-size: 10px;
@@ -853,13 +907,18 @@ table.rt tr:focus-within td select {
 .pf-badge-verde { background: #2e7d32; }
 .pf-cores {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(4, 1fr);
   gap: 8px;
+}
+@media (max-width: 760px) {
+  .pf-cores { grid-template-columns: 1fr 1fr; }
+  .pfg .pf-num-row { grid-template-columns: 1fr 1fr; }
+  .pf-img-duas { grid-template-columns: 1fr; }
 }
 .pf-cor-card {
   border: 1px solid var(--border);
   border-radius: 8px;
-  padding: 8px;
+  padding: 5px 7px;
   background: var(--input-bg);
 }
 .pf-cor-top {
@@ -912,7 +971,7 @@ table.rt tr:focus-within td select {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-top: 8px;
+  margin-top: 6px;
 }
 .pf-cor-g {
   flex: 1;
@@ -924,7 +983,7 @@ table.rt tr:focus-within td select {
   border-radius: 6px;
   background: var(--card-bg);
   padding: 0 8px;
-  height: 32px;
+  height: 30px;
   box-sizing: border-box;
 }
 .pf-cor-g input {
@@ -956,7 +1015,7 @@ table.rt tr:focus-within td select {
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-  margin-top: 10px;
+  margin-top: 7px;
 }
 .pf-cor-total {
   margin-left: auto;
@@ -967,15 +1026,17 @@ table.rt tr:focus-within td select {
 .pf-drop {
   border: 1.5px dashed var(--border);
   border-radius: 8px;
-  padding: 16px 12px;
+  padding: 5px 10px;
   text-align: center;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 11px;
+  line-height: 1.35;
   cursor: pointer;
   transition: border-color .15s, background .15s;
 }
 .pf-drop:hover, .pf-drop.over { border-color: var(--accent); background: var(--input-bg); }
-.pf-drop b { display: block; color: var(--text); font-size: 13px; margin-bottom: 2px; }
+.pf-drop b { display: block; color: var(--text); font-size: 12.5px; margin-bottom: 1px; }
+.pf-drop .pf-drop-ico { font-size: 18px; line-height: 1; margin-bottom: 2px; }
 .pf-arq-item {
   display: flex;
   align-items: center;
@@ -994,20 +1055,24 @@ table.rt tr:focus-within td select {
 .pf-arq-bar i { display: block; height: 100%; background: var(--accent); width: 0%; transition: width .15s; }
 .pf-img-prev {
   width: 100%;
-  height: 150px;
+  height: 62px;
   object-fit: cover;
   border-radius: 8px;
   border: 1px solid var(--border);
   display: block;
+  background: var(--calc-bg);
 }
 .pf-duas-col {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  gap: 10px;
   grid-column: 1/-1;
+  align-items: start;
 }
+.pf-duas-col .pf-sec { margin-top: 0; grid-column: auto; }
 @media (max-width: 760px) {
   .pf-duas-col { grid-template-columns: 1fr; }
+  .pf-cores { grid-template-columns: 1fr 1fr; }
   .mbox { max-height: 100dvh; }
 }
 
