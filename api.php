@@ -480,8 +480,12 @@ try {
         unset($p);
         // Cores e anexos por lote (somente metadados; binarios via prod_arq autenticado)
         $coresPorProd = [];
-        foreach ($db->query('SELECT * FROM produto_cores ORDER BY produto_id, ordem')->fetchAll() as $r)
-            $coresPorProd[(int) $r['produto_id']][] = ['cor' => $r['cor'], 'nome_cor' => $r['nome_cor'], 'gramas' => (float) $r['gramas']];
+        foreach ($db->query('SELECT * FROM produto_cores ORDER BY produto_id, ordem')->fetchAll() as $r) {
+            // filNome: nome do filamento cadastrado correspondente (cor+nome_cor) p/ o calc() resolver o preco/kg da cor
+            $stf = $db->prepare('SELECT nome FROM filamentos WHERE cor=? AND nome_cor=? LIMIT 1');
+            $stf->execute([$r['cor'], $r['nome_cor']]); $fn = $stf->fetchColumn();
+            $coresPorProd[(int) $r['produto_id']][] = ['cor' => $r['cor'], 'nome_cor' => $r['nome_cor'], 'gramas' => (float) $r['gramas'], 'filNome' => $fn !== false ? $fn : ''];
+        }
         $arqPorProd = [];
         foreach ($db->query('SELECT * FROM produto_arquivos ORDER BY produto_id, id')->fetchAll() as $r)
             $arqPorProd[(int) $r['produto_id']][] = ['id' => (int) $r['id'], 'tipo' => $r['tipo'], 'nome_original' => $r['nome_original'], 'tamanho' => (int) $r['tamanho'], 'mime' => $r['mime']];

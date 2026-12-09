@@ -130,7 +130,15 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 
 function calc(p){
   const C=S.cfg,kg=(S.fil.find(x=>x.n===p.f)||{}).p||0,c={kg};
-  c.fil=p.g*kg/1000;c.en=p.h*C.ed/24;c.dep=p.h*C.dd/24;c.out=(p.o||0)*p.q;
+  // Custo de filamento por cor: cada grama usa o preco/kg do filamento daquela cor
+  // (fallback: filamento principal p.f quando a cor/filamento nao resolve).
+  if(Array.isArray(p.cores)&&p.cores.length){
+    c.fil=p.cores.reduce((a,co)=>{
+      const preco=(S.fil.find(x=>x.n===(co.filNome||p.f))||{}).p||kg||0;
+      return a+(+co.gramas||0)*preco/1000;
+    },0);
+  }else c.fil=p.g*kg/1000;
+  c.en=p.h*C.ed/24;c.dep=p.h*C.dd/24;c.out=(p.o||0)*p.q;
   c.tot=c.fil+c.en+c.dep+c.out;c.un=p.q>0?c.tot/p.q:0;c.tx=p.v*C.tx/100;
   c.lu=p.v-c.un-c.tx;c.mg=p.v>0?c.lu/p.v:0;c.lb=c.lu*p.q;c.lh=p.h>0?c.lb/p.h:0;
   const d=1-C.tx/100-C.ma/100;c.sug=d>0?c.un/d:0;
@@ -494,7 +502,7 @@ function updPF(){
     const somaCores=pfCoresTotal();
     const gEfetivo=somaCores>0?somaCores:NUM(d.g);
     if(!(gEfetivo||NUM(d.h))){el.textContent='Preencha gramas e horas para ver o custo por unidade.';return}
-    const c=calc({q,g:gEfetivo,h:NUM(d.h),o:NUM(d.o),v:NUM(d.v),f:d.f});
+    const c=calc({q,g:gEfetivo,h:NUM(d.h),o:NUM(d.o),v:NUM(d.v),f:d.f,cores:PF.cores});
     custoProducaoUn=c.un;
     // Exibe a soma das cores no campo de gramas (somente leitura visual; salva pelo backend)
     const gInp=document.querySelector('[data-pf="g"]');
