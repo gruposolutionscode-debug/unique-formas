@@ -1104,7 +1104,7 @@ async function carregarLog(){
 const TABS={painel:['Painel',painel],clientes:['Clientes',clientes],produtos:['Produtos',produtos],vendas:['Vendas',vendas],consignados:['Consignados',consignados],estoque:['Estoque',estoque],simulador:['Simulador',simulador],usuarios:['Usuarios e Permissoes',usuarios],config:['Configurações',config]};
 
 // ===== Consignados =====
-let CONS={consignados:[],notificacoes:[],modal:{id:0,itens:[],cli:0,cln:'',obs:''},lastNotifId:0,lastNotifInit:false,pollTimer:null};
+let CONS={consignados:[],notificacoes:[],modal:{id:0,itens:[],cli:0,cln:'',obs:''},lastNotifId:0,lastNotifInit:false,pollTimer:null,filtro:{q:'',status:'',dataDe:'',dataAte:'',periodo:''}};
 async function carregarConsignados(){
   try{const d=await api('consignado',{op:'listar'});CONS.consignados=d.consignados||[];}catch(e){CONS.consignados=[];notify(e.message);}
   try{const d=await api('consignado',{op:'notificacoes'});CONS.notificacoes=d.notificacoes||[];}catch(e){CONS.notificacoes=[];}
@@ -1199,12 +1199,49 @@ function iniciarPollConsignados(){
 }
 function brl2(v){return 'R$ '+Number(v||0).toFixed(2).replace('.',',');}
 function fmtD2(d){return d?String(d).substring(0,10):'-';}
+function fmtD3(d){if(!d)return'-';const s=String(d);const y=s.substring(0,4),m=s.substring(5,7),dd=s.substring(8,10),hh=s.substring(11,13),mm=s.substring(14,16);return dd+'/'+m+'/'+y+' '+hh+':'+mm;}
 function consStatusTag(s){const c={ativo:'#1b5e20',concluido:'#1a237e',cancelado:'#b71c1c'}[s]||'#666';return '<span style="display:inline-block;padding:2px 8px;border-radius:3px;font-size:11px;color:#fff;background:'+c+'">'+s+'</span>';}
 function consignados(){
   const nLidas=CONS.notificacoes.filter(x=>!x.lida).length;
-  const rows=CONS.consignados.map(c=>`<tr><td class="l"><b>${esc(c.numero)}</b><br><small style="color:#666">${esc(c.cliente_nome||'-')}</small></td><td class="c">${consStatusTag(c.status)}</td><td class="c">${fmtD2(c.data_criacao)}</td><td class="n">${brl2(c.valor_total)}</td><td class="n">${brl2(c.valor_vendido)}</td><td class="n">${brl2((c.valor_total||0)-(c.valor_vendido||0))}</td><td class="c" style="white-space:normal"><button class="sm" data-cpdf="${c.id}">PDF</button><button class="sm" data-cqr="${c.id}">QR</button><button class="sm" data-cdet="${c.id}">Detalhes</button></td></tr>`).join('');
+  // Filtros: busca por cliente/telefone/numero, status e intervalo de data
+  const q=norm(CONS.filtro.q);
+  const lista=CONS.consignados.filter(c=>{
+    if(q){
+      const hay=norm((c.numero||'')+' '+(c.cliente_nome||'')+' '+(c.tel||''));
+      if(!hay.includes(q))return false;
+    }
+    if(CONS.filtro.status&&c.status!==CONS.filtro.status)return false;
+    const d=(c.data_criacao||'').substring(0,10);
+    if(CONS.filtro.dataDe&&d<CONS.filtro.dataDe)return false;
+    if(CONS.filtro.dataAte&&d>CONS.filtro.dataAte)return false;
+    if(CONS.filtro.periodo){
+      const hojeStr=new Date().toISOString().substring(0,10);
+      const dObj=new Date(hojeStr);
+      const ontemObj=new Date(dObj);ontemObj.setDate(dObj.getDate()-1);
+      const ontemStr=ontemObj.toISOString().substring(0,10);
+      const semanaObj=new Date(dObj);semanaObj.setDate(dObj.getDate()-6);
+      const semanaStr=semanaObj.toISOString().substring(0,10);
+      const mesObj=new Date(dObj);mesObj.setMonth(dObj.getMonth()-1);
+      const mesStr=mesObj.toISOString().substring(0,10);
+      let lim;
+      if(CONS.filtro.periodo==='hoje')lim=hojeStr;
+      else if(CONS.filtro.periodo==='ontem')lim=ontemStr;
+      else if(CONS.filtro.periodo==='semana')lim=semanaStr;
+      else if(CONS.filtro.periodo==='mes')lim=mesStr;
+      else lim=null;
+      if(lim&&d<lim)return false;
+    }
+    return true;
+  });
+  const selAtivo=CONS.filtro.status==='ativo'?' selected':'';
+  const selConcluido=CONS.filtro.status==='concluido'?' selected':'';
+  const selHoje=CONS.filtro.periodo==='hoje'?' selected':'';
+  const selOntem=CONS.filtro.periodo==='ontem'?' selected':'';
+  const selSemana=CONS.filtro.periodo==='semana'?' selected':'';
+  const selMes=CONS.filtro.periodo==='mes'?' selected':'';
+  const rows=lista.map(c=>`<tr><td class="l"><b>${esc(c.numero)}</b><br><small style="color:#666">${esc(c.cliente_nome||'-')}</small></td><td class="c">${consStatusTag(c.status)}</td><td class="c">${fmtD3(c.data_criacao)}</td><td class="n">${brl2(c.valor_total)}</td><td class="n">${brl2(c.valor_vendido)}</td><td class="n">${brl2((c.valor_total||0)-(c.valor_vendido||0))}</td><td class="c" style="white-space:normal"><button class="sm" data-cpdf="${c.id}">PDF</button><button class="sm" data-cqr="${c.id}">QR</button><button class="sm" data-cdet="${c.id}">Detalhes</button></td></tr>`).join('');
   const notRows=CONS.notificacoes.map(n=>`<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #eee;font-size:12px"><div style="flex:1"><b style="color:#f57c00">Nova venda</b> - consignado <b>${esc(n.numero)}</b><small style="color:#666"> · ${fmtD2(n.data_criacao)}</small></div><span class="${n.lida?'':'on'}" style="font-size:10px">${n.lida?'lida':'nova'}</span> <button class="sm" style="padding:2px 6px;font-size:11px" data-cnread="${n.id}">${n.lida?'OK':'Marcar lida'}</button></div>`).join('')||'<div style="font-size:12px;color:#666;padding:8px">Sem notificações.</div>';
-  return `<div class="card"><div class="fbar" style="margin-bottom:10px"><div class="fq"><button class="b" id="cnovo">+ Novo consignado</button></div><div style="font-size:12px;color:#666">Notificações: <b style="color:${nLidas?'#b71c1d':'#2e7d32'}">${nLidas} nova(s)</b></div></div>
+  return `<div class="card"><div class="fbar" style="margin-bottom:10px;display:flex;flex-wrap:nowrap;gap:8px;align-items:flex-start"><div style="flex:none"><button class="b" id="cnovo">+ Novo consignado</button></div><div style="flex:1;min-width:240px"><label style="font-size:11px;color:var(--muted);display:block;margin-bottom:2px">Buscar (cliente, telefone ou nº)</label><input id="cbusca" type="search" placeholder="Nome, telefone ou número" value="${esc(CONS.filtro.q)}" style="width:100%;padding:4px 8px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text)"></div><div style="display:flex;flex-direction:column;gap:2px"><label style="font-size:11px;color:var(--muted);margin:0">Status</label><select id="cstatus" style="padding:4px 8px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text);min-width:95px"><option value="">todos</option><option value="ativo"${selAtivo}>Ativo</option><option value="concluido"${selConcluido}>Concluído</option></select></div><div style="display:flex;flex-direction:column;gap:2px"><label style="font-size:11px;color:var(--muted);margin:0">Período</label><select id="cperiodo" style="padding:4px 8px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text);min-width:95px"><option value="">todos</option><option value="hoje"${selHoje}>Hoje</option><option value="ontem"${selOntem}>Ontem</option><option value="semana"${selSemana}>Esta Semana</option><option value="mes"${selMes}>Este Mês</option></select></div><label style="font-size:11px;color:var(--muted);display:flex;align-items:center;gap:4px">De <input id="cdataDe" type="date" value="${esc(CONS.filtro.dataDe)}" style="padding:4px 6px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text)"></label><label style="font-size:11px;color:var(--muted);display:flex;align-items:center;gap:4px">Até <input id="cdataAte" type="date" value="${esc(CONS.filtro.dataAte)}" style="padding:4px 6px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text)"></label><div style="font-size:12px;color:var(--muted);margin-left:auto">Notificações: <b style="color:${nLidas?'#b71c1d':'#2e7d32'}">${nLidas} nova(s)</b></div></div>
   <div class="wrap"><table class="rt"><tr><th>Nº</th><th>Cliente</th><th>Status</th><th>Criado</th><th class="c">Valor total</th><th class="c">Vendido</th><th class="c">Pendente</th><th class="c">Ações</th></tr>${rows||'<tr><td colspan="8" class="c">Nenhum consignado cadastrado.</td></tr>'}</table></div>
   <div class="card" style="margin-top:14px"><h2 style="font-size:14px">Notificações de vendas</h2>${notRows}</div></div>`;
 }
@@ -1346,6 +1383,11 @@ async function render(){
 }
 document.addEventListener('change',async e=>{
   const t=e.target;
+  if(t.id=='cbusca'){CONS.filtro.q=t.value;renderConsignadosLeve();return}
+  if(t.id=='cstatus'){CONS.filtro.status=t.value;renderConsignadosLeve();return}
+  if(t.id=='cdataDe'){CONS.filtro.dataDe=t.value;renderConsignadosLeve();return}
+  if(t.id=='cdataAte'){CONS.filtro.dataAte=t.value;renderConsignadosLeve();return}
+  if(t.id=='cperiodo'){CONS.filtro.periodo=t.value;renderConsignadosLeve();return}
   if(t.id=='file'){const r=new FileReader();r.onload=async()=>{try{const d=JSON.parse(r.result);if(!confirm('Importar vai SUBSTITUIR todos os dados atuais pelo backup. Continuar?'))return;await api('import',{cli:d.cli,aj:d.aj,vendas:d.vendas,cfg:d.cfg,fil:d.fil||[],prod:(d.prod||[]).slice().sort((a,b)=>(a.id||0)-(b.id||0))});await carregar()}catch(x){notify('Não foi possível importar: '+x.message)}};r.readAsText(t.files[0]);t.value='';return}
   if(t.id=='pftipo'){FP.tipo=t.value;FP.a='';FP.b='';render();return}
   if(t.id=='pfdataa'){FP.a=t.value;render();return}
@@ -1380,6 +1422,7 @@ function formatarTelefone(v){
 }
 document.addEventListener('input',e=>{
   const t=e.target;
+  if(t.id=='cbusca'){CONS.filtro.q=t.value;renderConsignadosLeve();return}
   if(t.dataset.c==='tel'){
     const val=formatarTelefone(t.value);
     if(val!==t.value)t.value=val;
