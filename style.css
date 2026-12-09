@@ -320,6 +320,49 @@ button.g {
   color: var(--text);
 }
 
+/* Barra de filtros de Consignados: altura uniforme, labels consistentes */
+.cons-fbar {
+  align-items: flex-start;
+}
+.cons-fbar .cons-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cons-fbar .cons-lbl {
+  font-size: 11px;
+  color: var(--muted);
+  margin: 0;
+  line-height: 1.2;
+  min-height: 14px;
+}
+.cons-fbar input[type="text"],
+.cons-fbar input[type="search"],
+.cons-fbar input[type="date"],
+.cons-fbar select,
+.cons-fbar button.b,
+.cons-fbar button.g {
+  height: 32px;
+  box-sizing: border-box;
+  padding-top: 0;
+  padding-bottom: 0;
+  font-size: 13px;
+}
+.cons-fbar button.b,
+.cons-fbar button.g {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+.cons-fbar .cons-notif {
+  font-size: 12px;
+  color: var(--muted);
+  margin-left: auto;
+  min-height: 14px;
+  text-align: right;
+}
+
 button.x {
   background: none;
   border: 0;
