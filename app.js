@@ -1190,14 +1190,20 @@ function renderConsignadosLeve(){
   const app=document.getElementById('app'); if(!app)return;
   const modal=document.getElementById('modal');
   const mHTML=modal?modal.innerHTML:'', mDisp=modal?modal.style.display:'';
-  // Preserva foco/selecao do campo de busca: o re-render destroi e recria o input a cada tecla.
+  // Preserva foco E valor do campo ativo: o re-render destroi e recria o input a cada tecla.
   const ae=document.activeElement;
   const focoId=ae&&ae.id?ae.id:'';
+  const focoVal=focoId&&'value' in ae?ae.value:null;
+  const focoSel=(focoId&&typeof ae.selectionStart==='number')?ae.selectionStart:null;
   app.innerHTML=TABS.consignados[1]();
   if(modal){modal.innerHTML=mHTML;modal.style.display=mDisp;}
   if(focoId){
     const novo=document.getElementById(focoId);
-    if(novo){novo.focus();try{const v=novo.value||'';novo.setSelectionRange(v.length,v.length);}catch(e){}}
+    if(novo){
+      if(focoVal!==null&&'value' in novo)novo.value=focoVal;
+      novo.focus();
+      try{const p=focoSel!==null?focoSel:(novo.value||'').length;novo.setSelectionRange(Math.min(p,(novo.value||'').length),Math.min(p,(novo.value||'').length));}catch(e){}
+    }
   }
 }
 function iniciarPollConsignados(){
