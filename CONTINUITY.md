@@ -24,8 +24,10 @@ pública do cliente (`consignado_cliente.php`), branch
   `min-height: 48px`, touch targets >= 44px
 - Botão CTA full width, `min-height: 52px`, feedback hover/ativo/desabilitado
 - Breakpoints em 760px e 480px
-- Pendente: merge na `master` e novo deploy na Hostinger (somente arquivo
-  alterado, REGRA MASTER)
+- Merge na `master` (commit `9549848`, --no-ff) e **deploy na Hostinger**
+  realizado: job `01a25ad1-70af-7d4f-bdcd-c0b3a0125e5a`, status `succeeded`.
+  Enviado somente o zip com os arquivos alterados (`consignado_cliente.php`,
+  `consignado_qr.php`), nunca o projeto inteiro (REGRA MASTER).
 
 **2026-12-09 (esta sessão)** — Concluídas as pendências do passo 2 e 3:
 
@@ -49,11 +51,14 @@ Atividade funcional anterior (deployado em 2026-12-09 via MCP da Hostinger):
   `await carregar()` (recarrega `load`/`consItens`) em vez de só
   `carregarConsignados();render()`. Resultado: o Estoque atualiza sem F5.
 
-Deploy Hostinger: job `01a258fe-bb07-7e2d-b388-17ffdbe81343`, HTTP 200,
-cache servidor+CDN limpo. Só `api.php` e `app.js` foram enviados no pacote.
+Deploy Hostinger:
+- job `01a258fe-bb07-7e2d-b388-17ffdbe81343`, HTTP 200, cache servidor+CDN
+  limpo (envio anterior: `api.php` e `app.js`).
+- job `01a25ad1-70af-7d4f-bdcd-c0b3a0125e5a`, status `succeeded` (envio
+  deste deploy: somente `consignado_cliente.php` e `consignado_qr.php`).
 
 Branch atual de trabalho: `master` (merge de `fix/estoque-colunas-consignado`
-concluído).
+e de `feat/consignado-cliente-mobile-responsive` concluídos).
 
 ## Arquivos efetivamente modificados (sessões recentes, deployados)
 
@@ -123,14 +128,10 @@ concluído).
    usuário com o aparelho em mãos): gerar um PDF **novo** de consignado (já
    com o QR `api.qrserver.com` 500×500 `ecc=H`) e escanear o QR Code,
    confirmando leitura e formatação já corrigidas.
-2. **Testar a tela pública do cliente em mobile real** (branch
-   `feat/consignado-cliente-mobile-responsive`, commit `16eb991`):
-   confirmar que as linhas da tabela aparecem como cards, os campos de
-   quantidade são fáceis de tocar e o botão "Confirmar venda" funciona.
-3. Se OK, fazer merge da branch na `master` e considerar novo deploy na
-   Hostinger enviando somente os arquivos alterados
-   (`consignado_qr.php`, `consignado_cliente.php`), nunca o projeto inteiro
-   (REGRA MASTER).
+2. **Testar a tela pública do cliente em mobile real** (já deployado na
+   Hostinger, uniqueformas.com.br): confirmar que as linhas da tabela
+   aparecem como cards, os campos de quantidade são fáceis de tocar e o
+   botão "Confirmar venda" funciona.
 
 Pendências conhecidas restantes (ver `ROADMAP.md`):
 - Importação do banco na Hostinger: banco criado; import do SQL é manual via
