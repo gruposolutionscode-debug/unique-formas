@@ -1323,10 +1323,10 @@ document.addEventListener('click',async e=>{
 });
 function openConsignadoModalDetalhe(c){
   const m=document.getElementById('modal');
-  const rows=c.itens.map(i=>`<tr style="font-size:12px"><td class="l" style="padding:4px 8px">${esc(i.produto_nome)}</td><td class="c" style="padding:4px 8px">${i.qtd_entregue}</td><td class="c" style="padding:4px 8px">${i.qtd_vendida}</td><td class="c" style="padding:4px 8px">${i.qtd_entregue-i.qtd_vendida}</td><td class="n" style="padding:4px 8px">${brl2(i.preco_unit)}</td><td class="n" style="padding:4px 8px">${brl2(i.subtotal)}</td></tr>`).join('');
-  m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:700px;width:94vw;padding:14px"><h2 style="margin:0 0 10px 0;font-size:15px">Consignado ${esc(c.numero)}</h2>
+  const rows=c.itens.map(i=>{const dev=i.qtd_devolvida||0;const rest=i.qtd_entregue-i.qtd_vendida-dev;return `<tr style="font-size:12px"><td class="l" style="padding:4px 8px">${esc(i.produto_nome)}</td><td class="c" style="padding:4px 8px">${i.qtd_entregue}</td><td class="c" style="padding:4px 8px">${i.qtd_vendida}</td><td class="c" style="padding:4px 8px">${dev}</td><td class="c" style="padding:4px 8px">${rest}</td><td class="n" style="padding:4px 8px">${brl2(i.preco_unit)}</td><td class="n" style="padding:4px 8px">${brl2(i.subtotal)}</td></tr>`}).join('');
+  m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:820px;width:94vw;padding:14px"><h2 style="margin:0 0 10px 0;font-size:15px">Consignado ${esc(c.numero)}</h2>
   <p style="font-size:12px;color:#666;margin:0 0 8px"><b>Cliente:</b> ${esc(c.cliente_nome)} &nbsp;·&nbsp; <b>Status:</b> ${consStatusTag(c.status)} &nbsp;·&nbsp; <b>Criado:</b> ${fmtD2(c.data_criacao)}</p>
-  <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:8px"><thead><tr style="border-bottom:2px solid #f57c00"><th style="text-align:left;padding:4px 8px">Produto</th><th class="c" style="padding:4px 8px">Entregue</th><th class="c" style="padding:4px 8px">Vendido</th><th class="c" style="padding:4px 8px">Restante</th><th class="n" style="padding:4px 8px">Preço un.</th><th class="n" style="padding:4px 8px">Subtotal</th></tr></thead><tbody>${rows}</tbody></table>
+  <div style="overflow-x:auto"><table style="width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px;margin-bottom:8px"><colgroup><col style="width:32%"><col style="width:11%"><col style="width:11%"><col style="width:13%"><col style="width:11%"><col style="width:11%"><col style="width:11%"></colgroup><thead><tr style="border-bottom:2px solid #f57c00"><th style="text-align:left;padding:4px 6px">Produto</th><th class="c" style="padding:4px 6px">Entregue</th><th class="c" style="padding:4px 6px">Vendido</th><th class="c" style="padding:4px 6px">Devolvidos</th><th class="c" style="padding:4px 6px">Restante</th><th class="n" style="padding:4px 6px">Preço un.</th><th class="n" style="padding:4px 6px">Subtotal</th></tr></thead><tbody>${rows}</tbody></table></div>
   <div style="font-size:13px;text-align:right"><b>Valor total:</b> ${brl2(c.valor_total)} &nbsp; <b>Vendido:</b> ${brl2(c.valor_vendido)} &nbsp; <b>Pendente:</b> ${brl2((c.valor_total||0)-(c.valor_vendido||0))}</div>
   <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="g" id="cdclose" style="padding:6px 14px">Fechar</button><button class="b" id="cdqr" style="padding:6px 16px">Gerar QR Code</button><button class="b" id="cdpdf" style="padding:6px 16px">Gerar PDF</button></div></div>`;
   m.style.display='flex';
@@ -1336,21 +1336,22 @@ function openConsignadoModalDetalhe(c){
 }
 function openConsignadoModalDevolver(c){
   const m=document.getElementById('modal');
-  const itens=(c.itens||[]).filter(i=>(i.qtd_entregue-i.qtd_vendida)>0);
+  const itens=(c.itens||[]).filter(i=>(i.qtd_entregue-i.qtd_vendida-(i.qtd_devolvida||0))>0);
   const rows=itens.map(i=>{
-    const rest=i.qtd_entregue-i.qtd_vendida;
+    const rest=i.qtd_entregue-i.qtd_vendida-(i.qtd_devolvida||0);
     return `<tr style="font-size:12px">
       <td class="c" style="padding:4px 8px"><input type="checkbox" class="cdvchk" data-id="${i.id}" data-rest="${rest}" checked style="width:16px;height:16px;cursor:pointer"></td>
       <td class="l" style="padding:4px 8px">${esc(i.produto_nome)}<br><small style="color:#777">preço un: ${brl2(i.preco_unit)}</small></td>
       <td class="c" style="padding:4px 8px">${i.qtd_entregue}</td>
       <td class="c" style="padding:4px 8px">${i.qtd_vendida}</td>
+      <td class="c" style="padding:4px 8px">${i.qtd_devolvida||0}</td>
       <td class="c" style="padding:4px 8px"><b style="color:${rest<=0?'#b71c1c':'#1b5e20'}">${rest}</b></td>
-      <td class="c" style="padding:4px 8px"><input type="number" class="cdvqtd" data-id="${i.id}" data-rest="${rest}" min="1" max="${rest}" value="${rest}" style="width:70px;padding:4px 6px;font-size:13px;text-align:center;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text)"></td>
+      <td class="c" style="padding:4px 6px"><input type="number" class="cdvqtd" data-id="${i.id}" data-rest="${rest}" min="1" max="${rest}" value="${rest}" style="width:100%;min-width:56px;box-sizing:border-box;padding:4px 6px;font-size:13px;text-align:center;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text)"></td>
     </tr>`;
-  }).join('')||'<tr><td colspan="6" class="c" style="padding:12px">Nenhum item com saldo para devolver.</td></tr>';
-  m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:760px;width:94vw;padding:14px"><h2 style="margin:0 0 10px 0;font-size:15px">Devolver itens — Consignado ${esc(c.numero)}</h2>
+  }).join('')||'<tr><td colspan="7" class="c" style="padding:12px">Nenhum item com saldo para devolver.</td></tr>';
+  m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:820px;width:94vw;padding:14px"><h2 style="margin:0 0 10px 0;font-size:15px">Devolver itens — Consignado ${esc(c.numero)}</h2>
   <p style="font-size:12px;color:#666;margin:0 0 8px"><b>Cliente:</b> ${esc(c.cliente_nome)} &nbsp;·&nbsp; <b>Status:</b> ${consStatusTag(c.status)} &nbsp;·&nbsp; Marque os produtos, ajuste a quantidade a devolver e confirme. O item volta para o estoque.</p>
-  <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:8px"><thead><tr style="border-bottom:2px solid #f57c00"><th class="c" style="padding:4px 8px">Devolver?</th><th style="text-align:left;padding:4px 8px">Produto</th><th class="c" style="padding:4px 8px">Entregue</th><th class="c" style="padding:4px 8px">Vendido</th><th class="c" style="padding:4px 8px">Restante</th><th class="c" style="padding:4px 8px">Qtd a devolver</th></tr></thead><tbody>${rows}</tbody></table>
+  <div style="overflow-x:auto"><table style="width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px;margin-bottom:8px"><colgroup><col style="width:64px"><col style="width:34%"><col style="width:11%"><col style="width:11%"><col style="width:13%"><col style="width:11%"><col style="width:20%"></colgroup><thead><tr style="border-bottom:2px solid #f57c00"><th class="c" style="padding:4px 6px">Devolver?</th><th style="text-align:left;padding:4px 6px">Produto</th><th class="c" style="padding:4px 6px">Entregue</th><th class="c" style="padding:4px 6px">Vendido</th><th class="c" style="padding:4px 6px">Devolvidos</th><th class="c" style="padding:4px 6px">Restante</th><th class="c" style="padding:4px 6px">Qtd a devolver</th></tr></thead><tbody>${rows}</tbody></table></div>
   <div id="cdeverro" style="color:#b71c1c;font-size:13px;min-height:16px;margin:4px 0"></div>
   <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="g" id="cdvcancel" style="padding:6px 14px">Cancelar</button><button class="b" id="cdvconfirm" style="padding:6px 16px">Confirmar devolução</button></div></div>`;
   m.style.display='flex';
