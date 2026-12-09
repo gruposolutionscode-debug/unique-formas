@@ -1186,12 +1186,18 @@ async function _pollConsignados(){
   else if(tab==='consignados')renderConsignadosLeve();
 }
 function renderConsignadosLeve(){
-  // Atualiza a lista/painel sem re-renderizar o modal (evita perder edicao em andamento).
+  // Atualiza apenas lista/notificacoes (os filtros nunca sao recriados, logo o
+  // campo de busca mantem foco e valor durante a digitacao). Nao toca no modal.
   const app=document.getElementById('app'); if(!app)return;
-  const modal=document.getElementById('modal');
-  const mHTML=modal?modal.innerHTML:'', mDisp=modal?modal.style.display:'';
-  app.innerHTML=TABS.consignados[1]();
-  if(modal){modal.innerHTML=mHTML;modal.style.display=mDisp;}
+  const tb=document.getElementById('consTbody');
+  if(!tb){ // fallback: tela ainda nao montada com os containers
+    const modal=document.getElementById('modal');
+    const mHTML=modal?modal.innerHTML:'', mDisp=modal?modal.style.display:'';
+    app.innerHTML=TABS.consignados[1]();
+    if(modal){modal.innerHTML=mHTML;modal.style.display=mDisp;}
+    return;
+  }
+  atualizarListaConsignados();
 }
 function iniciarPollConsignados(){
   if(CONS.pollTimer)return;
@@ -1201,11 +1207,9 @@ function brl2(v){return 'R$ '+Number(v||0).toFixed(2).replace('.',',');}
 function fmtD2(d){return d?String(d).substring(0,10):'-';}
 function fmtD3(d){if(!d)return'-';const s=String(d);const y=s.substring(0,4),m=s.substring(5,7),dd=s.substring(8,10),hh=s.substring(11,13),mm=s.substring(14,16);return dd+'/'+m+'/'+y+' '+hh+':'+mm;}
 function consStatusTag(s){const c={ativo:'#1b5e20',concluido:'#1a237e',cancelado:'#b71c1c'}[s]||'#666';return '<span style="display:inline-block;padding:2px 8px;border-radius:3px;font-size:11px;color:#fff;background:'+c+'">'+s+'</span>';}
-function consignados(){
-  const nLidas=CONS.notificacoes.filter(x=>!x.lida).length;
-  // Filtros: busca por cliente/telefone/numero, status e intervalo de data
+function consFiltrados(){
   const q=norm(CONS.filtro.q);
-  const lista=CONS.consignados.filter(c=>{
+  return CONS.consignados.filter(c=>{
     if(q){
       const hay=norm((c.numero||'')+' '+(c.cliente_nome||'')+' '+(c.tel||''));
       if(!hay.includes(q))return false;
@@ -1233,17 +1237,34 @@ function consignados(){
     }
     return true;
   });
+}
+function consRowsHTML(){
+  const lista=consFiltrados();
+  return lista.map(c=>`<tr><td class="l"><b>${esc(c.numero)}</b><br><small style="color:#666">${esc(c.cliente_nome||'-')}</small></td><td class="c">${consStatusTag(c.status)}</td><td class="c">${fmtD3(c.data_criacao)}</td><td class="c">${(c.qtd_total_itens!=null?c.qtd_total_itens:0)}</td><td class="n">${brl2(c.valor_total)}</td><td class="n">${brl2(c.valor_vendido)}</td><td class="n">${brl2((c.valor_total||0)-(c.valor_vendido||0))}</td><td class="c" style="white-space:normal"><button class="sm" data-cpdf="${c.id}">PDF</button><button class="sm" data-cqr="${c.id}">QR</button><button class="sm" data-cdet="${c.id}">Detalhes</button>${c.status==='ativo'?`<button class="sm" data-cdev="${c.id}">Devolver</button>`:''}</td></tr>`).join('')||'<tr><td colspan="8" class="c">Nenhum consignado cadastrado.</td></tr>';
+}
+function consNotifsHTML(){
+  return CONS.notificacoes.map(n=>`<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #eee;font-size:12px"><div style="flex:1"><b style="color:#f57c00">Nova venda</b> - consignado <b>${esc(n.numero)}</b><small style="color:#666"> · ${fmtD2(n.data_criacao)}</small></div><span class="${n.lida?'':'on'}" style="font-size:10px">${n.lida?'lida':'nova'}</span> <button class="sm" style="padding:2px 6px;font-size:11px" data-cnread="${n.id}">${n.lida?'OK':'Marcar lida'}</button></div>`).join('')||'<div style="font-size:12px;color:#666;padding:8px">Sem notificações.</div>';
+}
+// Atualiza SOMENTE a lista e as notificacoes. Os campos de filtro (busca/selects/datas)
+// ficam fora e nunca sao recriados — o input mantem foco, valor e cursor durante a digitacao.
+function atualizarListaConsignados(){
+  const tb=document.getElementById('consTbody'); if(tb)tb.innerHTML=consRowsHTML();
+  const nt=document.getElementById('consNotifs'); if(nt)nt.innerHTML=consNotifsHTML();
+  const nl=CONS.notificacoes.filter(x=>!x.lida).length;
+  const cnt=document.getElementById('consNotifCount');
+  if(cnt){cnt.innerHTML=nl+' nova(s)';cnt.style.color=nl?'#b71c1d':'#2e7d32';}
+}
+function consignados(){
+  const nLidas=CONS.notificacoes.filter(x=>!x.lida).length;
   const selAtivo=CONS.filtro.status==='ativo'?' selected':'';
   const selConcluido=CONS.filtro.status==='concluido'?' selected':'';
   const selHoje=CONS.filtro.periodo==='hoje'?' selected':'';
   const selOntem=CONS.filtro.periodo==='ontem'?' selected':'';
   const selSemana=CONS.filtro.periodo==='semana'?' selected':'';
   const selMes=CONS.filtro.periodo==='mes'?' selected':'';
-  const rows=lista.map(c=>`<tr><td class="l"><b>${esc(c.numero)}</b><br><small style="color:#666">${esc(c.cliente_nome||'-')}</small></td><td class="c">${consStatusTag(c.status)}</td><td class="c">${fmtD3(c.data_criacao)}</td><td class="c">${(c.qtd_total_itens!=null?c.qtd_total_itens:0)}</td><td class="n">${brl2(c.valor_total)}</td><td class="n">${brl2(c.valor_vendido)}</td><td class="n">${brl2((c.valor_total||0)-(c.valor_vendido||0))}</td><td class="c" style="white-space:normal"><button class="sm" data-cpdf="${c.id}">PDF</button><button class="sm" data-cqr="${c.id}">QR</button><button class="sm" data-cdet="${c.id}">Detalhes</button>${c.status==='ativo'?`<button class="sm" data-cdev="${c.id}">Devolver</button>`:''}</td></tr>`).join('');
-  const notRows=CONS.notificacoes.map(n=>`<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #eee;font-size:12px"><div style="flex:1"><b style="color:#f57c00">Nova venda</b> - consignado <b>${esc(n.numero)}</b><small style="color:#666"> · ${fmtD2(n.data_criacao)}</small></div><span class="${n.lida?'':'on'}" style="font-size:10px">${n.lida?'lida':'nova'}</span> <button class="sm" style="padding:2px 6px;font-size:11px" data-cnread="${n.id}">${n.lida?'OK':'Marcar lida'}</button></div>`).join('')||'<div style="font-size:12px;color:#666;padding:8px">Sem notificações.</div>';
-  return `<div class="card"><div class="fbar" style="margin-bottom:10px;display:flex;flex-wrap:nowrap;gap:8px;align-items:flex-start"><div style="flex:none"><button class="b" id="cnovo">+ Novo consignado</button></div><div style="flex:1;min-width:240px"><label style="font-size:11px;color:var(--muted);display:block;margin-bottom:2px">Buscar (cliente, telefone ou nº)</label><input id="cbusca" type="search" placeholder="Nome, telefone ou número" value="${esc(CONS.filtro.q)}" style="width:100%;padding:4px 8px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text)"></div><div style="display:flex;flex-direction:column;gap:2px"><label style="font-size:11px;color:var(--muted);margin:0">Status</label><select id="cstatus" style="padding:4px 8px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text);min-width:95px"><option value="">todos</option><option value="ativo"${selAtivo}>Ativo</option><option value="concluido"${selConcluido}>Concluído</option></select></div><div style="display:flex;flex-direction:column;gap:2px"><label style="font-size:11px;color:var(--muted);margin:0">Período</label><select id="cperiodo" style="padding:4px 8px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text);min-width:95px"><option value="">todos</option><option value="hoje"${selHoje}>Hoje</option><option value="ontem"${selOntem}>Ontem</option><option value="semana"${selSemana}>Esta Semana</option><option value="mes"${selMes}>Este Mês</option></select></div><label style="font-size:11px;color:var(--muted);display:flex;align-items:center;gap:4px">De <input id="cdataDe" type="date" value="${esc(CONS.filtro.dataDe)}" style="padding:4px 6px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text)"></label><label style="font-size:11px;color:var(--muted);display:flex;align-items:center;gap:4px">Até <input id="cdataAte" type="date" value="${esc(CONS.filtro.dataAte)}" style="padding:4px 6px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text)"></label><div style="font-size:12px;color:var(--muted);margin-left:auto">Notificações: <b style="color:${nLidas?'#b71c1d':'#2e7d32'}">${nLidas} nova(s)</b></div></div>
-  <div class="wrap"><table class="rt"><tr><th>Nº e Cliente</th><th>Status</th><th>Data de Criação</th><th class="c">Qtd Itens</th><th class="c">Valor Inicial</th><th class="c">Valor Vendido</th><th class="c">Valor Pendente</th><th class="c">Ações</th></tr>${rows||'<tr><td colspan="8" class="c">Nenhum consignado cadastrado.</td></tr>'}</table></div>
-  <div class="card" style="margin-top:14px"><h2 style="font-size:14px">Notificações de vendas</h2>${notRows}</div></div>`;
+  return `<div class="card"><div class="fbar" style="margin-bottom:10px;display:flex;flex-wrap:nowrap;gap:8px;align-items:flex-start"><div style="flex:none"><button class="b" id="cnovo">+ Novo consignado</button></div><div style="flex:1;min-width:240px"><label style="font-size:11px;color:var(--muted);display:block;margin-bottom:2px">Buscar (cliente, telefone ou nº)</label><input id="cbusca" type="search" placeholder="Nome, telefone ou número" value="${esc(CONS.filtro.q)}" style="width:100%;padding:4px 8px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text)"></div><div style="display:flex;flex-direction:column;gap:2px"><label style="font-size:11px;color:var(--muted);margin:0">Status</label><select id="cstatus" style="padding:4px 8px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text);min-width:95px"><option value="">todos</option><option value="ativo"${selAtivo}>Ativo</option><option value="concluido"${selConcluido}>Concluído</option></select></div><div style="display:flex;flex-direction:column;gap:2px"><label style="font-size:11px;color:var(--muted);margin:0">Período</label><select id="cperiodo" style="padding:4px 8px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text);min-width:95px"><option value="">todos</option><option value="hoje"${selHoje}>Hoje</option><option value="ontem"${selOntem}>Ontem</option><option value="semana"${selSemana}>Esta Semana</option><option value="mes"${selMes}>Este Mês</option></select></div><label style="font-size:11px;color:var(--muted);display:flex;align-items:center;gap:4px">De <input id="cdataDe" type="date" value="${esc(CONS.filtro.dataDe)}" style="padding:4px 6px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text)"></label><label style="font-size:11px;color:var(--muted);display:flex;align-items:center;gap:4px">Até <input id="cdataAte" type="date" value="${esc(CONS.filtro.dataAte)}" style="padding:4px 6px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text)"></label><div style="font-size:12px;color:var(--muted);margin-left:auto">Notificações: <b id="consNotifCount" style="color:${nLidas?'#b71c1d':'#2e7d32'}">${nLidas} nova(s)</b></div></div>
+  <div class="wrap"><table class="rt"><tr><th>Nº e Cliente</th><th>Status</th><th>Data de Criação</th><th class="c">Qtd Itens</th><th class="c">Valor Inicial</th><th class="c">Valor Vendido</th><th class="c">Valor Pendente</th><th class="c">Ações</th></tr><tbody id="consTbody">${consRowsHTML()}</tbody></table></div>
+  <div class="card" style="margin-top:14px"><h2 style="font-size:14px">Notificações de vendas</h2><div id="consNotifs">${consNotifsHTML()}</div></div></div>`;
 }
 async function openConsignadoModal(id=0){
   const m=document.getElementById('modal');
@@ -1435,11 +1456,10 @@ async function render(){
 }
 document.addEventListener('change',async e=>{
   const t=e.target;
-  if(t.id=='cbusca'){CONS.filtro.q=t.value;renderConsignadosLeve();return}
-  if(t.id=='cstatus'){CONS.filtro.status=t.value;renderConsignadosLeve();return}
-  if(t.id=='cdataDe'){CONS.filtro.dataDe=t.value;renderConsignadosLeve();return}
-  if(t.id=='cdataAte'){CONS.filtro.dataAte=t.value;renderConsignadosLeve();return}
-  if(t.id=='cperiodo'){CONS.filtro.periodo=t.value;renderConsignadosLeve();return}
+  if(t.id=='cstatus'){CONS.filtro.status=t.value;atualizarListaConsignados();return}
+  if(t.id=='cdataDe'){CONS.filtro.dataDe=t.value;atualizarListaConsignados();return}
+  if(t.id=='cdataAte'){CONS.filtro.dataAte=t.value;atualizarListaConsignados();return}
+  if(t.id=='cperiodo'){CONS.filtro.periodo=t.value;atualizarListaConsignados();return}
   if(t.id=='file'){const r=new FileReader();r.onload=async()=>{try{const d=JSON.parse(r.result);if(!confirm('Importar vai SUBSTITUIR todos os dados atuais pelo backup. Continuar?'))return;await api('import',{cli:d.cli,aj:d.aj,vendas:d.vendas,cfg:d.cfg,fil:d.fil||[],prod:(d.prod||[]).slice().sort((a,b)=>(a.id||0)-(b.id||0))});await carregar()}catch(x){notify('Não foi possível importar: '+x.message)}};r.readAsText(t.files[0]);t.value='';return}
   if(t.id=='pftipo'){FP.tipo=t.value;FP.a='';FP.b='';render();return}
   if(t.id=='pfdataa'){FP.a=t.value;render();return}
@@ -1474,7 +1494,7 @@ function formatarTelefone(v){
 }
 document.addEventListener('input',e=>{
   const t=e.target;
-  if(t.id=='cbusca'){CONS.filtro.q=t.value;renderConsignadosLeve();return}
+  if(t.id=='cbusca'){CONS.filtro.q=t.value;atualizarListaConsignados();return}
   if(t.dataset.c==='tel'){
     const val=formatarTelefone(t.value);
     if(val!==t.value)t.value=val;
