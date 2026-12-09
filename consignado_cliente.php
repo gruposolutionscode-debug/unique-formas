@@ -93,47 +93,73 @@ try {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Consignado <?= htmlspecialchars($consignado['numero'] ?? '') ?> - Unique Formas</title>
 <style>
+  :root{
+    --brand:#f57c00;
+    --brand-hover:#e65100;
+    --ink:#1f1f1f;
+    --muted:#666;
+    --surface:#ffffff;
+    --bg:#f4f6f8;
+    --border:#e0e0e0;
+    --radius:12px;
+    --shadow:0 4px 20px rgba(0,0,0,0.08);
+  }
   *{box-sizing:border-box}
-  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;margin:0;background:#f4f6f8;color:#1f1f1f;line-height:1.5;-webkit-font-smoothing:antialiased}
-  .card{max-width:480px;margin:16px auto;background:#fff;border-radius:12px;padding:20px;box-shadow:0 4px 20px rgba(0,0,0,0.08);border:1px solid #eaeaea}
-  h1{font-size:20px;margin:0 0 10px;color:#f57c00;font-weight:700;letter-spacing:-0.5px}
-  .sub{font-size:13px;color:#666;margin:0 0 14px}
-  .info{font-size:13px;margin:0 0 14px;padding:10px 14px;background:#fff8e1;border-radius:8px;border-left:4px solid #f57c00;color:#5a3a00}
+  html{-webkit-text-size-adjust:100%}
+  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;margin:0;background:var(--bg);color:var(--ink);line-height:1.5;-webkit-font-smoothing:antialiased}
+  .card{max-width:480px;margin:16px auto;background:var(--surface);border-radius:var(--radius);padding:24px;box-shadow:var(--shadow);border:1px solid var(--border)}
+  h1{font-size:22px;margin:0 0 8px;color:var(--brand);font-weight:800;letter-spacing:-0.4px}
+  .sub{font-size:14px;color:var(--muted);margin:0 0 16px}
+  .info{font-size:14px;margin:0 0 16px;padding:12px 16px;background:#fff8e1;border-radius:10px;border-left:4px solid var(--brand);color:#5a3a00}
   .info b{color:#e65100}
-  table{width:100%;border-collapse:collapse;font-size:13px;margin:0 0 16px}
-  th,td{border:1px solid #e0e0e0;padding:8px 10px;text-align:left}
-  th{background:#f8f9fa;color:#555;font-weight:600;text-align:center;white-space:nowrap;font-size:12px;text-transform:uppercase;letter-spacing:0.5px}
-  td.c{text-align:center}
-  td.n{text-align:right}
-  input.qty{width:70px;padding:6px 8px;font-size:13px;border:1px solid #d9d9d9;border-radius:6px;text-align:center;background:#fff}
-  input.qty:focus{outline:none;border-color:#f57c00;box-shadow:0 0 0 2px rgba(245,124,0,0.2)}
-  .btn{background:#f57c00;color:#fff;border:none;border-radius:8px;padding:12px 20px;font-size:15px;font-weight:600;cursor:pointer;width:100%;margin-top:12px;box-shadow:0 2px 6px rgba(245,124,0,0.3);transition:transform .1s,background .2s}
-  .btn:hover{background:#e65100;transform:translateY(-1px)}
+  .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 0 20px}
+  table.cons-table{width:100%;border-collapse:collapse;font-size:14px;margin:0;border:1px solid var(--border);border-radius:10px;overflow:hidden}
+  table.cons-table th,table.cons-table td{border:1px solid var(--border);padding:12px 14px;text-align:left;vertical-align:middle}
+  table.cons-table th{background:#f8f9fa;color:var(--muted);font-weight:700;text-align:center;white-space:nowrap;font-size:12px;text-transform:uppercase;letter-spacing:0.5px}
+  table.cons-table td.c{text-align:center}
+  table.cons-table td.n{text-align:right}
+  input.qty{width:90px;padding:8px 10px;font-size:15px;border:1px solid var(--border);border-radius:8px;text-align:center;background:#fff;color:var(--ink)}
+  input.qty:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px rgba(245,124,0,0.15)}
+  .btn{background:var(--brand);color:#fff;border:none;border-radius:10px;padding:14px 22px;font-size:16px;font-weight:700;cursor:pointer;width:100%;margin-top:8px;box-shadow:0 2px 8px rgba(245,124,0,0.3);transition:transform .1s,background .2s,box-shadow .2s}
+  .btn:hover{background:var(--brand-hover);transform:translateY(-1px);box-shadow:0 4px 12px rgba(245,124,0,0.4)}
   .btn:active{transform:translateY(0)}
-  .btn:disabled{opacity:.7;cursor:not-allowed;transform:none}
-  .msg{font-size:13px;margin:10px 0;padding:10px 14px;border-radius:8px;font-weight:500}
+  .btn:disabled{opacity:.7;cursor:not-allowed;transform:none;box-shadow:none}
+  .msg{font-size:14px;margin:12px 0;padding:12px 16px;border-radius:10px;font-weight:600}
   .msg.erro{background:#ffebee;color:#b71c1c;border:1px solid #ffcdd2}
   .msg.ok{background:#e8f5e9;color:#1b5e20;border:1px solid #c8e6c9}
-  .totals{margin-top:16px;padding-top:14px;border-top:1px solid #eaeaea}
-  .total{font-size:14px;display:flex;justify-content:space-between;margin:6px 0;color:#333}
-  .total .label{color:#666;font-weight:500}
-  .total .value{font-weight:700;color:#f57c00}
-  a.link{color:#f57c00;text-decoration:none;font-size:13px;font-weight:500}
+  .totals{margin-top:20px;padding-top:16px;border-top:1px solid var(--border)}
+  .total{font-size:15px;display:flex;justify-content:space-between;margin:8px 0;color:#333}
+  .total .label{color:var(--muted);font-weight:500}
+  .total .value{font-weight:800;color:var(--brand)}
+  a.link{color:var(--brand);text-decoration:none;font-size:14px;font-weight:600}
   a.link:hover{text-decoration:underline}
-  .hint{font-size:12px;color:#888;margin-top:8px}
-  @media (max-width:480px){
-    .card{margin:8px;padding:14px}
+  .hint{font-size:13px;color:var(--muted);margin-top:10px}
+  /* ====== Mobile: totalmente responsivo ====== */
+  @media (max-width: 760px){
+    .card{margin:10px;padding:18px;border-radius:16px}
+    h1{font-size:20px}
+    .sub{font-size:13.5px;margin:0 0 14px}
+    .info{font-size:13px;padding:10px 14px;margin:0 0 14px}
+    table.cons-table{font-size:13px;margin:0 0 16px;border:0}
+    table.cons-table thead{display:none}
+    table.cons-table tr{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:10px;margin-bottom:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.06)}
+    table.cons-table td{display:flex;justify-content:space-between;align-items:center;border:0;border-bottom:1px solid #f2f2f2;padding:10px 14px;white-space:normal;text-align:left;font-size:13px}
+    table.cons-table td:last-child{border-bottom:0}
+    table.cons-table td::before{content:attr(data-l);font-size:11.5px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:0.4px;flex:0 0 38%;text-align:left}
+    table.cons-table td.c{text-align:left}
+    input.qty{width:100%;max-width:140px;padding:10px 12px;font-size:16px;min-height:48px}
+    .btn{padding:16px 24px;font-size:17px;min-height:52px;margin-top:6px}
+    .totals{margin-top:18px}
+    .total{font-size:14px;margin:7px 0}
+    .hint{font-size:12.5px}
+    a.link{font-size:13.5px}
+  }
+  @media (max-width: 480px){
+    .card{margin:8px;padding:16px}
     h1{font-size:18px}
-    .info{font-size:12px;padding:8px 12px}
-    table{font-size:12px;margin:0 0 14px}
-    th,td{font-size:12px;padding:5px 6px;white-space:nowrap}
-    th{font-size:11px}
-    input.qty{width:55px;padding:4px 6px;font-size:12px}
-    .btn{padding:14px 20px;font-size:14px}
-    .totals{margin-top:14px}
-    .total{font-size:13px;margin:5px 0}
-    .sub{font-size:12px;margin:0 0 10px}
-    .hint{font-size:11px}
+    .info{font-size:12.5px;padding:9px 12px}
+    input.qty{max-width:120px}
+    .total{font-size:13px}
   }
 </style>
 </head>
@@ -164,20 +190,22 @@ try {
   <form id="formVenda" method="post">
   <input type="hidden" name="acao" value="vender">
   <input type="hidden" name="token" value="<?= htmlspecialchars($consignado['token']) ?>">
-  <table>
-  <thead><tr><th style="width:44%">Produto</th><th class="c" style="width:12%">Entregue</th><th class="c" style="width:14%">Vendido</th><th class="c" style="width:14%">Restante</th><th class="c" style="width:16%">Qtd vendidas</th></tr></thead>
+  <div class="table-wrap">
+  <table class="cons-table">
+  <thead><tr><th data-l="Produto">Produto</th><th class="c" data-l="Entregue">Entregue</th><th class="c" data-l="Vendido">Vendido</th><th class="c" data-l="Restante">Restante</th><th class="c" data-l="Qtd vendidas">Qtd vendidas</th></tr></thead>
   <tbody>
   <?php foreach ($consignado['itens'] ?? [] as $it): ?>
   <tr>
-    <td><?= htmlspecialchars($it['produto_nome']) ?><?= $it['id'] ? ' <small style="color:#888">(#'.htmlspecialchars($it['id']).')</small>' : '' ?></td>
-    <td class="c"><?= (int) $it['qtd_entregue'] ?></td>
-    <td class="c"><?= (int) $it['qtd_vendida'] ?></td>
-    <td class="c"><b style="color:<?= (int) $it['qtd_restante'] <= 0 ? '#b71c1c' : '#1b5e20' ?>"><?= (int) $it['qtd_restante'] ?></b></td>
-    <td class="c"><input type="number" class="qty" name="itens[<?= (int) $it['id'] ?>][qtd]" min="0" max="<?= (int) $it['qtd_restante'] ?>" value="0" data-id="<?= (int) $it['id'] ?>" data-max="<?= (int) $it['qtd_restante'] ?>"></td>
+    <td data-l="Produto"><?= htmlspecialchars($it['produto_nome']) ?><?= $it['id'] ? ' <small style="color:#888">(#'.htmlspecialchars($it['id']).')</small>' : '' ?></td>
+    <td class="c" data-l="Entregue"><?= (int) $it['qtd_entregue'] ?></td>
+    <td class="c" data-l="Vendido"><?= (int) $it['qtd_vendida'] ?></td>
+    <td class="c" data-l="Restante"><b style="color:<?= (int) $it['qtd_restante'] <= 0 ? '#b71c1c' : '#1b5e20' ?>"><?= (int) $it['qtd_restante'] ?></b></td>
+    <td class="c" data-l="Qtd vendidas"><input type="number" class="qty" name="itens[<?= (int) $it['id'] ?>][qtd]" min="0" max="<?= (int) $it['qtd_restante'] ?>" value="0" data-id="<?= (int) $it['id'] ?>" data-max="<?= (int) $it['qtd_restante'] ?>"></td>
   </tr>
   <?php endforeach; ?>
   </tbody>
   </table>
+  </div>
   <input type="hidden" name="token" value="<?= htmlspecialchars($consignado['token']) ?>">
   <button type="submit" class="btn" id="btnConfirmar">Confirmar venda</button>
   </form>
