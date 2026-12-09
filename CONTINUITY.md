@@ -33,9 +33,11 @@ Branch atual de trabalho: `fix/estoque-colunas-consignado`
 | `consignado_cliente.php` | Tela do cliente responsiva/moderna; "Consignado Finalizado" (número, cliente, valores, última venda); coluna "Qtd vendidas"; limpa "0" ao focar |
 | `consignado_pdf.php` | Espaçamento entre rótulo/valor (texto não sobreposto); link em linha própria; QR Code embutido via `api.qrserver.com` (Google Chart foi descontinuado) |
 
-> Atenção: há alterações **não commitadas** acumuladas na árvore
-> (`api.php`, `app.js`, `consignado_cliente.php`, `consignado_pdf.php`,
-> `style.css` modificados). Conferir com `git status`/`git diff` antes de assumir.
+> Em 2026-12-09 as alterações funcionais foram commitadas na branch
+> `fix/estoque-colunas-consignado`: `d383fea` (docs de continuidade) e
+> `ea892c1` (correções funcionais deployadas). Árvore limpa de
+> modificações rastreadas; restam apenas arquivos não rastreados
+> (backups `.sql`, `.hostinger/`, `deploy_hostinger/`, zips e spec).
 
 ## Funcionalidades concluídas
 
@@ -53,7 +55,8 @@ Branch atual de trabalho: `fix/estoque-colunas-consignado`
 ## Funcionalidades em andamento
 
 - Nenhuma implementação em curso no momento. Desenvolvimento parado logo
-  após o deploy das correções do Estoque (2026-12-09).
+  após o deploy das correções do Estoque (2026-12-09) e dos commits
+  `d383fea`/`ea892c1` na branch `fix/estoque-colunas-consignado`.
 
 ## Erros encontrados e soluções aplicadas
 
@@ -85,8 +88,8 @@ Branch atual de trabalho: `fix/estoque-colunas-consignado`
 
 1. **Reteste do usuário:** gerar um PDF **novo** de consignado e escanear o
    QR Code com Android, confirmando leitura e formatação já corrigidas.
-2. Se OK, **commitar** as alterações acumuladas (branch
-   `fix/estoque-colunas-consignado`) e avaliar merge na `master`.
+2. Se OK, avaliar merge da branch `fix/estoque-colunas-consignado`
+   (commits `d383fea`/`ea892c1` já feitos) na `master`.
 3. Pendências conhecidas a priorizar (ver `ROADMAP.md`):
    - `consignado_qr.php` ainda usa Google Chart (morto) — migrar p/ `api.qrserver.com` ou remover.
    - `deploy_hostinger/` está defasado (ainda tem `case 'reset'`): sincronizar ou aposentar.
