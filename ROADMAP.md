@@ -27,6 +27,7 @@
 | Sincronia `deploy_hostinger/` | Cópia antiga defasada aposentada e removida do disco (não usa mais como referência) | ✅ concluído |
 | Commit/merge das correções acumuladas | Merge da branch `fix/estoque-colunas-consignado` na `master` (commit `3a585f5`, --no-ff) | ✅ concluído |
 | Responsividade mobile `consignado_cliente.php` | Tela pública por token/QR reescrita: cards por linha no mobile, inputs 16px, touch >= 44px, breakpoints 760/480px. Merge na `master` (commit `9549848`) e deploy na Hostinger (job `01a25ad1...`, succeeded) concluídos | ✅ concluído |
+| Busca e filtros na aba Consignados (admin) | Barra de pesquisa (cliente/telefone/nº), filtro de status (ativo/concluído) e filtro de data (de/até), na mesma linha do botão Novo Consignado. Branch `feat/consignados-filtros-busca` (commit `b44397e`), aguardando merge e deploy | 🔨 em andamento (local) |
 | Importação do banco na Hostinger | Banco criado; import do SQL é manual via phpMyAdmin (MCP não expõe SQL) | ⏳ pendente (manual) |
 
 ## Melhorias futuras (backlog)

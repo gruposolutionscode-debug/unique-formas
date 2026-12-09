@@ -67,6 +67,19 @@ Deploy Hostinger:
 Branch atual de trabalho: `master` (merge de `fix/estoque-colunas-consignado`
 e de `feat/consignado-cliente-mobile-responsive` concluídos).
 
+**2026-12-09 (esta sessão) — Nova branch em desenvolvimento:**
+- `feat/consignados-filtros-busca` (commit `b44397e`, nao mergada na master,
+  aguardando autorizacao para deploy): busca e filtros na tela administrativa
+  de Consignados:
+  - Barra de pesquisa por nome do cliente, telefone ou numero do consignado
+  - Filtro de status: Todos / Ativo / Concluido
+  - Filtro de data: de ... ate ...
+  - Todos os controles na mesma linha do botao "+ Novo consignado"
+  - Backend (api.php): op 'listar' faz LEFT JOIN em clientes para trazer
+    o telefone (cl.telefones as tel) e inclui o campo na resposta JSON
+  - Frontend (app.js): estado CONS.filtro preservado entre renderizacoes,
+    filtros aplicados no lado do cliente
+
 ## Arquivos efetivamente modificados (sessões recentes, deployados)
 
 | Arquivo | O que mudou |
