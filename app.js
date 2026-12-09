@@ -1219,21 +1219,18 @@ function consFiltrados(){
     if(CONS.filtro.dataDe&&d<CONS.filtro.dataDe)return false;
     if(CONS.filtro.dataAte&&d>CONS.filtro.dataAte)return false;
     if(CONS.filtro.periodo){
-      const hojeStr=new Date().toISOString().substring(0,10);
-      const dObj=new Date(hojeStr);
-      const ontemObj=new Date(dObj);ontemObj.setDate(dObj.getDate()-1);
-      const ontemStr=ontemObj.toISOString().substring(0,10);
-      const semanaObj=new Date(dObj);semanaObj.setDate(dObj.getDate()-6);
-      const semanaStr=semanaObj.toISOString().substring(0,10);
-      const mesObj=new Date(dObj);mesObj.setMonth(dObj.getMonth()-1);
-      const mesStr=mesObj.toISOString().substring(0,10);
-      let lim;
-      if(CONS.filtro.periodo==='hoje')lim=hojeStr;
-      else if(CONS.filtro.periodo==='ontem')lim=ontemStr;
-      else if(CONS.filtro.periodo==='semana')lim=semanaStr;
-      else if(CONS.filtro.periodo==='mes')lim=mesStr;
-      else lim=null;
-      if(lim&&d<lim)return false;
+      // Intervalo [ini, fim) em YYYY-MM-DD local. "Hoje" e "Ontem" sao dias exatos;
+      // "semana"/"mes" sao janelas a partir de hoje (ate hoje, inclusive).
+      const fmtLcl=dt=>dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');
+      const hojeStr=fmtLcl(new Date());
+      const somarDias=(str,n)=>{const p=str.split('-');const dt=new Date(+p[0],+p[1]-1,+p[2]);dt.setDate(dt.getDate()+n);return fmtLcl(dt);};
+      let ini=null,fim=null;
+      if(CONS.filtro.periodo==='hoje'){ini=hojeStr;fim=somarDias(hojeStr,1);}
+      else if(CONS.filtro.periodo==='ontem'){ini=somarDias(hojeStr,-1);fim=hojeStr;}
+      else if(CONS.filtro.periodo==='semana'){ini=somarDias(hojeStr,-6);fim=somarDias(hojeStr,1);}
+      else if(CONS.filtro.periodo==='mes'){const p=hojeStr.split('-');const dt=new Date(+p[0],+p[1]-1,+p[2]);dt.setMonth(dt.getMonth()-1);ini=fmtLcl(dt);fim=somarDias(hojeStr,1);}
+      if(ini&&d<ini)return false;
+      if(fim&&d>=fim)return false;
     }
     return true;
   });
