@@ -336,37 +336,41 @@ function buscaPFil(v){
 }
 const PF_CORES_MAX=4;
 function pfCoresTotal(){return PF.cores.reduce((a,c)=>a+(NUM(c.gramas)||0),0);}
+function buscaPFCor(k,v){
+  const res=document.querySelector(`[data-pfcorres="${k}"]`);if(!res)return;
+  const terms=norm(v).split(/\s+/).filter(Boolean);
+  if(!terms.length){res.innerHTML='';return}
+  const L=S.fil.filter(f=>terms.every(t=>norm(f.n+' '+(f.cn||'')).includes(t)));
+  res.innerHTML=(L.length?L.map(f=>`<button type="button" class="sit" data-pfcorfil="${esc(f.n)}" data-k="${k}"><span><b>${esc(f.cn||f.n)}</b><small>${esc(f.n)} · R$ ${f.p}/kg</small></span><span class="r"><i style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${esc(f.c||'#f57c00')};border:1px solid var(--border);vertical-align:middle"></i></span></button>`).join(''):'<div class="sno">Nenhuma cor do cadastro encontrada</div>')
+    +`<button type="button" class="sit" data-pfcorfil="__custom__" data-k="${k}"><span><b>Personalizada</b><small>escolher cor e nome manualmente</small></span></button>`;
+  res.querySelectorAll('[data-pfcorfil]').forEach(b=>{b.onclick=function(){
+    const kk=+this.dataset.k;
+    if(this.dataset.pfcorfil==='__custom__'){
+      PF.cores[kk].filNome='';
+      const box=document.querySelector(`[data-pfcorcustom="${kk}"]`);if(box)box.style.display='flex';
+    }else{
+      const f=S.fil.find(x=>x.n===this.dataset.pfcorfil);
+      if(f){PF.cores[kk].filNome=f.n;PF.cores[kk].nome_cor=f.cn||'';PF.cores[kk].cor=f.c||'#f57c00';}
+      const box=document.querySelector(`[data-pfcorcustom="${kk}"]`);if(box)box.style.display='none';
+      const dot=document.querySelector(`[data-pfcordot="${kk}"]`);if(dot)dot.style.background=PF.cores[kk].cor||'#f57c00';
+      const inp=document.querySelector(`[data-pfcorbusca="${kk}"]`);if(inp&&f){inp.value=f.n+(f.cn?' · '+f.cn:'');inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length);}
+    }
+    res.innerHTML='';
+  };});
+}
 function renderPFCores(){
   const el=document.getElementById('pfcores');if(!el||!PF)return;
-  // Cores vem do cadastro de filamentos (Configuracoes): nome + nome da cor + hex
-  const opcoesFil=S.fil.map(f=>{
-    const rot=f.n+(f.cn?' · '+f.cn:'');
-    return {val:f.n+'|'+(f.cn||'')+'|'+(f.c||'#f57c00'),rot,hex:f.c||'#f57c00',nomeCor:f.cn||f.n,filNome:f.n};
-  });
   el.innerHTML=PF.cores.map((c,k)=>{
-    const valAtual=c.filNome+'|'+(c.nome_cor||'')+'|'+(c.cor||'');
-    const opts=['<option value="">Selecione a cor...</option>']
-      .concat(opcoesFil.map(o=>`<option value="${esc(o.val)}"${o.val===valAtual?' selected':''}>${esc(o.rot)}</option>`))
-      .concat([`<option value="__custom__"${valAtual&&!opcoesFil.some(o=>o.val===valAtual)?' selected':''}>Personalizada</option>`]).join('');
-    return `<div class="pf-cor-card"><div class="pf-cor-top"><span class="pf-cor-dot" data-pfcordot="${k}" style="width:26px;height:26px;border-radius:50%;flex:none;border:1px solid var(--border);background:${esc(c.cor||'#f57c00')}"></span><span style="font-weight:700;font-size:12px;color:var(--muted);flex:none">${k+1}.</span><select class="pf-cor-fil" data-pfcorfil="${k}">${opts}</select></div><div class="pf-cor-rod"><label class="pf-cor-g"><input type="number" min="0" step="any" data-pfcorg="${k}" value="${esc(c.gramas)}" placeholder="0"><small>g</small></label><button class="pf-cor-del" type="button" data-pfcordel="${k}" title="Remover cor">🗑</button></div><div class="pf-cor-custom" data-pfcorcustom="${k}" style="display:${valAtual&&!opcoesFil.some(o=>o.val===valAtual)?'flex':'none'};align-items:center;gap:6px;margin-top:6px"><input type="color" class="pf-cor-swatch" data-pfcorpick="${k}" value="${esc(c.cor||'#f57c00')}" title="Escolher cor"><input class="pf-cor-nome" data-pfcornome="${k}" value="${esc(c.nome_cor)}" placeholder="Nome da cor" autocomplete="off"></div></div>`;
+    const txt=c.filNome?c.filNome+(c.nome_cor?' · '+c.nome_cor:''):(c.nome_cor||'');
+    const custom=!c.filNome;
+    return `<div class="pf-cor-card"><div class="pf-cor-top"><span class="pf-cor-dot" data-pfcordot="${k}" style="width:26px;height:26px;border-radius:50%;flex:none;border:1px solid var(--border);background:${esc(c.cor||'#f57c00')}"></span><span style="font-weight:700;font-size:12px;color:var(--muted);flex:none">${k+1}.</span><span class="sbar" style="flex:1;min-width:0;margin:0"><input data-pfcorbusca="${k}" value="${esc(txt)}" placeholder="Buscar cor no cadastro..." autocomplete="off" style="width:100%;height:32px;box-sizing:border-box;padding:0 8px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text)"><span class="sres" data-pfcorres="${k}"></span></span></div><div class="pf-cor-rod"><label class="pf-cor-g"><input type="number" min="0" step="any" data-pfcorg="${k}" value="${esc(c.gramas)}" placeholder="0"><small>g</small></label><button class="pf-cor-del" type="button" data-pfcordel="${k}" title="Remover cor">🗑</button></div><div class="pf-cor-custom" data-pfcorcustom="${k}" style="display:${custom?'flex':'none'};align-items:center;gap:6px;margin-top:6px"><input type="color" class="pf-cor-swatch" data-pfcorpick="${k}" value="${esc(c.cor||'#f57c00')}" title="Escolher cor"><input class="pf-cor-nome" data-pfcornome="${k}" value="${esc(c.nome_cor)}" placeholder="Nome da cor" autocomplete="off"></div></div>`;
   }).join('')||'<p style="font-size:12px;color:var(--muted);margin:0">Nenhuma cor adicionada. Adicione as cores usadas neste produto.</p>';
   const tot=document.getElementById('pfcortot');if(tot)tot.textContent=(Math.round(pfCoresTotal()*100)/100)+' g';
   const add=document.getElementById('pfaddcor');if(add){const full=PF.cores.length>=PF_CORES_MAX;add.disabled=full;add.style.display=full?'none':'';}
-  el.querySelectorAll('[data-pfcorfil]').forEach(sel=>{
-    sel.onchange=function(){
-      const k=+this.dataset.pfcorfil,box=el.querySelector(`[data-pfcorcustom="${k}"]`);
-      if(this.value==='__custom__'){
-        if(box)box.style.display='flex';
-        PF.cores[k].filNome=''; // mantem cor/nome atuais como personalizados
-      }else{
-        if(box)box.style.display='none';
-        if(this.value){
-          const [filNome,nomeCor,hex]=this.value.split('|');
-          PF.cores[k].filNome=filNome;PF.cores[k].nome_cor=nomeCor||'';PF.cores[k].cor=hex||'#f57c00';
-        }else{PF.cores[k].filNome='';}
-        const dot=el.querySelector(`[data-pfcordot="${k}"]`);if(dot)dot.style.background=PF.cores[k].cor||'#f57c00';
-      }
-    };
+  el.querySelectorAll('[data-pfcorbusca]').forEach(inp=>{
+    const k=+inp.dataset.pfcorbusca;
+    inp.oninput=function(){buscaPFCor(k,this.value);};
+    inp.onfocus=function(){try{this.select();}catch(e){} buscaPFCor(k,this.value);};
   });
   el.querySelectorAll('[data-pfcorpick]').forEach(i=>{i.oninput=function(){const k=+this.dataset.pfcorpick;PF.cores[k].cor=this.value;const dot=el.querySelector(`[data-pfcordot="${k}"]`);if(dot)dot.style.background=this.value;};});
   el.querySelectorAll('[data-pfcornome]').forEach(i=>{i.oninput=function(){PF.cores[+this.dataset.pfcornome].nome_cor=this.value;};});
