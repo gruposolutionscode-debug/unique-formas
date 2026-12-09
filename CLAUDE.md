@@ -83,15 +83,19 @@ consignado` (+ gestão de sessão/CSRF).
 1. **Local primeiro:** altere e teste localmente antes de qualquer deploy.
 2. **Nova branch por funcionalidade:** nunca implemente feature nova direto
    na `master`. Convenção: `feat/<nome>`, `fix/<nome>`.
-3. **Hostinger só com autorização explícita** na sessão. Ao subir, envie
-   **somente os arquivos alterados**, nunca o projeto inteiro.
-   **Nunca usar `hosting_websites_deploy-static-site-archive` com zip
-   parcial** — esse endpoint sobrescreve **todo** o `public_html` e
-   derruba o site (403). Se usar archive, enviar o site **completo**.
-4. **Deploy via Git (hPanel, configurado em 2026-12-09):** repositório
+3. **LOCAL PRIMEIRO — Hostinger/produção só com autorização explícita
+   nesta sessão.** O usuário testa em `localhost:8080` antes de qualquer
+   publicação. **`git push origin master` = deploy automático em
+   produção** (hPanel configurado). Merge local na `master`, push da
+   branch `feat/*` e pedidos como "merge direto" **NÃO** autorizam push
+   na `master`: só o "pode subir" explícito após o teste local autoriza
+   publicar. **Nunca** usar `hosting_websites_deploy-static-site-archive`
+   com zip parcial — ele sobrescreve **todo** o `public_html` e causa 403.
+4. **Deploy somente via Git:** repositório
    `gruposolutionscode-debug/unique-formas`, branch `master`, auto-deploy
-   a cada `push`. Fluxo obrigatório: `feat/<nome>` → PR → merge na
-   `master` → `git push origin master` (o Hostinger aplica só o diff).
+   no hPanel. Fluxo obrigatório: `feat/<nome>` → desenvolve e commita
+   **local** → usuário testa em localhost → (só com "pode subir")
+   `push feat` → PR/merge na `master` → `push origin master`.
    **Nunca** committar `config.php`/backups `.sql` (`.gitignore`).
 5. **Não sobrescrever funcionalidade existente sem necessidade.** Mudanças
    devem ser mínimas e cirúrgicas; preserve padrões e nomenclatura.

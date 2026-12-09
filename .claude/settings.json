@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "echo '{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"FLUXO OBRIGATORIO DO PROJETO (Unique Formas): 1) Branch feat/<nome> a partir da master. 2) Desenvolva e commite local. 3) git push origin feat/<nome> -> PR -> merge na master. 4) git push origin master -> Hostinger faz deploy automatico (apenas diff). NUNCA usar hosting_websites_deploy-static-site-archive com zip parcial (sobrescreve todo o public_html e causa 403). NUNCA commitar config.php ou backups .sql. Hostinger so com autorizacao explicita do usuario.\"}}' 2>/dev/null || true",
+            "command": "echo '{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"FLUXO OBRIGATORIO DO PROJETO (Unique Formas): 1) Branch feat/<nome> a partir da master. 2) Desenvolva e commite LOCAL. 3) Usuario testa LOCALMENTE (localhost:8080). 4) SO apos o usuario testar e dizer explicitamente PODE SUBIR: push da branch, PR/merge na master e push origin master (dispara deploy automatico na Hostinger). PUSH NA MASTER = DEPLOY EM PRODUCAO. Merge na master e push da branch NAO sao autorizacao para push na master. NUNCA dar push origin master sem o usuario dizer pode subir nesta sessao. NUNCA usar hosting_websites_deploy-static-site-archive. NUNCA commitar config.php ou backups .sql.\"}}' 2>/dev/null || true",
             "timeout": 10
           }
         ]
@@ -17,7 +17,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "jq -r '.tool_input.command // \"\"' 2>/dev/null | grep -qE 'hosting_websites_deploy-static-site-archive|zip .*(api\\.php|app\\.js|consignado)' && echo '{\"decision\":\"block\",\"reason\":\"PROTECAO: deploy por archive estatico parcial sobrescreve todo o public_html e derruba o site (403). Use o fluxo Git: branch feat/ -> PR -> merge -> push master.\"}' || true",
+            "command": "jq -r '.tool_input.command // \"\"' 2>/dev/null | grep -qE 'hosting_websites_deploy-static-site-archive|zip .*(api\\.php|app\\.js|consignado)' && echo '{\"decision\":\"block\",\"reason\":\"PROTECAO: deploy por archive estatico parcial sobrescreve todo o public_html e derruba o site (403). Use o fluxo Git com teste local e autorizacao explicita do usuario.\"}' || true",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "jq -r '.tool_input.command // \"\"' 2>/dev/null | grep -qE 'git[[:space:]]+push([[:space:]]+--[^[:space:]]+)*[[:space:]]+(origin[[:space:]]+master|origin[[:space:]]+HEAD:master|origin[[:space:]]+HEAD)' && echo '{\"decision\":\"block\",\"reason\":\"BLOQUEIO: git push na master dispara deploy AUTOMATICO em producao (Hostinger). REGRA DO PROJETO: LOCAL PRIMEIRO - o usuario precisa testar em localhost:8080 e dizer explicitamente PODE SUBIR nesta sessao. Merge na master NAO e autorizacao. Se o usuario ja autorizou explicitamente, pergunte a ele para confirmar e remova temporariamente este hook.\"}' || true",
             "timeout": 10
           }
         ]
