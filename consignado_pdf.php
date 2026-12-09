@@ -36,10 +36,8 @@ if (!$c) {
 $st = $db->prepare('SELECT * FROM consignado_itens WHERE consignado_id=? ORDER BY id'); $st->execute([$id]);
 $itens = $st->fetchAll();
 
-// --- QR Code imagem (via Google Chart API) ---
-$qrUrl = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http')
-    . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost')
-    . dirname($_SERVER['PHP_SELF'] ?? '/consignado_pdf.php') . '/consignado_qr.php?token=' . urlencode($c['token']);
+// --- QR Code imagem (via QR Code API) ---
+$qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=500x500&margin=2&ecc=H&data=' . urlencode((isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . dirname($_SERVER['PHP_SELF'] ?? '/consignado_cliente.php') . '/consignado_cliente.php?token=' . $c['token']);
 $qrImg = @file_get_contents($qrUrl);
 $qrBase64 = $qrImg !== false ? base64_encode($qrImg) : '';
 
@@ -55,50 +53,55 @@ function pdfStr($s) {
 
 // Monta o conteúdo do PDF (texto simples, sem dependencias)
 $content = 'BT';
-$content .= ' /F1 14 Tf 14 TL';
+$content .= ' /F1 14 Tf 16 TL';
 $content .= ' 50 750 Td';
 $content .= ' (UNIQUE FORMAS - CUSTOS 3D) Tj';
 $content .= ' ET';
 $content .= ' BT';
 $content .= ' /F1 12 Tf';
-$content .= ' 50 735 Td';
+$content .= ' 50 732 Td';
 $content .= pdfStr('COMPROVANTE DE CONSIGNADO - ' . $c['numero']);
 $content .= ' Tj';
 $content .= ' ET';
 $content .= ' BT';
 $content .= ' /F1 10 Tf';
-$content .= ' 50 720 Td';
-$content .= pdfStr('Cliente: ' . $c['cliente_nome']);
+$content .= ' 50 710 Td';
+$content .= pdfStr('Cliente:        ' . $c['cliente_nome']);
 $content .= ' Tj';
 $content .= ' ET';
 $content .= ' BT';
-$content .= ' 50 708 Td';
-$content .= pdfStr('Data: ' . substr((string) $c['data_criacao'], 0, 16));
+$content .= ' 50 692 Td';
+$content .= pdfStr('Data:           ' . substr((string) $c['data_criacao'], 0, 16));
 $content .= ' Tj';
 $content .= ' ET';
 $content .= ' BT';
-$content .= ' 50 696 Td';
-$content .= pdfStr('Status: ' . $c['status']);
+$content .= ' 50 674 Td';
+$content .= pdfStr('Status:         ' . $c['status']);
 $content .= ' Tj';
 $content .= ' ET';
 $content .= ' BT';
-$content .= ' 50 684 Td';
-$content .= pdfStr('Valor total: R$ ' . number_format((float) $c['valor_total'], 2, ',', '.'));
+$content .= ' 50 656 Td';
+$content .= pdfStr('Valor total:    R$ ' . number_format((float) $c['valor_total'], 2, ',', '.'));
 $content .= ' Tj';
 $content .= ' ET';
 $content .= ' BT';
-$content .= ' 50 672 Td';
-$content .= pdfStr('Valor vendido: R$ ' . number_format((float) $c['valor_vendido'], 2, ',', '.'));
+$content .= ' 50 638 Td';
+$content .= pdfStr('Valor vendido:  R$ ' . number_format((float) $c['valor_vendido'], 2, ',', '.'));
+$content .= ' Tj';
+$content .= ' ET';
+$content .= ' BT';
+$content .= ' 50 620 Td';
+$content .= pdfStr('Valor restante: R$ ' . number_format((float) $c['valor_total'] - (float) $c['valor_vendido'], 2, ',', '.'));
 $content .= ' Tj';
 $content .= ' ET';
 $content .= ' BT';
 $content .= ' /F1 10 Tf';
-$content .= ' 50 655 Td';
+$content .= ' 50 602 Td';
 $content .= pdfStr('Produtos:');
 $content .= ' Tj';
 $content .= ' ET';
 
-$y = 640;
+$y = 586;
 foreach ($itens as $it) {
     $content .= ' BT';
     $content .= ' /F1 10 Tf';
@@ -106,24 +109,24 @@ foreach ($itens as $it) {
     $content .= pdfStr('- ' . $it['produto_nome']);
     $content .= ' Tj';
     $content .= ' ET';
-    $y -= 14;
+    $y -= 16;
     $content .= ' BT';
     $content .= ' /F1 10 Tf';
-    $content .= ' 90 ' . $y . ' Td';
-    $content .= pdfStr('Entregue: ' . (int) $it['qtd_entregue'] . '  Vendido: ' . (int) $it['qtd_vendida'] . '  Restante: ' . ((int) $it['qtd_entregue'] - (int) $it['qtd_vendida']));
+    $content .= ' 70 ' . $y . ' Td';
+    $content .= pdfStr('Entregue: ' . (int) $it['qtd_entregue'] . '   Vendido: ' . (int) $it['qtd_vendida'] . '   Restante: ' . ((int) $it['qtd_entregue'] - (int) $it['qtd_vendida']));
     $content .= ' Tj';
     $content .= ' ET';
-    $y -= 14;
+    $y -= 16;
     $content .= ' BT';
     $content .= ' /F1 10 Tf';
-    $content .= ' 90 ' . $y . ' Td';
-    $content .= pdfStr('Preço unit.: R$ ' . number_format((float) $it['preco_unit'], 2, ',', '.') . '  Subtotal: R$ ' . number_format((float) $it['subtotal'], 2, ',', '.'));
+    $content .= ' 70 ' . $y . ' Td';
+    $content .= pdfStr('Preço unit.:  R$ ' . number_format((float) $it['preco_unit'], 2, ',', '.') . '   Subtotal: R$ ' . number_format((float) $it['subtotal'], 2, ',', '.'));
     $content .= ' Tj';
     $content .= ' ET';
-    $y -= 20;
+    $y -= 24;
 }
 
-// QR Code
+// QR Code integrado no PDF
 if ($qrBase64 !== '') {
     $content .= ' BT';
     $content .= ' /F1 10 Tf';
@@ -131,19 +134,25 @@ if ($qrBase64 !== '') {
     $content .= pdfStr('QR Code para o cliente (escaneie para acessar o consignado):');
     $content .= ' Tj';
     $content .= ' ET';
-    $y -= 25;
+    $y -= 20;
     // imagem QR embutida (aproximadamente 100x100 pt)
     $content .= ' q';
-    $content .= ' 100 0 0 100 50 ' . ($y - 100) . ' cm';
+    $content .= ' 150 0 0 150 50 ' . ($y - 150) . ' cm';
     $content .= ' /Im1 Do';
     $content .= ' Q';
-    $y -= 110;
+    $y -= 160;
 }
 
 $content .= ' BT';
 $content .= ' /F1 10 Tf';
 $content .= ' 50 ' . ($y - 10) . ' Td';
-$content .= pdfStr('Valor restante a vender: R$ ' . number_format((float) $c['valor_total'] - (float) $c['valor_vendido'], 2, ',', '.'));
+$content .= pdfStr('Link do cliente:');
+$content .= ' Tj';
+$content .= ' ET';
+$content .= ' BT';
+$content .= ' /F1 8 Tf';
+$content .= ' 50 ' . ($y - 26) . ' Td';
+$content .= pdfStr((isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . dirname($_SERVER['PHP_SELF'] ?? '/consignado_cliente.php') . '/consignado_cliente.php?token=' . $c['token']);
 $content .= ' Tj';
 $content .= ' ET';
 
@@ -213,3 +222,4 @@ $trailer .= 'startxref' . "\n" . $xrefOffset . "\n" . '%%EOF';
 $pdf = implode("\n", $pdfParts) . "\n" . $xrefStr . $trailer;
 echo $pdf;
 exit;
+

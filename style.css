@@ -723,7 +723,7 @@ table.rt tr:focus-within td select {
   padding: 18px;
   border-top: 5px solid var(--error);
   max-height: 92vh;
-  overflow: auto;
+  overflow: visible;
   color: var(--text);
 }
 
