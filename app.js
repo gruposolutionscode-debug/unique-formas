@@ -1219,21 +1219,18 @@ function consFiltrados(){
     if(CONS.filtro.dataDe&&d<CONS.filtro.dataDe)return false;
     if(CONS.filtro.dataAte&&d>CONS.filtro.dataAte)return false;
     if(CONS.filtro.periodo){
-      const hojeStr=new Date().toISOString().substring(0,10);
-      const dObj=new Date(hojeStr);
-      const ontemObj=new Date(dObj);ontemObj.setDate(dObj.getDate()-1);
-      const ontemStr=ontemObj.toISOString().substring(0,10);
-      const semanaObj=new Date(dObj);semanaObj.setDate(dObj.getDate()-6);
-      const semanaStr=semanaObj.toISOString().substring(0,10);
-      const mesObj=new Date(dObj);mesObj.setMonth(dObj.getMonth()-1);
-      const mesStr=mesObj.toISOString().substring(0,10);
-      let lim;
-      if(CONS.filtro.periodo==='hoje')lim=hojeStr;
-      else if(CONS.filtro.periodo==='ontem')lim=ontemStr;
-      else if(CONS.filtro.periodo==='semana')lim=semanaStr;
-      else if(CONS.filtro.periodo==='mes')lim=mesStr;
-      else lim=null;
-      if(lim&&d<lim)return false;
+      // Intervalo [ini, fim) em YYYY-MM-DD local. "Hoje" e "Ontem" sao dias exatos;
+      // "semana"/"mes" sao janelas a partir de hoje (ate hoje, inclusive).
+      const fmtLcl=dt=>dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');
+      const hojeStr=fmtLcl(new Date());
+      const somarDias=(str,n)=>{const p=str.split('-');const dt=new Date(+p[0],+p[1]-1,+p[2]);dt.setDate(dt.getDate()+n);return fmtLcl(dt);};
+      let ini=null,fim=null;
+      if(CONS.filtro.periodo==='hoje'){ini=hojeStr;fim=somarDias(hojeStr,1);}
+      else if(CONS.filtro.periodo==='ontem'){ini=somarDias(hojeStr,-1);fim=hojeStr;}
+      else if(CONS.filtro.periodo==='semana'){ini=somarDias(hojeStr,-6);fim=somarDias(hojeStr,1);}
+      else if(CONS.filtro.periodo==='mes'){const p=hojeStr.split('-');const dt=new Date(+p[0],+p[1]-1,+p[2]);dt.setMonth(dt.getMonth()-1);ini=fmtLcl(dt);fim=somarDias(hojeStr,1);}
+      if(ini&&d<ini)return false;
+      if(fim&&d>=fim)return false;
     }
     return true;
   });
@@ -1262,7 +1259,7 @@ function consignados(){
   const selOntem=CONS.filtro.periodo==='ontem'?' selected':'';
   const selSemana=CONS.filtro.periodo==='semana'?' selected':'';
   const selMes=CONS.filtro.periodo==='mes'?' selected':'';
-  return `<div class="card"><div class="fbar" style="margin-bottom:10px;display:flex;flex-wrap:nowrap;gap:8px;align-items:flex-start"><div style="flex:none"><button class="b" id="cnovo">+ Novo consignado</button></div><div style="flex:1;min-width:240px"><label style="font-size:11px;color:var(--muted);display:block;margin-bottom:2px">Buscar (cliente, telefone ou nº)</label><input id="cbusca" type="search" placeholder="Nome, telefone ou número" value="${esc(CONS.filtro.q)}" style="width:100%;padding:4px 8px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text)"></div><div style="display:flex;flex-direction:column;gap:2px"><label style="font-size:11px;color:var(--muted);margin:0">Status</label><select id="cstatus" style="padding:4px 8px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text);min-width:95px"><option value="">todos</option><option value="ativo"${selAtivo}>Ativo</option><option value="concluido"${selConcluido}>Concluído</option></select></div><div style="display:flex;flex-direction:column;gap:2px"><label style="font-size:11px;color:var(--muted);margin:0">Período</label><select id="cperiodo" style="padding:4px 8px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text);min-width:95px"><option value="">todos</option><option value="hoje"${selHoje}>Hoje</option><option value="ontem"${selOntem}>Ontem</option><option value="semana"${selSemana}>Esta Semana</option><option value="mes"${selMes}>Este Mês</option></select></div><label style="font-size:11px;color:var(--muted);display:flex;align-items:center;gap:4px">De <input id="cdataDe" type="date" value="${esc(CONS.filtro.dataDe)}" style="padding:4px 6px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text)"></label><label style="font-size:11px;color:var(--muted);display:flex;align-items:center;gap:4px">Até <input id="cdataAte" type="date" value="${esc(CONS.filtro.dataAte)}" style="padding:4px 6px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text)"></label><div style="font-size:12px;color:var(--muted);margin-left:auto">Notificações: <b id="consNotifCount" style="color:${nLidas?'#b71c1d':'#2e7d32'}">${nLidas} nova(s)</b></div></div>
+  return `<div class="card"><div class="fbar cons-fbar" style="margin-bottom:10px;display:flex;flex-wrap:wrap;gap:8px"><div class="cons-field" style="flex:none"><span class="cons-lbl">&nbsp;</span><button class="b" id="cnovo">+ Novo consignado</button></div><div class="cons-field" style="flex:1;min-width:220px"><label class="cons-lbl" for="cbusca">Buscar (cliente, telefone ou nº)</label><input id="cbusca" type="search" placeholder="Nome, telefone ou número" value="${esc(CONS.filtro.q)}" style="width:100%;padding-left:8px;padding-right:8px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text)"></div><div class="cons-field"><label class="cons-lbl" for="cstatus">Status</label><select id="cstatus" style="padding-left:8px;padding-right:8px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text);min-width:95px"><option value="">todos</option><option value="ativo"${selAtivo}>Ativo</option><option value="concluido"${selConcluido}>Concluído</option></select></div><div class="cons-field"><label class="cons-lbl" for="cperiodo">Período</label><select id="cperiodo" style="padding-left:8px;padding-right:8px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text);min-width:95px"><option value="">todos</option><option value="hoje"${selHoje}>Hoje</option><option value="ontem"${selOntem}>Ontem</option><option value="semana"${selSemana}>Esta Semana</option><option value="mes"${selMes}>Este Mês</option></select></div><div class="cons-field"><label class="cons-lbl" for="cdataDe">De</label><input id="cdataDe" type="date" value="${esc(CONS.filtro.dataDe)}" style="padding-left:6px;padding-right:6px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text)"></div><div class="cons-field"><label class="cons-lbl" for="cdataAte">Até</label><input id="cdataAte" type="date" value="${esc(CONS.filtro.dataAte)}" style="padding-left:6px;padding-right:6px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text)"></div><div class="cons-field"><span class="cons-lbl">&nbsp;</span><button class="g" id="climpar" type="button">Limpar filtros</button></div><div class="cons-notif">Notificações: <b id="consNotifCount" style="color:${nLidas?'#b71c1d':'#2e7d32'}">${nLidas} nova(s)</b></div></div>
   <div class="wrap"><table class="rt"><tr><th>Nº e Cliente</th><th>Status</th><th>Data de Criação</th><th class="c">Qtd Itens</th><th class="c">Valor Inicial</th><th class="c">Valor Vendido</th><th class="c">Valor Pendente</th><th class="c">Ações</th></tr><tbody id="consTbody">${consRowsHTML()}</tbody></table></div>
   <div class="card" style="margin-top:14px"><h2 style="font-size:14px">Notificações de vendas</h2><div id="consNotifs">${consNotifsHTML()}</div></div></div>`;
 }
@@ -1340,6 +1337,16 @@ document.addEventListener('click',async e=>{
   if(d.cid){openConsignadoModal(+d.cid);return}
   if(d.cnread){try{await api('consignado',{op:'marcar_lida',id:+d.cnread});await carregarConsignados();render()}catch(x){notify(x.message)}return}
   if(t.id=='cnovo'){openConsignadoModal();return}
+  if(t.id=='climpar'){
+    CONS.filtro={q:'',status:'',dataDe:'',dataAte:'',periodo:''};
+    const bEl=document.getElementById('cbusca'); if(bEl)bEl.value='';
+    const sEl=document.getElementById('cstatus'); if(sEl)sEl.value='';
+    const pEl=document.getElementById('cperiodo'); if(pEl)pEl.value='';
+    const dEl=document.getElementById('cdataDe'); if(dEl)dEl.value='';
+    const aEl=document.getElementById('cdataAte'); if(aEl)aEl.value='';
+    atualizarListaConsignados();
+    return;
+  }
   if(t.id=='csave'&&document.getElementById('modal').contains(t)){/* tratado em renderConsignadoModal */return}
 });
 function openConsignadoModalDetalhe(c){
