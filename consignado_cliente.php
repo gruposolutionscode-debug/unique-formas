@@ -112,7 +112,8 @@ try {
   .sub{font-size:14px;color:var(--muted);margin:0 0 16px}
   .info{font-size:14px;margin:0 0 16px;padding:12px 16px;background:#fff8e1;border-radius:10px;border-left:4px solid var(--brand);color:#5a3a00}
   .info b{color:#e65100}
-  table.cons-table{width:100%;border-collapse:collapse;font-size:14px;margin:0 0 20px;border:1px solid var(--border);border-radius:10px;overflow:hidden}
+  .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 0 20px}
+  table.cons-table{width:100%;border-collapse:collapse;font-size:14px;margin:0;border:1px solid var(--border);border-radius:10px;overflow:hidden}
   table.cons-table th,table.cons-table td{border:1px solid var(--border);padding:12px 14px;text-align:left;vertical-align:middle}
   table.cons-table th{background:#f8f9fa;color:var(--muted);font-weight:700;text-align:center;white-space:nowrap;font-size:12px;text-transform:uppercase;letter-spacing:0.5px}
   table.cons-table td.c{text-align:center}
@@ -189,6 +190,7 @@ try {
   <form id="formVenda" method="post">
   <input type="hidden" name="acao" value="vender">
   <input type="hidden" name="token" value="<?= htmlspecialchars($consignado['token']) ?>">
+  <div class="table-wrap">
   <table class="cons-table">
   <thead><tr><th data-l="Produto">Produto</th><th class="c" data-l="Entregue">Entregue</th><th class="c" data-l="Vendido">Vendido</th><th class="c" data-l="Restante">Restante</th><th class="c" data-l="Qtd vendidas">Qtd vendidas</th></tr></thead>
   <tbody>
@@ -203,6 +205,7 @@ try {
   <?php endforeach; ?>
   </tbody>
   </table>
+  </div>
   <input type="hidden" name="token" value="<?= htmlspecialchars($consignado['token']) ?>">
   <button type="submit" class="btn" id="btnConfirmar">Confirmar venda</button>
   </form>
