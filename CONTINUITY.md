@@ -15,7 +15,9 @@ pública do cliente (`consignado_cliente.php`), branch
 
 - CSS inline reescrito com variáveis de marca (laranja #f57c00), radius,
   sombras suaves e tipografia sistema
-- Desktop: tabela limpa com cabeçalho, boa padronização e espaçamento
+- Desktop: tabela limpa com cabeçalho, boa padronização e espaçamento;
+  envolvida em `.table-wrap` com `overflow-x:auto` para nao cortar o input
+  de quantidade quando a tela nao comportar todas as colunas
 - Mobile (<=760px): cada linha da tabela vira um card com label/valor
   (`data-l`), thead oculto, sem texto cortado
 - Inputs de quantidade com `font-size: 16px` (evita zoom no iOS),
