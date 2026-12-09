@@ -9,6 +9,20 @@
 (documentação), **sem alterar funcionalidades**: criados `CLAUDE.md`,
 `CONTINUITY.md` e `ROADMAP.md` na raiz a partir de diagnóstico do projeto.
 
+**2026-12-09 (esta sessão)** — Concluídas as pendências do passo 2 e 3:
+
+- **Merge da branch `fix/estoque-colunas-consignado` na `master`** (commit
+  `3a585f5`, merge --no-ff): inclui `ea892c1` (colunas Consignado/Vendido do
+  módulo novo + refresh automático ao salvar consignado) e `13cde75`
+  (migração do QR Code do Google Chart para `api.qrserver.com`).
+- **`consignado_qr.php` migrado do Google Chart (morto/404) para
+  `api.qrserver.com`** (`size=500x500`, `margin=2`, `ecc=H`), seguindo o mesmo
+  padrão já usado em `consignado_pdf.php`. A URL do cliente é montada a
+  partir de `$_SERVER` (scheme/host/base).
+- **`deploy_hostinger/` aposentado e removido** (cópia antiga defasada, ainda
+  com `case 'reset'` removido da raiz — CLAUDE.md item 3: não usar como
+  referência).
+
 Atividade funcional anterior (deployado em 2026-12-09 via MCP da Hostinger):
 
 - Correção das colunas **Consignado/Vendido** do menu Estoque para ler o
@@ -20,8 +34,8 @@ Atividade funcional anterior (deployado em 2026-12-09 via MCP da Hostinger):
 Deploy Hostinger: job `01a258fe-bb07-7e2d-b388-17ffdbe81343`, HTTP 200,
 cache servidor+CDN limpo. Só `api.php` e `app.js` foram enviados no pacote.
 
-Branch atual de trabalho: `fix/estoque-colunas-consignado`
-(criada a partir de `feat/consignado-tempo-real`).
+Branch atual de trabalho: `master` (merge de `fix/estoque-colunas-consignado`
+concluído).
 
 ## Arquivos efetivamente modificados (sessões recentes, deployados)
 
@@ -32,6 +46,7 @@ Branch atual de trabalho: `fix/estoque-colunas-consignado`
 | `style.css` | `.mbox` com `overflow: visible` (lista de busca do modal não fica cortada) |
 | `consignado_cliente.php` | Tela do cliente responsiva/moderna; "Consignado Finalizado" (número, cliente, valores, última venda); coluna "Qtd vendidas"; limpa "0" ao focar |
 | `consignado_pdf.php` | Espaçamento entre rótulo/valor (texto não sobreposto); link em linha própria; QR Code embutido via `api.qrserver.com` (Google Chart foi descontinuado) |
+| `consignado_qr.php` | QR Code migrado do Google Chart (morto) para `api.qrserver.com` (500x500, margin=2, ecc=H); URL do cliente montada via `$_SERVER` |
 
 > Em 2026-12-09 as alterações funcionais foram commitadas na branch
 > `fix/estoque-colunas-consignado`: `d383fea` (docs de continuidade) e
@@ -86,17 +101,21 @@ Branch atual de trabalho: `fix/estoque-colunas-consignado`
 
 ## Próxima tarefa (exata)
 
-1. **Reteste do usuário:** gerar um PDF **novo** de consignado e escanear o
-   QR Code com Android, confirmando leitura e formatação já corrigidas.
-2. Se OK, avaliar merge da branch `fix/estoque-colunas-consignado`
-   (commits `d383fea`/`ea892c1` já feitos) na `master`.
-3. Pendências conhecidas a priorizar (ver `ROADMAP.md`):
-   - `consignado_qr.php` ainda usa Google Chart (morto) — migrar p/ `api.qrserver.com` ou remover.
-   - `deploy_hostinger/` está defasado (ainda tem `case 'reset'`): sincronizar ou aposentar.
+1. **Reteste do usuário (pendente — depende do usuário com o aparelho em
+   mãos):** gerar um PDF **novo** de consignado (já com o QR `api.qrserver.com`
+   500×500 `ecc=H`) e escanear o QR Code com Android, confirmando leitura e
+   formatação já corrigidas.
+2. Se o reteste estiver OK, considerar novo deploy na Hostinger enviando
+   somente os arquivos alterados (`consignado_qr.php`, `api.php`, `app.js`),
+   nunca o projeto inteiro (REGRA MASTER).
+
+Pendências conhecidas restantes (ver `ROADMAP.md`):
+- Importação do banco na Hostinger: banco criado; import do SQL é manual via
+  phpMyAdmin (MCP não expõe SQL) — ⏳ pendente (manual).
 
 ## Ponto exato onde o desenvolvimento foi interrompido
 
-Após o deploy das correções do Estoque (colunas Consignado/Vendido + refresh
-automático), em 2026-12-09. Na sequência, foi criado este sistema de
-continuidade (`CLAUDE.md`/`CONTINUITY.md`/`ROADMAP.md`) **sem alterações
-funcionais**. Próxima ação ao retomar: item "Próxima tarefa" acima.
+Após o merge da branch `fix/estoque-colunas-consignado` na `master` (commit
+`3a585f5`) e a migração/remoção das pendências do QR Code e do
+`deploy_hostinger/`, em 2026-12-09. Desenvolvimento parado aguardando o
+reteste do usuário do QR Code no Android.

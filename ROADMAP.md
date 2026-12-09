@@ -23,9 +23,9 @@
 | Item | Detalhe | Prioridade |
 |---|---|---|
 | Reteste QR Code Android | Confirmar leitura do QR 500×500 `ecc=H` em PDF novo | 🔨 em andamento (aguardando usuário) |
-| `consignado_qr.php` migrado | Ainda aponta para Google Chart (404). Migrar p/ `api.qrserver.com` ou aposentar se o PDF for a única fonte | ⏳ pendente |
-| Sincronia `deploy_hostinger/` | Cópia defasada (inclui `case 'reset'` removido do raiz). Sincronizar ou remover para não confundir | ⏳ pendente |
-| Commit/merge das correções acumuladas | Alterações locais não commitadas na branch `fix/estoque-colunas-consignado` | ⏳ pendente |
+| `consignado_qr.php` migrado | Aponta para `api.qrserver.com` (500×500, `margin=2`, `ecc=H`), mesmo padrão de `consignado_pdf.php` | ✅ concluído |
+| Sincronia `deploy_hostinger/` | Cópia antiga defasada aposentada e removida do disco (não usa mais como referência) | ✅ concluído |
+| Commit/merge das correções acumuladas | Merge da branch `fix/estoque-colunas-consignado` na `master` (commit `3a585f5`, --no-ff) | ✅ concluído |
 | Importação do banco na Hostinger | Banco criado; import do SQL é manual via phpMyAdmin (MCP não expõe SQL) | ⏳ pendente (manual) |
 
 ## Melhorias futuras (backlog)
