@@ -478,6 +478,20 @@ try {
             $comp[$r['produto_pai']][] = ['cod' => $r['produto_componente'], 'q' => (int) $r['quantidade']];
         foreach ($prod as &$p) $p['comp'] = $comp[$p['cod']] ?? [];
         unset($p);
+        // Cores e anexos por lote (somente metadados; binarios via prod_arq autenticado)
+        $coresPorProd = [];
+        foreach ($db->query('SELECT * FROM produto_cores ORDER BY produto_id, ordem')->fetchAll() as $r)
+            $coresPorProd[(int) $r['produto_id']][] = ['cor' => $r['cor'], 'nome_cor' => $r['nome_cor'], 'gramas' => (float) $r['gramas']];
+        $arqPorProd = [];
+        foreach ($db->query('SELECT * FROM produto_arquivos ORDER BY produto_id, id')->fetchAll() as $r)
+            $arqPorProd[(int) $r['produto_id']][] = ['id' => (int) $r['id'], 'tipo' => $r['tipo'], 'nome_original' => $r['nome_original'], 'tamanho' => (int) $r['tamanho'], 'mime' => $r['mime']];
+        foreach ($prod as &$p) {
+            $p['cores'] = $coresPorProd[$p['id']] ?? [];
+            $p['arquivos'] = array_values(array_filter($arqPorProd[$p['id']] ?? [], fn($a) => $a['tipo'] === 'modelo'));
+            $imgProd = array_values(array_filter($arqPorProd[$p['id']] ?? [], fn($a) => $a['tipo'] === 'imagem'));
+            $p['imagem'] = $imgProd[0] ?? null;
+        }
+        unset($p);
         $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
         $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
         $base = $scheme . '://' . $host;
