@@ -56,6 +56,13 @@ Deploy Hostinger:
   limpo (envio anterior: `api.php` e `app.js`).
 - job `01a25ad1-70af-7d4f-bdcd-c0b3a0125e5a`, status `succeeded` (envio
   deste deploy: somente `consignado_cliente.php` e `consignado_qr.php`).
+- **Incidente 403 Forbidden:** o deploy de archive estático sobrescreve todo
+  o `public_html`; enviar apenas 2 arquivos removeu `index.html`/`app.js`/
+  `api.php` etc., derrubando o site.
+- job `01a25ad6-0813-7def-ad37-62fcdf2892b4`, status `succeeded`
+  (restauração: envio do site completo com `index.html`, `app.js`, `style.css`,
+  `api.php`, `config.php` de produção, `consignado_*.php`, `.htaccess`,
+  `assets/`). Site voltou ao ar.
 
 Branch atual de trabalho: `master` (merge de `fix/estoque-colunas-consignado`
 e de `feat/consignado-cliente-mobile-responsive` concluídos).
