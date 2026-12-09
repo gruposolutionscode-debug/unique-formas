@@ -53,12 +53,25 @@ try {
             }
         } else { $erroVenda = 'Consignado não encontrado ou inativo.'; }
     }
+    $concluido = null;
     if ($token !== '') {
         $st = $db->prepare('SELECT id, numero, cliente_nome, valor_total, valor_vendido, data_criacao FROM consignados WHERE token=? AND status="ativo"');
         $st->execute([$token]);
         $c = $st->fetch();
         if (!$c) {
-            $erro = 'Consignado não encontrado.';
+            // Verificar se está concluído
+            $st2 = $db->prepare('SELECT id, numero, cliente_nome, valor_total, valor_vendido, data_criacao FROM consignados WHERE token=? AND status="concluido"');
+            $st2->execute([$token]);
+            $c2 = $st2->fetch();
+            if ($c2) {
+                // Buscar data da última venda
+                $st3 = $db->prepare('SELECT MAX(data_hora) as ultima_venda FROM consignado_vendas WHERE consignado_id=?');
+                $st3->execute([(int) $c2['id']]);
+                $ultima = $st3->fetch();
+                $concluido = ['id' => (int) $c2['id'], 'numero' => $c2['numero'], 'cliente_nome' => $c2['cliente_nome'], 'valor_total' => (float) $c2['valor_total'], 'valor_vendido' => (float) $c2['valor_vendido'], 'data_criacao' => substr((string) $c2['data_criacao'], 0, 16), 'ultima_venda' => $ultima['ultima_venda'] ? substr((string) $ultima['ultima_venda'], 0, 16) : '', 'token' => $token];
+            } else {
+                $erro = 'Consignado não encontrado.';
+            }
         } else {
             $st = $db->prepare('SELECT id, produto_nome, qtd_entregue, qtd_vendida, preco_unit, subtotal FROM consignado_itens WHERE consignado_id=? ORDER BY id');
             $st->execute([(int) $c['id']]);
@@ -80,29 +93,48 @@ try {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Consignado <?= htmlspecialchars($consignado['numero'] ?? '') ?> - Unique Formas</title>
 <style>
-  *{box-sizing:border-box} body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;margin:0;background:#e9ecef;color:#1f1f1f;line-height:1.5}
-  .card{max-width:480px;margin:20px auto;background:#fff;border-radius:8px;padding:16px;box-shadow:0 2px 8px rgba(0,0,0,0.1)}
-  h1{font-size:18px;margin:0 0 10px;color:#f57c00}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;margin:0;background:#f4f6f8;color:#1f1f1f;line-height:1.5;-webkit-font-smoothing:antialiased}
+  .card{max-width:480px;margin:16px auto;background:#fff;border-radius:12px;padding:20px;box-shadow:0 4px 20px rgba(0,0,0,0.08);border:1px solid #eaeaea}
+  h1{font-size:20px;margin:0 0 10px;color:#f57c00;font-weight:700;letter-spacing:-0.5px}
   .sub{font-size:13px;color:#666;margin:0 0 14px}
-  .info{font-size:13px;margin:0 0 12px;padding:10px;background:#fff8e1;border-radius:4px;border-left:4px solid #f57c00}
+  .info{font-size:13px;margin:0 0 14px;padding:10px 14px;background:#fff8e1;border-radius:8px;border-left:4px solid #f57c00;color:#5a3a00}
   .info b{color:#e65100}
-  table{width:100%;border-collapse:collapse;font-size:13px;margin:0 0 14px}
-  th,td{border:1px solid #d9d9d9;padding:6px 8px;text-align:left}
-  th{background:#f5f5f5;color:#1f1f1f;text-align:center;white-space:nowrap}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin:0 0 16px}
+  th,td{border:1px solid #e0e0e0;padding:8px 10px;text-align:left}
+  th{background:#f8f9fa;color:#555;font-weight:600;text-align:center;white-space:nowrap;font-size:12px;text-transform:uppercase;letter-spacing:0.5px}
   td.c{text-align:center}
   td.n{text-align:right}
-  input.qty{width:70px;padding:4px 6px;font-size:13px;border:1px solid #d9d9d9;border-radius:3px;text-align:right}
-  .btn{background:#f57c00;color:#fff;border:none;border-radius:4px;padding:10px 16px;font-size:14px;cursor:pointer;width:100%;margin-top:8px}
-  .btn:disabled{opacity:.7;cursor:not-allowed}
-  .msg{font-size:13px;margin:10px 0;padding:10px;border-radius:4px}
+  input.qty{width:70px;padding:6px 8px;font-size:13px;border:1px solid #d9d9d9;border-radius:6px;text-align:center;background:#fff}
+  input.qty:focus{outline:none;border-color:#f57c00;box-shadow:0 0 0 2px rgba(245,124,0,0.2)}
+  .btn{background:#f57c00;color:#fff;border:none;border-radius:8px;padding:12px 20px;font-size:15px;font-weight:600;cursor:pointer;width:100%;margin-top:12px;box-shadow:0 2px 6px rgba(245,124,0,0.3);transition:transform .1s,background .2s}
+  .btn:hover{background:#e65100;transform:translateY(-1px)}
+  .btn:active{transform:translateY(0)}
+  .btn:disabled{opacity:.7;cursor:not-allowed;transform:none}
+  .msg{font-size:13px;margin:10px 0;padding:10px 14px;border-radius:8px;font-weight:500}
   .msg.erro{background:#ffebee;color:#b71c1c;border:1px solid #ffcdd2}
   .msg.ok{background:#e8f5e9;color:#1b5e20;border:1px solid #c8e6c9}
-  .total{font-size:16px;font-weight:700;text-align:right;margin:10px 0}
-  .total span{color:#f57c00}
-  a.link{color:#f57c00;text-decoration:none;font-size:12px}
+  .totals{margin-top:16px;padding-top:14px;border-top:1px solid #eaeaea}
+  .total{font-size:14px;display:flex;justify-content:space-between;margin:6px 0;color:#333}
+  .total .label{color:#666;font-weight:500}
+  .total .value{font-weight:700;color:#f57c00}
+  a.link{color:#f57c00;text-decoration:none;font-size:13px;font-weight:500}
   a.link:hover{text-decoration:underline}
-  .hint{font-size:12px;color:#666;margin-top:6px}
-  @media (max-width:480px){.card{margin:8px;padding:12px}}
+  .hint{font-size:12px;color:#888;margin-top:8px}
+  @media (max-width:480px){
+    .card{margin:8px;padding:14px}
+    h1{font-size:18px}
+    .info{font-size:12px;padding:8px 12px}
+    table{font-size:12px;margin:0 0 14px}
+    th,td{font-size:12px;padding:5px 6px;white-space:nowrap}
+    th{font-size:11px}
+    input.qty{width:55px;padding:4px 6px;font-size:12px}
+    .btn{padding:14px 20px;font-size:14px}
+    .totals{margin-top:14px}
+    .total{font-size:13px;margin:5px 0}
+    .sub{font-size:12px;margin:0 0 10px}
+    .hint{font-size:11px}
+  }
 </style>
 </head>
 <body>
@@ -111,17 +143,29 @@ try {
   <h1>Consignado não encontrado</h1>
   <div class="msg erro"><?= htmlspecialchars($erro) ?></div>
   <p class="hint">Verifique o link do QR Code ou solicite um novo ao administrador.</p>
+<?php elseif ($concluido): ?>
+  <h1>Consignado Finalizado</h1>
+  <div class="msg ok">✔ Este consignado foi finalizado.</div>
+  <div class="info"><b>Número:</b> <?= htmlspecialchars($concluido['numero']) ?> &nbsp;·&nbsp; <b>Cliente:</b> <?= htmlspecialchars($concluido['cliente_nome']) ?></div>
+  <div class="totals">
+    <div class="total"><span class="label">Valor total:</span> <span class="value">R$ <?= number_format((float) $concluido['valor_total'], 2, ',', '.') ?></span></div>
+    <div class="total"><span class="label">Valor vendido:</span> <span class="value">R$ <?= number_format((float) $concluido['valor_vendido'], 2, ',', '.') ?></span></div>
+  </div>
+  <?php if ($concluido['ultima_venda']): ?>
+  <p class="hint"><b>Última venda:</b> <?= htmlspecialchars($concluido['ultima_venda']) ?></p>
+  <?php endif; ?>
+  <p class="hint"><a class="link" href="javascript:history.back()">Voltar</a></p>
 <?php elseif ($consignado): ?>
   <h1><?= htmlspecialchars($consignado['numero']) ?></h1>
   <div class="info"><b>Cliente:</b> <?= htmlspecialchars($consignado['cliente_nome']) ?> &nbsp;·&nbsp; <b>Criado:</b> <?= htmlspecialchars($consignado['data_criacao'] ?? '') ?></div>
   <p class="sub">Informe abaixo a quantidade vendida de cada produto e confirme a venda.</p>
-  <?php if ($sucessoVenda): ?><div class="msg ok">Venda confirmada com sucesso! O administrador foi notificado.</div><?php endif; ?>
-  <?php if ($erroVenda): ?><div class="msg erro"><?= htmlspecialchars($erroVenda) ?></div><?php endif; ?>
+  <?php if ($sucessoVenda): ?><div class="msg ok">✔ Venda confirmada com sucesso! O administrador foi notificado.</div><?php endif; ?>
+  <?php if ($erroVenda): ?><div class="msg erro">✖ <?= htmlspecialchars($erroVenda) ?></div><?php endif; ?>
   <form id="formVenda" method="post">
   <input type="hidden" name="acao" value="vender">
   <input type="hidden" name="token" value="<?= htmlspecialchars($consignado['token']) ?>">
   <table>
-  <thead><tr><th style="width:40%">Produto</th><th class="c" style="width:14%">Entregue</th><th class="c" style="width:16%">Vendido</th><th class="c" style="width:16%">Restante</th><th class="c" style="width:14%">Qtd a vender</th></tr></thead>
+  <thead><tr><th style="width:44%">Produto</th><th class="c" style="width:12%">Entregue</th><th class="c" style="width:14%">Vendido</th><th class="c" style="width:14%">Restante</th><th class="c" style="width:16%">Qtd vendidas</th></tr></thead>
   <tbody>
   <?php foreach ($consignado['itens'] ?? [] as $it): ?>
   <tr>
@@ -137,8 +181,10 @@ try {
   <input type="hidden" name="token" value="<?= htmlspecialchars($consignado['token']) ?>">
   <button type="submit" class="btn" id="btnConfirmar">Confirmar venda</button>
   </form>
-  <div class="total">Valor total do consignado: <span>R$ <?= number_format((float) $consignado['valor_total'], 2, ',', '.') ?></span></div>
-  <div class="total">Valor já vendido: <span>R$ <?= number_format((float) $consignado['valor_vendido'], 2, ',', '.') ?></span></div>
+  <div class="totals">
+    <div class="total"><span class="label">Valor total do consignado:</span> <span class="value">R$ <?= number_format((float) $consignado['valor_total'], 2, ',', '.') ?></span></div>
+    <div class="total"><span class="label">Valor já vendido:</span> <span class="value">R$ <?= number_format((float) $consignado['valor_vendido'], 2, ',', '.') ?></span></div>
+  </div>
   <p class="hint">Ao confirmar, o administrador será notificado da venda.</p>
   <p class="hint"><a class="link" href="javascript:history.back()">Voltar</a></p>
 <?php else: ?>
@@ -161,6 +207,11 @@ form.addEventListener('submit', (ev) => {
   if (!temVenda) { alert('Informe ao menos uma quantidade maior que zero.'); ev.preventDefault(); return; }
   const btn = document.getElementById('btnConfirmar');
   btn.disabled = true; btn.textContent = 'Processando...';
+});
+// Limpa o zero ao focar no campo de quantidade
+form.querySelectorAll('input.qty').forEach(inp => {
+  inp.addEventListener('focus', () => { if (inp.value === '0') inp.value = ''; });
+  inp.addEventListener('blur', () => { if (inp.value === '') inp.value = '0'; });
 });
 </script>
 <?php endif; ?>

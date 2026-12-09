@@ -317,9 +317,13 @@ function loteCustoUnitario($db, $lid) {
 // Ajusta o historico diario de vendas (KPI "Vendas hoje") para uma data.
 // Usado por venda_op ao converter/devolver/excluir vendas para manter o historico sincronizado.
 function ajusteKpiVendaDia($db, $data, $deltaValor, $deltaQtd) {
+    // qtd_vendas e INT UNSIGNED: nunca inserir delta negativo (estoura o range);
+    // o decremento em linha existente e protegido pelo GREATEST(0, ...) abaixo.
+    $insValor = max(0.0, (float) $deltaValor);
+    $insQtd = max(0, (int) $deltaQtd);
     $db->prepare("INSERT INTO kpi_vendas_dia (data, valor_vendas, qtd_vendas) VALUES (?, ?, ?)
         ON DUPLICATE KEY UPDATE valor_vendas = GREATEST(0, valor_vendas + ?), qtd_vendas = GREATEST(0, qtd_vendas + ?)")
-        ->execute([$data, $deltaValor, $deltaQtd, $deltaValor, $deltaQtd]);
+        ->execute([$data, $insValor, $insQtd, $deltaValor, $deltaQtd]);
 }
 // Maiusculas (com acentos), mesmo se a hospedagem nao tiver a extensao mbstring
 function up($t) {
@@ -438,8 +442,35 @@ try {
             }
             if ($ips) $base = $scheme . '://' . $ips[0];
         }
+        // Dados do usuário logado e suas permissões por módulo
+        $nivelId = (int) ($_SESSION['nivel_id'] ?? 0);
+        $usuario = ['id' => (int) ($_SESSION['usuario_id'] ?? 0), 'nivel_id' => $nivelId, 'nome' => ''];
+        if ($nivelId > 0) {
+            $ru = $db->prepare('SELECT nome FROM usuarios WHERE id=? LIMIT 1');
+            $ru->execute([(int) ($_SESSION['usuario_id'] ?? 0)]);
+            if ($ruu = $ru->fetch()) $usuario['nome'] = $ruu['nome'];
+            $permissoes = [];
+            $stp = $db->prepare('SELECT modulo, ver, criar, editar, excluir FROM permissoes WHERE nivel_id=?');
+            $stp->execute([$nivelId]);
+            foreach ($stp->fetchAll() as $rp) {
+                $permissoes[$rp['modulo']] = ['ver' => (bool) $rp['ver'], 'criar' => (bool) $rp['criar'], 'editar' => (bool) $rp['editar'], 'excluir' => (bool) $rp['excluir']];
+            }
+        } else {
+            $permissoes = [];
+        }
+        // Itens de consignado (modulo novo) para o Estoque montar as colunas Consignado/Vendido
+        $consItens = [];
+        try {
+            foreach (CONSIGNADOS_DDL as $q) { try { $db->exec($q); } catch (PDOException $e) {} }
+            foreach ($db->query('SELECT ci.produto_id, ci.qtd_entregue, ci.qtd_vendida, c.numero, c.status FROM consignado_itens ci JOIN consignados c ON c.id=ci.consignado_id WHERE ci.produto_id IS NOT NULL')->fetchAll() as $r)
+                $consItens[] = ['pid' => (int) $r['produto_id'], 'q' => (int) $r['qtd_entregue'], 'v' => (int) $r['qtd_vendida'], 'numero' => $r['numero'], 'status' => $r['status']];
+        } catch (PDOException $e) { $consItens = []; }
+
         out(['cfg' => ['ed' => (float) $c['energia_dia'], 'dd' => (float) $c['deprec_dia'], 'tx' => (float) $c['taxa_venda'], 'ma' => (float) $c['margem_alvo'], 'mm' => (float) $c['margem_min'], 'em' => (float) ($c['energia_mensal'] ?? 0)],
              'base' => $base,
+             'usuario' => $usuario,
+             'permissoes' => $permissoes,
+             'consItens' => $consItens,
              'fil' => $fil, 'prod' => $prod, 'vendas' => $vendas, 'vok' => $vok, 'aj' => $aj, 'cli' => $cli, 'ex' => $ex, 'hev' => $hev, 'kpiVendas' => $kpi, 'fp' => $fp]);
     case 'cfg':
         requirePerm($db, 'configuracoes', 'editar');
@@ -889,26 +920,6 @@ try {
             }
         }
         $db->commit();
-        authLimpaTentativas($db, $rid ?? '');
-        out(['ok' => 1]);
-    case 'reset': // zera todos os cadastros (menos configuracao). Exige confirm=1 e senha.
-        requirePerm($db, 'configuracoes', 'excluir');
-        if (($in['confirm'] ?? '') != '1') out(['erro' => 'Informe confirm=1 para zerar o banco.'], 422);
-        if (($in['senha'] ?? '') !== ADMIN_SENHA) out(['erro' => 'Senha de segurança incorreta.'], 403);
-        $db->exec('SET FOREIGN_KEY_CHECKS=0');
-        $db->exec('DELETE FROM venda_itens');
-        $db->exec('DELETE FROM vendas');
-        $db->exec('DELETE FROM estoque_ajustes');
-        $db->exec('DELETE FROM historico_exclusoes_vendas');
-        $db->exec('DELETE FROM exclusoes');
-        $db->exec('DELETE FROM montagem_itens');
-        $db->exec('DELETE FROM montagens');
-        $db->exec('DELETE FROM produto_componentes');
-        $db->exec('DELETE FROM clientes');
-        $db->exec('DELETE FROM produtos');
-        $db->exec('DELETE FROM filamentos');
-        $db->exec('DELETE FROM kpi_vendas_dia');
-        $db->exec('SET FOREIGN_KEY_CHECKS=1');
         authLimpaTentativas($db, $rid ?? '');
         out(['ok' => 1]);
     // ===== Usuarios, níveis de acesso, permissoes, redefinicao de senha e log =====

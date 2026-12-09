@@ -96,6 +96,7 @@ async function boot(){
     // Sempre inicia no Painel principal ao logar, independentemente da aba anterior
     tab='painel';
     await carregar();
+    iniciarPollConsignados();
   }catch(e){
     if(e.message==='login')return showLogin();
     const semPermissao = String(e.message||'').includes('não tem permissão');
@@ -146,7 +147,7 @@ function painel(){
   const valorVendasPassadas=vendasPassadas.reduce((s,v)=>s+vtot(v),0);
   const trendPeriodo=valorVendasPassadas===0?(valorVendasNoPeriodo>0?'<span class="kpi-trend up">↑</span>':'') : trend(valorVendasNoPeriodo,valorVendasPassadas);
   const totalProdutosVendidos=vendasNoPeriodo.reduce((s,v)=>s+v.it.reduce((a,i)=>a+i.q,0),0);
-  const totalConsignados=S.vendas.filter(v=>v.t==='consignacao'&&v.st==='ativa' && (!fa || v.dt>=fa) && (!fb || v.dt<=fb)).reduce((s,v)=>s+vtot(v),0);
+  const totalConsignados=(CONS&&CONS.consignados?CONS.consignados:[]).filter(c=>c.status==='ativo' && (!fa || c.data_criacao>=fa) && (!fb || c.data_criacao<=fb)).reduce((s,c)=>s+(parseFloat(c.valor_total)||0),0);
   const totalVendas=vendasNoPeriodo.filter(v=>v.t==='venda').reduce((s,v)=>s+vtot(v),0);
   let lucroTotal=0;
   vendasNoPeriodo.forEach(v=>{v.it.forEach(i=>{const p=S.prod.find(x=>x.id===i.pid);if(p){const c=calc(p);lucroTotal+=i.q*(i.p-c.un);}})});
@@ -375,6 +376,10 @@ async function savePF(){
 let E={mode:'lotes',q:'',st:'',a:'',b:'',adj:null};
 const ajSum=pid=>S.aj.reduce((a,x)=>x.pid==pid?a+x.q:a,0);
 const outs=(pid,t)=>S.vendas.reduce((a,v)=>(v.st=='devolvida'||v.t!=t)?a:a+v.it.filter(i=>i.pid==pid).reduce((b,i)=>b+i.q,0),0);
+// Consignados do modulo novo (consignado_itens): entregue/vendido/restante por lote
+const consNovo=pid=>{const l=(S.consItens||[]).filter(x=>x.pid==pid);return {q:l.reduce((a,x)=>a+x.q,0),v:l.reduce((a,x)=>a+x.v,0),r:l.reduce((a,x)=>a+(x.q-x.v),0)};};
+// Vendido do consignado novo vira baixa no estoque (ajuste "Venda consignado ..."); por isso sai do Ajustes e vai para Vendido
+const ajustesExclCons=pid=>(S.aj||[]).reduce((a,x)=>x.pid==pid&&/^venda consignado/i.test(x.m||'')?a+x.q:a,0);
 const saidas=pid=>outs(pid,'venda')+outs(pid,'consignacao');
 const disp=p=>p.q+ajSum(p.id)-saidas(p.id);
 const lcode=p=>'L'+String(p.id).padStart(4,'0');
@@ -392,12 +397,12 @@ function trend(atual,anterior){
 }
 function vendas(){
   if(!S.vok)return '<div class="card"><h2>Vendas</h2><p>Não consegui preparar as tabelas de vendas no banco. Importe novamente o arquivo <b>database.sql</b> no phpMyAdmin e recarregue a página.</p></div>';
-  const lab=V.t=='venda'?'venda':V.t=='consignacao'?'consignação':V.t=='pedido'?'pedido':'brinde',ok=S.vendas.find(v=>v.id==okSale);
+  const lab=V.t=='venda'?'venda':V.t=='pedido'?'pedido':'brinde',ok=S.vendas.find(v=>v.id==okSale);
   const seg=(t,l)=>`<button class="seg ${V.t==t?'on':''}" data-vt="${t}">${l}</button>`;
-  const tag=v=>v.st=='finalizado'?'<span class="tag tg-finalizado">Finalizado</span>':v.st=='devolvida'?'<span class="tag tg-devolvida">Devolvida</span>':v.t=='venda'?'<span class="tag tg-venda">Venda</span>':v.t=='consignacao'?'<span class="tag tg-consignacao">Consignação</span>':v.t=='pedido'?'<span class="tag tg-pedido">Pedido</span>':'<span class="tag tg-brinde">Brinde</span>';
-  return (ok?`<div class="card okb"><span>✔ <b>${ok.t=='venda'?'Venda':ok.t=='consignacao'?'Consignação':ok.t=='pedido'?'Pedido':'Brinde'} nº ${vnum(ok)}</b> registrada e estoque atualizado.</span><button class="b" data-pdf="${ok.id}">Gerar PDF</button></div>`:'')+`
+  const tag=v=>v.st=='finalizado'?'<span class="tag tg-finalizado">Finalizado</span>':v.st=='devolvida'?'<span class="tag tg-devolvida">Devolvida</span>':v.t=='venda'?'<span class="tag tg-venda">Venda</span>':v.t=='pedido'?'<span class="tag tg-pedido">Pedido</span>':'<span class="tag tg-brinde">Brinde</span>';
+  return (ok?`<div class="card okb"><span>✔ <b>${ok.t=='venda'?'Venda':ok.t=='pedido'?'Pedido':'Brinde'} nº ${vnum(ok)}</b> registrada e estoque atualizado.</span><button class="b" data-pdf="${ok.id}">Gerar PDF</button></div>`:'')+`
   <div class="card"><h2>Nova movimentação</h2>
-  <div class="segs">${seg('venda','Venda')}${seg('consignacao','Consignação')}${seg('pedido','Pedido')}${seg('brinde','Brinde')}</div>
+  <div class="segs">${seg('venda','Venda')}${seg('pedido','Pedido')}${seg('brinde','Brinde')}</div>
   <div class="fbar"><div class="fq sbar"><label>Cliente (do cadastro)<input data-v="cl" id="vcl" value="${esc(V.cl)}" placeholder="Digite para buscar um cliente cadastrado" autocomplete="off"></label><div id="vrescl" class="sres"></div></div>
   <label>Data da ${lab}<input data-v="dt" type="date" value="${esc(V.dt)}"></label>${V.t==='pedido'?`<label>Data/hora de entrega<input data-v="de" type="datetime-local" value="${esc(V.de||'')}" style="width:100%"></label>`:''}</div>
   ${V.t==='pedido'?'':''}
@@ -410,13 +415,13 @@ function vendas(){
   <div class="vtot">Total: <b id="vtot">${brl(vtot(V))}</b></div>
   <button class="b" id="vreg">Registrar ${lab}</button></div>
   <div class="card"><h2>Histórico</h2>
-  ${S.vendas.length?`<div class="fbar"><div class="fq"><label>Buscar por cliente ou produto<input id="vfq" type="search" value="${esc(VF.q)}" autocomplete="off"></label></div>
-  <label>Tipo<select id="vft"><option value="">Todos</option><option value="venda" ${VF.t=='venda'?'selected':''}>Vendas</option><option value="consignacao" ${VF.t=='consignacao'?'selected':''}>Consignações ativas</option><option value="pedido" ${VF.t=='pedido'?'selected':''}>Pedidos ativos</option><option value="brinde" ${VF.t=='brinde'?'selected':''}>Brindes ativos</option><option value="devolvida" ${VF.t=='devolvida'?'selected':''}>Devolvidas</option></select></label>
+  ${S.vendas.some(v=>v.t!=='consignacao')?`<div class="fbar"><div class="fq"><label>Buscar por cliente ou produto<input id="vfq" type="search" value="${esc(VF.q)}" autocomplete="off"></label></div>
+  <label>Tipo<select id="vft"><option value="">Todos</option><option value="venda" ${VF.t=='venda'?'selected':''}>Vendas</option><option value="pedido" ${VF.t=='pedido'?'selected':''}>Pedidos ativos</option><option value="brinde" ${VF.t=='brinde'?'selected':''}>Brindes ativos</option><option value="devolvida" ${VF.t=='devolvida'?'selected':''}>Devolvidas</option></select></label>
   <label>De<input id="vfa" type="date" value="${esc(VF.a)}"></label><label>até<input id="vfb" type="date" value="${esc(VF.b)}"></label></div>
   <p class="hint" id="vsum"></p>
   <div class="wrap"><table class="rt" id="vtab"><tr><th>Data</th><th>Nº</th><th>Situação</th><th>Cliente</th><th>Itens</th><th>Total</th><th>Ações</th></tr>
-  ${S.vendas.map(v=>`<tr><td>${fmtD(v.dt)}</td><td class="c">#${vnum(v)}</td><td class="c">${tag(v)}</td><td class="l"><b>${esc(v.cl)}</b></td><td class="l" style="white-space:normal;min-width:220px">${v.it.map(i=>i.q+'× '+esc(i.n)).join('; ')}</td><td><b>${brl(vtot(v))}</b></td>
-  <td class="c" style="white-space:normal"><button class="sm" data-pdf="${v.id}">PDF</button>${v.t=='consignacao'&&v.st=='ativa'?`<button class="sm" data-vop="converter" data-vid="${v.id}">Virou venda</button><button class="sm" data-vop="devolver" data-vid="${v.id}">Devolver</button>`:''}${v.t=='pedido'&&v.st=='ativa'?`<button class="sm" data-vop="converter" data-vid="${v.id}">Virou venda</button><button class="sm" data-vop="editar" data-vid="${v.id}">Editar</button>`:''}${v.t=='brinde'&&v.st=='ativa'?`<button class="sm" data-vop="devolver" data-vid="${v.id}">Devolver</button>`:''}<button class="sm" data-vop="excluir" data-vid="${v.id}">Excluir</button></td></tr>`).join('')}</table></div>`:'<p class="hint">Nenhuma venda, pedido ou brinde registrado ainda.</p>'}</div>`;
+  ${S.vendas.filter(v=>v.t!=='consignacao').map(v=>`<tr><td>${fmtD(v.dt)}</td><td class="c">#${vnum(v)}</td><td class="c">${tag(v)}</td><td class="l"><b>${esc(v.cl)}</b></td><td class="l" style="white-space:normal;min-width:220px">${v.it.map(i=>i.q+'× '+esc(i.n)).join('; ')}</td><td><b>${brl(vtot(v))}</b></td>
+  <td class="c" style="white-space:normal"><button class="sm" data-pdf="${v.id}">PDF</button>${v.t=='pedido'&&v.st=='ativa'?`<button class="sm" data-vop="converter" data-vid="${v.id}">Virou venda</button><button class="sm" data-vop="editar" data-vid="${v.id}">Editar</button>`:''}${v.t=='brinde'&&v.st=='ativa'?`<button class="sm" data-vop="devolver" data-vid="${v.id}">Devolver</button>`:''}<button class="sm" data-vop="excluir" data-vid="${v.id}">Excluir</button></td></tr>`).join('')}</table></div>`:'<p class="hint">Nenhuma venda, pedido ou brinde registrado ainda.</p>'}</div>`;
 }
 function buscaVC(v){
   const el=document.getElementById('vrescl');if(!el)return;
@@ -437,14 +442,15 @@ function buscaVP(v){
 }
 function applyVFilter(){
   const tb=document.getElementById('vtab');if(!tb)return;
-  const terms=norm(VF.q).split(/\s+/).filter(Boolean),rows=[...tb.rows].slice(1);let n=0,sv=0,sc=0;
-  rows.forEach((tr,i)=>{const v=S.vendas[i];if(!v)return;
+  const terms=norm(VF.q).split(/\s+/).filter(Boolean),rows=[...tb.rows].slice(1);let n=0,sv=0,so=0;
+  const vis=S.vendas.filter(x=>x.t!=='consignacao');
+  rows.forEach((tr,i)=>{const v=vis[i];if(!v)return;
     let ok=terms.every(t=>norm(v.cl+' '+v.it.map(x=>x.n).join(' ')).includes(t));
     if(ok&&VF.t)ok=VF.t=='devolvida'?v.st=='devolvida':(v.t==VF.t&&v.st!='devolvida');
     if(ok&&VF.a)ok=v.dt>=VF.a;if(ok&&VF.b)ok=v.dt<=VF.b;
     tr.style.display=ok?'':'none';
-    if(ok){n++;if(v.st!='devolvida'){if(v.t=='venda')sv+=vtot(v);else sc+=vtot(v)}}});
-  document.getElementById('vsum').textContent=`Mostrando ${n} de ${rows.length} · Vendas: ${brl(sv)} · Em consignação: ${brl(sc)}`;
+    if(ok){n++;if(v.st!='devolvida'){if(v.t=='venda')sv+=vtot(v);else if(v.t=='pedido'||v.t=='brinde')so+=vtot(v)}}});
+  document.getElementById('vsum').textContent=`Mostrando ${n} de ${rows.length} · Vendas: ${brl(sv)} · Pedidos/brindes: ${brl(so)}`;
 }
 // ---- PDF (gerado no próprio navegador, sem bibliotecas) ----
 function pdfVenda(v){
@@ -596,9 +602,6 @@ function config(){
   <p class="hint">Os dados ficam no banco de dados do servidor. Exporte um arquivo de vez em quando para guardar uma cópia extra. Importar substitui tudo pelo conteúdo do backup.</p>
   <button class="g" id="exp">Exportar backup</button> <button class="g" id="imp">Importar backup</button>
   <input type="file" id="file" accept=".json" style="display:none"></div>
-  <div class="card"><h2>Zerar banco de dados</h2>
-  <p class="hint">Apaga TODOS os cadastros (produtos, clientes, vendas, estoque, ajustes, excluídos, etc.). As configurações da máquina (custos, margens, energia) são mantidas. Não tem desfazer.</p>
-  <button class="g" id="dbreset" style="background:#b71c1c">Zerar banco de dados</button></div>
   <div class="card"><h2>Formas de pagamento</h2>
   <p class="hint">Cadastre as formas de pagamento usadas nas vendas (ex.: Dinheiro, Pix, Cartão, Boleto). Elas aparecem para seleção ao registrar uma venda.</p>
   <div class="fbar"><div class="fq"><label>Nova forma de pagamento<input id="fpn" type="text" placeholder="Ex.: Dinheiro" maxlength="60" autocomplete="off"></label></div>
@@ -609,7 +612,7 @@ function renderFp(){const w=document.getElementById('fpwrap');if(!w)return;const
 
 function estRows(){
   const terms=norm(E.q).split(/\s+/).filter(Boolean);
-  return S.prod.filter(p=>p.n).map(p=>({p,c:calc(p),aj:ajSum(p.id),v:outs(p.id,'venda'),k:outs(p.id,'consignacao'),pd:outs(p.id,'pedido'),br:outs(p.id,'brinde'),d:disp(p),dt:dtl(p)}))
+  return S.prod.filter(p=>p.n).map(p=>{const cn=consNovo(p.id),ax=ajustesExclCons(p.id);return {p,c:calc(p),aj:ajSum(p.id)-ax,v:outs(p.id,'venda')+cn.v,k:outs(p.id,'consignacao')+cn.r,pd:outs(p.id,'pedido'),br:outs(p.id,'brinde'),d:disp(p),dt:dtl(p)};})
    .filter(r=>terms.every(t=>norm(r.p.cod+' '+r.p.n).includes(t))&&(E.st=='saldo'?r.d>0:E.st=='zero'?r.d<=0:true)&&(!E.a||r.dt>=E.a)&&(!E.b||r.dt<=E.b))
    .sort((x,y)=>x.p.cod.localeCompare(y.p.cod)||x.dt.localeCompare(y.dt)||x.p.id-y.p.id);
 }
@@ -794,29 +797,6 @@ function openDelSaleModal(vid){
 }
 function closeDelSale(){const m=document.getElementById('modal');m.style.display='none';m.innerHTML='';SELV={vid:0};}
 
-// ---- Modal: zerar banco de dados ----
-let DBR={step:0};
-function closeReset(){const m=document.getElementById('modal');m.style.display='none';m.innerHTML='';DBR={step:0};}
-function openResetModal(){
-  const m=document.getElementById('modal');
-  m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:520px;width:92vw;padding:16px;border:2px solid #b71c1c;border-radius:8px;background:#ffebee"><div style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><span style="font-size:24px">⚠️</span><h2 style="margin:0;font-size:16px;color:#b71c1c">Zerar banco de dados</h2></div><p style="font-size:13px;color:#1f1f1f;margin:0 0 14px 0">Isso vai APAGAR TODOS os cadastros (produtos, clientes, vendas, estoque, ajustes e excluídos). Apenas as configurações são mantidas. Essa ação não poderá ser desfeita. <b style="color:#b71c1c">DESEJA PROSSEGUIR?</b></p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="g" id="rback" style="padding:6px 16px;font-size:13px">Cancelar</button><button class="b" id="rsave" style="background:#b71c1c;padding:6px 16px;font-size:13px">Sim, zerar banco</button></div></div>`;
-  m.style.display='flex';
-  document.getElementById('rback').onclick=()=>{closeReset();render();};
-  document.getElementById('rsave').onclick=()=>{renderResetSenha();};
-}
-function renderResetSenha(){
-  const m=document.getElementById('modal');
-  m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:520px;width:92vw;padding:16px;border:2px solid #b71c1c;border-radius:8px;background:#ffebee"><div style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><span style="font-size:24px">🔒</span><h2 style="margin:0;font-size:16px;color:#b71c1c">Confirme a senha</h2></div><p style="font-size:13px;color:#1f1f1f;margin:0 0 14px 0">Informe a senha de administração para prosseguir com a exclusão total dos dados.</p><label style="display:block;font-size:12px;color:#555;margin-bottom:4px">Senha (oculta)</label><input type="password" id="rpw" value="" style="width:100%;font-size:13px;padding:6px 8px;border:1px solid #bbb;border-radius:4px"><p id="rerr" style="color:#b71c1c;font-size:12px;min-height:16px;margin:8px 0 0 0"></p><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="g" id="rvoltar" style="padding:6px 16px;font-size:13px">Voltar</button><button class="b" id="rsenha" style="background:#b71c1c;padding:6px 16px;font-size:13px">Confirmar exclusão</button></div></div>`;
-  m.style.display='flex';
-  document.getElementById('rvoltar').onclick=()=>{openResetModal();};
-  document.getElementById('rsenha').onclick=async()=>{
-    const senha=document.getElementById('rpw').value;
-    if(!senha){document.getElementById('rerr').textContent='Informe a senha.';document.getElementById('rpw').focus();return;}
-    try{await api('reset',{confirm:1,senha});closeReset();okSale=0;await carregar();notify('Banco zerado. Todos os cadastros foram apagados.','sucesso')}catch(x){if(x.message!='login')document.getElementById('rerr').textContent=x.message;document.getElementById('rpw').focus();}
-  };
-  const inp=document.getElementById('rpw');inp.focus();inp.oninput=function(){document.getElementById('rerr').textContent='';};
-}
-document.addEventListener('keydown',e=>{if(e.key=='Escape'&&DBR.step){closeReset();render();return}});
 // ---- Modal: montagem de produto composto ----
 let MON={pid:0,q:0,dt:'',m:''};
 function openMontarModal(i){
@@ -1121,13 +1101,101 @@ async function carregarLog(){
     }
   }catch(e){w.innerHTML='<p class="hint">Não foi possível carregar o log.</p>';}
 }
-const TABS={painel:['Painel',painel],produtos:['Produtos',produtos],clientes:['Clientes',clientes],estoque:['Estoque',estoque],vendas:['Vendas',vendas],simulador:['Simulador',simulador],usuarios:['Usuarios e Permissoes',usuarios],config:['Configurações',config],consignados:['Consignados',consignados]};
+const TABS={painel:['Painel',painel],clientes:['Clientes',clientes],produtos:['Produtos',produtos],vendas:['Vendas',vendas],consignados:['Consignados',consignados],estoque:['Estoque',estoque],simulador:['Simulador',simulador],usuarios:['Usuarios e Permissoes',usuarios],config:['Configurações',config]};
 
 // ===== Consignados =====
-let CONS={consignados:[],notificacoes:[],modal:{id:0,itens:[],cli:0,cln:'',obs:''}};
+let CONS={consignados:[],notificacoes:[],modal:{id:0,itens:[],cli:0,cln:'',obs:''},lastNotifId:0,lastNotifInit:false,pollTimer:null};
 async function carregarConsignados(){
   try{const d=await api('consignado',{op:'listar'});CONS.consignados=d.consignados||[];}catch(e){CONS.consignados=[];notify(e.message);}
   try{const d=await api('consignado',{op:'notificacoes'});CONS.notificacoes=d.notificacoes||[];}catch(e){CONS.notificacoes=[];}
+}
+// --- Tempo real (polling): banner no topo + alerta sonoro + refresh quando o cliente da baixa via QR ---
+let _consAudio=null,_consAudioOK=false;
+function _getAudioCtx(){
+  try{
+    const AC=window.AudioContext||window.webkitAudioContext; if(!AC)return null;
+    if(!_consAudio)_consAudio=new AC();
+    return _consAudio;
+  }catch(e){return null;}
+}
+// Navegadores bloqueiam audio fora de gesto do usuario: desbloqueia no primeiro clique/tecla.
+function desbloquearAudioConsignado(){
+  if(_consAudioOK)return;
+  const ctx=_getAudioCtx(); if(!ctx)return;
+  const libera=()=>{
+    try{
+      const tocar=()=>{ctx.resume().then(()=>{_consAudioOK=true;}).catch(()=>{});};
+      if(ctx.state==='suspended')ctx.resume().then(()=>{_consAudioOK=true;}).catch(()=>{});
+      else _consAudioOK=true;
+    }catch(e){}
+  };
+  libera();
+}
+document.addEventListener('click',desbloquearAudioConsignado,{capture:true});
+document.addEventListener('keydown',desbloquearAudioConsignado,{capture:true});
+function tocarAlertaConsignado(){
+  try{
+    const ctx=_getAudioCtx(); if(!ctx)return;
+    const beep=()=>{
+      const t0=ctx.currentTime;
+      [0,0.22,0.44].forEach(off=>{
+        const o=ctx.createOscillator(),g=ctx.createGain();
+        o.type='sine';o.frequency.value=880;
+        g.gain.setValueAtTime(0.0001,t0+off);
+        g.gain.exponentialRampToValueAtTime(0.25,t0+off+0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001,t0+off+0.18);
+        o.connect(g).connect(ctx.destination);
+        o.start(t0+off);o.stop(t0+off+0.2);
+      });
+    };
+    if(ctx.state==='suspended'){ctx.resume().then(beep).catch(()=>{beep();});}
+    else beep();
+  }catch(e){}
+}
+function mostrarBannerConsignado(ultima,qtd){
+  let b=document.getElementById('consBanner');
+  if(!b){
+    b=document.createElement('div');b.id='consBanner';
+    b.style.cssText='position:fixed;top:0;left:0;right:0;z-index:120;background:#2e7d32;color:#fff;padding:14px 20px;display:flex;gap:12px;align-items:center;justify-content:space-between;box-shadow:0 4px 14px rgba(0,0,0,.35);font-size:15px';
+    document.body.appendChild(b);
+  }
+  b.innerHTML='<span style="font-weight:700">🔔 Nova baixa de consignado!</span><span>Consignado <b>'+esc(ultima.numero)+'</b> · '+qtd+' notificacao(oes) nova(s). <b>Clique para ver</b></span><button id="consBannerX" style="background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.5);color:#fff;border-radius:999px;width:34px;height:34px;cursor:pointer;font-size:16px;line-height:1">✕</button>';
+  b.style.display='flex';
+  clearTimeout(mostrarBannerConsignado.t);
+  mostrarBannerConsignado.t=setTimeout(()=>{if(b)b.style.display='none';},12000);
+  const fechar=()=>{if(b)b.style.display='none';};
+  b.onclick=()=>{fechar();tab='consignados';render();window.scrollTo({top:0,behavior:'smooth'});};
+  const x=document.getElementById('consBannerX');
+  if(x)x.onclick=e=>{e.stopPropagation();fechar();};
+}
+async function _pollConsignados(){
+  if(document.hidden)return; // nao gasta recurso com a aba oculta; o historico aparece ao voltar
+  let d;
+  try{d=await api('consignado',{op:'notificacoes'});}catch(e){return;} // falha de rede: silencioso, proximo tick tenta de novo
+  const todas=d.notificacoes||[];
+  const atualMax=todas.reduce((m,x)=>Math.max(m,+x.id||0),0);
+  if(!CONS.lastNotifInit){CONS.lastNotifInit=true;CONS.lastNotifId=atualMax;CONS.notificacoes=todas;return;}
+  const novas=todas.filter(x=>+x.id>CONS.lastNotifId&&!x.lida);
+  if(atualMax>CONS.lastNotifId)CONS.lastNotifId=atualMax;
+  if(!novas.length){CONS.notificacoes=todas;return;}
+  const n=novas[novas.length-1];
+  tocarAlertaConsignado();
+  mostrarBannerConsignado(n,novas.length);
+  await carregarConsignados();
+  if(tab==='consignados'&&!document.getElementById('modal')?.innerHTML)render();
+  else if(tab==='consignados')renderConsignadosLeve();
+}
+function renderConsignadosLeve(){
+  // Atualiza a lista/painel sem re-renderizar o modal (evita perder edicao em andamento).
+  const app=document.getElementById('app'); if(!app)return;
+  const modal=document.getElementById('modal');
+  const mHTML=modal?modal.innerHTML:'', mDisp=modal?modal.style.display:'';
+  app.innerHTML=TABS.consignados[1]();
+  if(modal){modal.innerHTML=mHTML;modal.style.display=mDisp;}
+}
+function iniciarPollConsignados(){
+  if(CONS.pollTimer)return;
+  CONS.pollTimer=setInterval(_pollConsignados,5000);
 }
 function brl2(v){return 'R$ '+Number(v||0).toFixed(2).replace('.',',');}
 function fmtD2(d){return d?String(d).substring(0,10):'-';}
@@ -1155,23 +1223,24 @@ async function openConsignadoModal(id=0){
   m.style.display='flex';
 }
 function renderConsignadoModal(m,titulo){
-  const cliOpts=S.cli.filter(x=>x.n).map(c=>`<option value="${c.id}" ${CONS.modal.cli==c.id?'selected':''}>${esc(c.n)}</option>`).join('');
   const rows=CONS.modal.itens.map((it,k)=>`<tr style="font-size:12px"><td class="l" style="padding:4px 8px">${esc(it.n)}<br><small style="color:#777">qtd vendida: ${it.q}</small></td><td class="c" style="padding:4px 8px">${it.p}</td><td class="c" style="padding:4px 8px">${it.q}</td><td class="c" style="padding:4px 8px"><button class="x" data-cidel="${k}" style="padding:2px 6px;font-size:13px">✕</button></td></tr>`).join('');
   m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:700px;width:94vw;padding:14px"><h2 style="margin:0 0 10px 0;font-size:15px">${titulo}</h2>
-  <div class="fbar" style="margin-bottom:10px"><div class="fq" style="flex:1"><label>Cliente</label><select id="ccli">${cliOpts||'<option value="">Cadastre um cliente primeiro</option>'}</select></div><label>Observação<input id="cobs" value="${esc(CONS.modal.obs)}" style="width:100%"></label></div>
+  <div class="fbar" style="margin-bottom:10px"><div class="fq sbar" style="flex:1"><label>Cliente<input id="ccli" placeholder="Digite o cliente..." autocomplete="off"></label><div id="ccli_res" class="sres"></div></div><label>Observação<input id="cobs" value="${esc(CONS.modal.obs)}" style="width:100%"></label></div>
   <div class="fbar" style="margin-bottom:10px"><div class="fq sbar"><label>Produto<input id="cprod" placeholder="Digite o produto..." autocomplete="off"></label><div id="cres" class="sres"></div></div><label>Qtd<input id="cqtd" type="number" min="1" value="1" style="width:90px"></label><label>Preço un.<input id="cpu" type="number" step="any" value="0" style="width:110px"></label><button class="b" id="cadd">+ Adicionar</button></div>
   ${CONS.modal.itens.length?`<table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:8px"><thead><tr style="border-bottom:2px solid #f57c00"><th style="text-align:left;padding:4px 8px">Produto</th><th class="c" style="padding:4px 8px">Preço un.</th><th class="c" style="padding:4px 8px">Qtd</th><th class="c" style="padding:4px 8px">Ação</th></tr></thead><tbody>${rows}</tbody></table>`:'<p class="hint">Nenhum item adicionado.</p>'}
   <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="g" id="ccancel" style="padding:6px 14px">Cancelar</button><button class="b" id="csave" style="padding:6px 16px">${CONS.modal.id?'Salvar':'Criar consignado'}</button></div></div>`;
-  document.getElementById('ccli').value=CONS.modal.cli;
-  document.getElementById('ccli').onchange=function(){CONS.modal.cli=+this.value||0;};
   document.getElementById('cobs').value=CONS.modal.obs;
   document.getElementById('cobs').oninput=function(){CONS.modal.obs=this.value;};
+  const cliInput=document.getElementById('ccli');
+  cliInput.value=CONS.modal.cln||'';
+  cliInput.oninput=()=>buscaCliCons(cliInput.value);
+  cliInput.onfocus=()=>buscaCliCons(cliInput.value);
   document.getElementById('ccancel').onclick=()=>{m.style.display='none';m.innerHTML='';CONS.modal={id:0,itens:[],cli:0,cln:'',obs:''};render();};
   document.getElementById('csave').onclick=async()=>{
     const itens=CONS.modal.itens.filter(i=>i.q>0);
     if(!CONS.modal.cli)return notify('Escolha o cliente.');
     if(!itens.length)return notify('Adicione ao menos um produto.');
-    try{await api('consignado',{op:'criar',cliente_id:CONS.modal.cli,cliente_nome:document.getElementById('ccli').selectedOptions[0]?.text||'',itens:itens.map(i=>({produto_id:i.pid,produto_nome:i.n,qtd_entregue:i.q,preco_unit:i.p})),observacao:document.getElementById('cobs').value});m.style.display='none';m.innerHTML='';CONS.modal={id:0,itens:[],cli:0,cln:'',obs:''};await carregarConsignados();render();notify('Consignado salvo.','sucesso')}catch(x){if(x.message!='login')notify(x.message)}
+    try{await api('consignado',{op:'criar',cliente_id:CONS.modal.cli,cliente_nome:CONS.modal.cln||'',itens:itens.map(i=>({produto_id:i.pid,produto_nome:i.n,qtd_entregue:i.q,preco_unit:i.p})),observacao:document.getElementById('cobs').value});m.style.display='none';m.innerHTML='';CONS.modal={id:0,itens:[],cli:0,cln:'',obs:''};await carregar();notify('Consignado salvo.','sucesso')}catch(x){if(x.message!='login')notify(x.message)}
   };
   const pinput=document.getElementById('cprod');
   pinput.oninput=()=>buscaProdCons(pinput.value);
@@ -1194,9 +1263,18 @@ function buscaProdCons(q){
   const m=S.prod.filter(p=>p.n&&terms.every(t=>norm(p.n+' '+p.cod).includes(t))).slice(0,8);
   el.innerHTML=m.length?m.map((p,k)=>`<button class="sit" data-cpp="${p.id}"><span><b>${esc(p.n)}</b><small>${esc(p.cod)} · disp ${disp(p)}</small></span><span class="r">${brl2(p.v)}</span></button>`).join(''):'<div class="sno">Nenhum produto</div>';
 }
+function buscaCliCons(q){
+  const el=document.getElementById('ccli_res');if(!el)return;
+  const terms=q.toLowerCase().split(/\s+/).filter(Boolean);if(!terms.length){el.innerHTML='';return}
+  const m=S.cli.filter(c=>c.n&&terms.every(t=>norm(c.n+' '+(c.tel||'')).includes(t))).slice(0,8);
+  el.innerHTML=m.length?m.map((c,k)=>`<button class="sit" data-ccl="${c.id}"><span><b>${esc(c.n)}</b><small>${esc(c.tel||'')}</small></span></button>`).join(''):'<div class="sno">Nenhum cliente</div>';
+}
 document.addEventListener('click',async e=>{
   const t=e.target,d=t.dataset;
-  if(d.cpp){const p=S.prod.find(x=>x.id==+d.cpp);if(p){document.getElementById('cprod').value=p.n;document.getElementById('cqtd').value='1';document.getElementById('cpu').value=p.v;document.getElementById('cres').innerHTML='';}return}
+  const cpp=t.closest('[data-cpp]');
+  if(cpp){const p=S.prod.find(x=>x.id==+cpp.dataset.cpp);if(p){document.getElementById('cprod').value=p.n;document.getElementById('cqtd').value='1';document.getElementById('cpu').value=p.v;document.getElementById('cres').innerHTML='';}return}
+  const ccl=t.closest('[data-ccl]');
+  if(ccl){const c=S.cli.find(x=>x.id==+ccl.dataset.ccl);if(c){document.getElementById('ccli').value=c.n;CONS.modal.cli=c.id;CONS.modal.cln=c.n;document.getElementById('ccli_res').innerHTML='';}return}
   if(d.cdet){const c=CONS.consignados.find(x=>x.id==+d.cdet);if(c){try{const dd=await api('consignado',{op:'detalhar',id:c.id});openConsignadoModalDetalhe(dd.consignado)}catch(x){notify(x.message)}}return}
   if(d.cpdf){const cc=CONS.consignados.find(x=>x.id==+d.cpdf);if(cc){try{const dd=await api('consignado',{op:'detalhar',id:cc.id});pdfConsignado(dd.consignado||cc)}catch(x){pdfConsignado(cc)}}return}
   if(d.cqr){const c=CONS.consignados.find(x=>x.id==+d.cqr);if(c)openQrModal(c.numero,c.token);return}
@@ -1220,12 +1298,24 @@ function openConsignadoModalDetalhe(c){
 }
 function openQrModal(numero,token){
   const m=document.getElementById('modal');
-  m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:420px;width:92vw;padding:16px;text-align:center"><h2 style="margin:0 0 10px 0;font-size:15px">QR Code - ${esc(numero)}</h2>
-  <div id="qrcode" style="margin:10px auto"></div>
-  <p style="font-size:12px;color:#666;margin:0 0 10px">Link: <span style="word-break:break-all">${(S.base||window.location.origin)}/consignado_cliente.php?token=${esc(token)}</span></p>
+  const linkUrl=(S.base||window.location.origin)+'/consignado_cliente.php?token='+token;
+  m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:460px;width:94vw;padding:20px;text-align:center"><h2 style="margin:0 0 12px 0;font-size:16px;color:var(--text)">QR Code - ${esc(numero)}</h2>
+  <div id="qrcode" style="margin:0 auto 16px auto;max-width:240px"></div>
+  <div style="background:var(--card-bg);border:1px solid var(--border);border-radius:6px;padding:10px;margin:0 auto 16px auto;max-width:400px;text-align:left">
+    <div style="font-size:11px;color:var(--muted);margin-bottom:4px">Link do consignado</div>
+    <span id="qrlink" style="word-break:break-all;font-size:12px;color:var(--text);display:block;margin-bottom:6px">${esc(linkUrl)}</span>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button class="g" id="qrOpen" style="padding:6px 14px;font-size:13px">Abrir link</button>
+      <button class="b" id="qrCopy" style="padding:6px 14px;font-size:13px">Copiar</button>
+    </div>
+  </div>
   <div style="display:flex;justify-content:flex-end"><button class="g" id="cqclose" style="padding:6px 16px">Fechar</button></div></div>`;
   m.style.display='flex';
   document.getElementById('cqclose').onclick=()=>{m.style.display='none';m.innerHTML='';render();};
+  document.getElementById('qrOpen').onclick=()=>{window.open(linkUrl,'_blank');};
+  document.getElementById('qrCopy').onclick=async()=>{
+    try{await navigator.clipboard.writeText(linkUrl);notify('Link copiado para a área de transferência.','sucesso')}catch(e){notify('Não foi possível copiar.','erro')}
+  };
   // Carrega qrcode.js via CDN (uma so vez) e gera o QR no cliente, sem depender do servidor
   if(!window.QRCode){
     const s=document.createElement('script');
@@ -1236,10 +1326,13 @@ function openQrModal(numero,token){
     new QRCode(document.getElementById('qrcode'),{text:window.location.origin+'/consignado_cliente.php?token='+token,width:220,height:220,colorDark:'#000000',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.H});
   }
 }
-async function carregar(){const loading=document.getElementById('loading');if(loading)loading.classList.add('visible');try{const d=await api('load');S.cfg=d.cfg;S.base=d.base||'';if(!S.cfg.em && S.cfg.ed)S.cfg.em=S.cfg.ed*30;S.fil=d.fil;S.prod=d.prod.sort((a,b)=>b.id-a.id);S.vendas=d.vendas||[];S.aj=d.aj||[];S.cli=d.cli||[];S.ex=d.ex||[];S.hev=d.hev||[];S.kpiVendas=d.kpiVendas||[];S.fp=d.fp||[];S.vok=d.vok!==false;S.usuarios=[];S.niveis=[];await carregarConsignados();const cc=S.cli.find(x=>x.id==V.cid);if(V.cid&&!cc)V.cid=0;else if(cc)V.cl=cc.n;render()}finally{if(loading)loading.classList.remove('visible');}}
+async function carregar(){const loading=document.getElementById('loading');if(loading)loading.classList.add('visible');try{const d=await api('load');S.cfg=d.cfg;S.base=d.base||'';if(!S.cfg.em && S.cfg.ed)S.cfg.em=S.cfg.ed*30;S.fil=d.fil;S.prod=d.prod.sort((a,b)=>b.id-a.id);S.vendas=d.vendas||[];S.aj=d.aj||[];S.cli=d.cli||[];S.ex=d.ex||[];S.hev=d.hev||[];S.kpiVendas=d.kpiVendas||[];S.fp=d.fp||[];S.vok=d.vok!==false;S.usuarios=[];S.niveis=[];S.usuario=d.usuario||{};S.permissoes=d.permissoes||{};S.consItens=d.consItens||[];await carregarConsignados();const cc=S.cli.find(x=>x.id==V.cid);if(V.cid&&!cc)V.cid=0;else if(cc)V.cl=cc.n;render()}finally{if(loading)loading.classList.remove('visible');}}
 async function render(){
   const y=scrollY;
-  document.getElementById('nav').innerHTML=Object.entries(TABS).map(([k,[n]])=>`<button class="${k==tab?'on':''}" data-tab="${k}">${n}</button>`).join('')+'<button id="temaBtn" style="margin-left:24px" title="Alternar tema">'+(tema==='dark'?'☀️':'🌙')+'</button><button data-logout="1" style="margin-left:24px">Sair</button>';
+  const p=S.permissoes||{};
+  const MOD_MAP={painel:'dashboard',produtos:'produtos',clientes:'clientes',estoque:'estoque',vendas:'pedidos',simulador:null,usuarios:'usuarios',config:'configuracoes',consignados:'consignados'};
+  const tabsFiltrados=Object.entries(TABS).filter(([k])=>{const m=MOD_MAP[k];return !m||!p[m]||p[m].ver!==false;});
+  document.getElementById('nav').innerHTML=tabsFiltrados.map(([k,[n]])=>`<button class="${k==tab?'on':''}" data-tab="${k}">${n}</button>`).join('')+'<button id="temaBtn" style="margin-left:24px" title="Alternar tema">'+(tema==='dark'?'☀️':'🌙')+'</button><button data-logout="1" style="margin-left:24px">Sair</button>';
   document.getElementById('app').innerHTML=TABS[tab][1]();
   labelRT();
   if(tab=='estoque')renderEst();
@@ -1248,7 +1341,7 @@ async function render(){
   if(tab=='config')renderFp();
   if(tab=='produtos'){applyFilter()}
   if(tab=='vendas')applyVFilter();
-  if(tab=='consignados'){await carregarConsignados();}
+  if(tab=='consignados'){await carregarConsignados();iniciarPollConsignados();}
   scrollTo(0,y);
 }
 document.addEventListener('change',async e=>{
@@ -1275,6 +1368,22 @@ document.addEventListener('change',async e=>{
   if(path[0]=='prod')keep=+path[1];
   if(['cfg','fil','prod'].includes(path[0]))persist(path[0],path[1],ren);
   render();
+});
+
+// Formatação automática de telefone: (dd) 99999-9999
+function formatarTelefone(v){
+  const d=String(v).replace(/\D/g,'');
+  if(d.length<=2)return d.length===2?'('+d:d;
+  if(d.length<=6)return '('+d.slice(0,2)+') '+d.slice(2);
+  if(d.length<=10)return '('+d.slice(0,2)+') '+d.slice(2,6)+'-'+d.slice(6);
+  return '('+d.slice(0,2)+') '+d.slice(2,7)+'-'+d.slice(7);
+}
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.dataset.c==='tel'){
+    const val=formatarTelefone(t.value);
+    if(val!==t.value)t.value=val;
+  }
 });
 document.addEventListener('click',async e=>{
   const t=e.target,d=t.dataset,pk=t.closest&&t.closest('[data-pick]'),ct=t.closest&&t.closest('[data-tab]');
@@ -1361,13 +1470,12 @@ document.addEventListener('click',async e=>{
   if(d.nedit){abrirNivelModal(+d.nedit);return}
   if(d.nexcluir){excluirNivel(+d.nexcluir);return}
   if(t.id=='nivNovo'){abrirNivelModal();return}
-  if(d.logout){await api('logout',{});S.prod=[];showLogin();return}
+  if(d.logout){await api('logout',{});S.prod=[];if(CONS.pollTimer){clearInterval(CONS.pollTimer);CONS.pollTimer=null;}CONS.lastNotifInit=false;showLogin();return}
   if(t.id=='login'){var bt=document.getElementById('login'),sp=document.getElementById('lspinner');bt.disabled=true;sp.style.display='inline-block';document.getElementById('lerr').textContent='';document.getElementById('lok').textContent='';try{await api('login',{usuario:document.getElementById('lusu').value.trim(),senha:document.getElementById('lsenha').value,lembrar:document.getElementById('lembrar').checked?1:0});bt.disabled=false;sp.style.display='none';await carregar();}catch(x){bt.disabled=false;sp.style.display='none';document.getElementById('lerr').textContent=x.message}return}
   if(t.id=='fpsave'){
     const n=document.getElementById('fpn').value.trim();
     if(!n)return notify('Informe o nome da forma de pagamento.');
     try{await api('fp',{n});document.getElementById('fpn').value='';await carregar();notify('Forma de pagamento salva.','sucesso')}catch(x){if(x.message!='login')notify(x.message)}return}
-  if(t.id=='dbreset'){openResetModal();return}
   if(d.fpdel!==undefined){
     if(!confirm('Excluir esta forma de pagamento? Vendas já registradas continuam com ela.'))return;
     try{await api('fp',{op:'excluir',id:+d.fpdel});await carregar();notify('Forma de pagamento excluída.','sucesso')}catch(x){if(x.message!='login')notify(x.message)}return}
