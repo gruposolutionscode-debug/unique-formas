@@ -345,6 +345,49 @@ function prodVals($p) {
             s($p['tipo'] ?? 'simples', 12), n($p['ca'] ?? 0), s($p['tb'] ?? 'kit_virtual', 20)];
 }
 const COLS = 'data_impressao=?, nome=?, filamento=?, qtd=?, gramas=?, horas=?, outros=?, preco=?, obs=?, tipo=?, custo_adicional=?, tipo_baixa=?';
+// Anexos de produto (modelos 3MF/STL e imagem): diretorio fora do acesso web direto
+function prodArqDir() { $d = __DIR__ . '/uploads'; if (!is_dir($d)) @mkdir($d, 0775, true); return $d; }
+function iniBytes($k) { $v = strtolower(trim((string) ini_get($k))); if ($v === '') return PHP_INT_MAX; $n = (int) $v; if (strpos($v, 'g') !== false) $n *= 1073741824; elseif (strpos($v, 'm') !== false) $n *= 1048576; elseif (strpos($v, 'k') !== false) $n *= 1024; return $n; }
+function prodArqLimite($tipo) { $lim = $tipo === 'imagem' ? 2 * 1048576 : 10 * 1048576; return min($lim, iniBytes('upload_max_filesize'), iniBytes('post_max_size')); }
+function prodArqValida($tmp, $ext, $tipo) {
+    if ($tipo === 'imagem') {
+        $info = @getimagesize($tmp);
+        if (!$info || !in_array($info['mime'], ['image/jpeg', 'image/png', 'image/webp'], true)) return false;
+        return $info['mime'];
+    }
+    $fh = @fopen($tmp, 'rb'); if (!$fh) return false;
+    if ($ext === 'stl') {
+        $head = fread($fh, 5);
+        if (substr($head, 0, 5) === 'solid') { fclose($fh); return 'model/stl'; }
+        fclose($fh);
+        $sz = @filesize($tmp); // STL binario: cabecalho 80 + uint32 + 50 bytes/triangulo
+        if ($sz !== false && $sz >= 84) { $b = file_get_contents($tmp, false, null, 80, 4); if ($b !== false && strlen($b) === 4) { $n = unpack('V', $b)[1]; if ($sz === 84 + $n * 50) return 'model/stl'; } }
+        return false;
+    }
+    // 3mf: ZIP com [Content_Types].xml ou 3D/3dmodel.model
+    $head = fread($fh, 4); fclose($fh);
+    if ($head !== "PK\x03\x04") return false;
+    if (class_exists('ZipArchive')) {
+        $z = new ZipArchive(); if ($z->open($tmp) !== true) return false;
+        $ok = $z->locateName('[Content_Types].xml') !== false || $z->locateName('3D/3dmodel.model') !== false;
+        $z->close();
+        return $ok ? 'model/3mf' : false;
+    }
+    return 'model/3mf';
+}
+function prodArqServir($db, $id, $inline) {
+    requirePerm($db, 'produtos', 'ver');
+    $st = $db->prepare('SELECT * FROM produto_arquivos WHERE id=?'); $st->execute([$id]); $a = $st->fetch();
+    if (!$a) out(['erro' => 'Arquivo não encontrado.'], 404);
+    $path = prodArqDir() . '/' . basename($a['caminho']);
+    if (!is_file($path)) out(['erro' => 'Arquivo não encontrado no servidor.'], 404);
+    $nome = str_replace('"', '', $a['nome_original']);
+    header('X-Content-Type-Options: nosniff');
+    header('Content-Length: ' . filesize($path));
+    if ($inline && $a['tipo'] === 'imagem') { header('Content-Type: ' . $a['mime']); header('Content-Disposition: inline; filename="' . $nome . '"'); }
+    else { header('Content-Type: application/octet-stream'); header('Content-Disposition: attachment; filename="' . $nome . '"'); }
+    readfile($path); exit;
+}
 function saveCfg($db, $c) {
     $db->prepare('UPDATE configuracao SET energia_dia=?, deprec_dia=?, taxa_venda=?, margem_alvo=?, margem_min=?, energia_mensal=? WHERE id=1')
        ->execute([n($c['ed'] ?? 0), n($c['dd'] ?? 0), n($c['tx'] ?? 0, 100), n($c['ma'] ?? 0, 99), n($c['mm'] ?? 0, 100), n($c['em'] ?? 0)]);
@@ -576,8 +619,54 @@ try {
         if (!$row) { $db->rollBack(); out(['erro' => 'Lote não encontrado. Recarregue a página.'], 404); }
         $st = $db->prepare('SELECT COALESCE(SUM(qtd),0) FROM venda_itens WHERE produto_id=?'); $st->execute([$id]); $nv = (int) $st->fetchColumn();
         $db->prepare('INSERT INTO exclusoes (produto_id, codigo, nome, qtd, data_impressao, vendas_qtd, motivo) VALUES (?,?,?,?,?,?,?)')->execute([$id, $row['codigo'], $row['nome'], $row['qtd'], $row['data_impressao'], $nv, $m]);
+        // Anexos do lote: registra os caminhos para apagar os fisicos apos o commit
+        $arqPaths = $db->prepare('SELECT caminho FROM produto_arquivos WHERE produto_id=?'); $arqPaths->execute([$id]); $arqPaths = $arqPaths->fetchAll(PDO::FETCH_COLUMN);
         $db->prepare('DELETE FROM produtos WHERE id=?')->execute([$id]);
-        $db->commit(); out(['ok' => 1]);
+        $db->commit();
+        foreach ($arqPaths as $cp) { $fp = prodArqDir() . '/' . basename($cp); if (is_file($fp)) @unlink($fp); }
+        out(['ok' => 1]);
+    case 'prod_arq': // anexos de produto: upload / ver / remover (autenticado)
+        $opx = $in['op'] ?? ($_GET['op'] ?? 'ver');
+        $arqId = (int) ($in['id'] ?? ($_GET['id'] ?? 0));
+        if ($opx === 'ver') prodArqServir($db, $arqId, true);
+        if ($opx === 'download') prodArqServir($db, $arqId, false);
+        if ($opx === 'remover') {
+            requirePerm($db, 'produtos', 'editar');
+            $st = $db->prepare('SELECT caminho FROM produto_arquivos WHERE id=?'); $st->execute([$arqId]); $cp = $st->fetchColumn();
+            if ($cp === false) out(['erro' => 'Arquivo não encontrado.'], 404);
+            $db->prepare('DELETE FROM produto_arquivos WHERE id=?')->execute([$arqId]);
+            $fp = prodArqDir() . '/' . basename($cp); if (is_file($fp)) @unlink($fp);
+            out(['ok' => 1]);
+        }
+        if ($opx === 'upload') {
+            requirePerm($db, 'produtos', 'editar');
+            $pid = (int) ($_POST['produto_id'] ?? 0);
+            $tipo = ($_POST['tipo'] ?? 'modelo') === 'imagem' ? 'imagem' : 'modelo';
+            $st = $db->prepare('SELECT id FROM produtos WHERE id=?'); $st->execute([$pid]);
+            if (!$st->fetch()) out(['erro' => 'Produto não encontrado.'], 404);
+            if (empty($_FILES['arq']) || !is_uploaded_file($_FILES['arq']['tmp_name'] ?? '')) out(['erro' => 'Nenhum arquivo recebido.'], 422);
+            $f = $_FILES['arq'];
+            if (($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) out(['erro' => 'Falha no envio do arquivo.'], 422);
+            $ext = strtolower(pathinfo($f['name'] ?? '', PATHINFO_EXTENSION));
+            $extOk = $tipo === 'imagem' ? ['jpg', 'jpeg', 'png', 'webp'] : ['3mf', 'stl'];
+            if (!in_array($ext, $extOk, true)) out(['erro' => 'Extensão não permitida para ' . $tipo . '.'], 422);
+            $lim = prodArqLimite($tipo);
+            if ((int) $f['size'] > $lim) out(['erro' => 'Arquivo excede o limite de ' . round($lim / 1048576, 1) . 'MB.'], 422);
+            $mime = prodArqValida($f['tmp_name'], $ext, $tipo);
+            if ($mime === false) out(['erro' => 'Conteúdo do arquivo inválido para ' . $tipo . '.'], 422);
+            // Imagem unica por lote: substituir apaga a anterior (registro + fisico)
+            if ($tipo === 'imagem') {
+                $stOld = $db->prepare("SELECT id, caminho FROM produto_arquivos WHERE produto_id=? AND tipo='imagem'"); $stOld->execute([$pid]); $oldArqs = $stOld->fetchAll();
+                foreach ($oldArqs as $oa) { $db->prepare('DELETE FROM produto_arquivos WHERE id=?')->execute([$oa['id']]); $fp2 = prodArqDir() . '/' . basename($oa['caminho']); if (is_file($fp2)) @unlink($fp2); }
+            }
+            $novoNome = bin2hex(random_bytes(16)) . '.' . $ext;
+            $dest = prodArqDir() . '/' . $novoNome;
+            if (!move_uploaded_file($f['tmp_name'], $dest)) out(['erro' => 'Não foi possível salvar o arquivo no servidor.'], 500);
+            $db->prepare('INSERT INTO produto_arquivos (produto_id, tipo, nome_original, caminho, mime, tamanho) VALUES (?,?,?,?,?,?)')
+               ->execute([$pid, $tipo, s($f['name'] ?? '', 255), $novoNome, $mime, (int) $f['size']]);
+            out(['ok' => 1, 'arq' => ['id' => (int) $db->lastInsertId(), 'tipo' => $tipo, 'nome_original' => s($f['name'] ?? '', 255), 'tamanho' => (int) $f['size'], 'mime' => $mime]]);
+        }
+        out(['erro' => 'Operação inválida.'], 422);
     case 'cliente': // cadastro de cliente: so o nome e obrigatorio
         $id = (int) ($in['id'] ?? 0);
         requirePerm($db, 'clientes', $id > 0 ? 'editar' : 'criar');
