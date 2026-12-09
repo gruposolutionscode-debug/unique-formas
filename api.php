@@ -1211,6 +1211,7 @@ try {
             $st = $db->prepare('SELECT c.id, c.numero, c.cliente_id, c.cliente_nome, c.status, c.token, c.data_criacao, c.valor_total, c.valor_vendido,
                 cl.telefones as tel,
                 (SELECT COUNT(*) FROM consignado_itens i WHERE i.consignado_id=c.id) as qtd_itens,
+                (SELECT COALESCE(SUM(i.qtd_entregue),0) FROM consignado_itens i WHERE i.consignado_id=c.id) as qtd_total_itens,
                 (SELECT COALESCE(SUM(i.qtd_vendida),0) FROM consignado_itens i WHERE i.consignado_id=c.id) as qtd_vendida_total
                 FROM consignados c
                 LEFT JOIN clientes cl ON cl.id = c.cliente_id
@@ -1221,7 +1222,7 @@ try {
                 $data[] = ['id' => (int) $r['id'], 'numero' => $r['numero'], 'cliente_id' => $r['cliente_id'] === null ? null : (int) $r['cliente_id'],
                     'cliente_nome' => $r['cliente_nome'], 'tel' => $r['tel'] ?? '', 'status' => $r['status'], 'token' => $r['token'],
                     'data_criacao' => substr((string) $r['data_criacao'], 0, 16), 'valor_total' => (float) $r['valor_total'],
-                    'valor_vendido' => (float) $r['valor_vendido'], 'qtd_itens' => (int) $r['qtd_itens'], 'qtd_vendida_total' => (int) $r['qtd_vendida_total']];
+                    'valor_vendido' => (float) $r['valor_vendido'], 'qtd_itens' => (int) $r['qtd_itens'], 'qtd_total_itens' => (int) ($r['qtd_total_itens'] ?? 0), 'qtd_vendida_total' => (int) $r['qtd_vendida_total']];
             }
             out(['ok' => 1, 'consignados' => $data]);
         }
