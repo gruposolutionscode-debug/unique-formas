@@ -1206,6 +1206,51 @@ try {
             registrarLog($db, $_SESSION['usuario_id'] ?? null, 'consignado_criar', 'Criou consignado ' . $numero);
             out(['id' => $consId, 'numero' => $numero, 'token' => $token, 'url_qr' => 'consignado_cliente.php?token=' . $token]);
         }
+        if ($op === 'devolver') {
+            requirePerm($db, 'consignados', 'editar');
+            $consId = (int) ($in['id'] ?? 0);
+            $itensDev = $in['itens'] ?? [];
+            if ($consId <= 0) out(['erro' => 'Consignado inválido.'], 422);
+            if (!is_array($itensDev) || count($itensDev) === 0) out(['erro' => 'Selecione ao menos um item para devolver.'], 422);
+            $st = $db->prepare('SELECT id, numero, status FROM consignados WHERE id=?');
+            $st->execute([$consId]); $cons = $st->fetch();
+            if (!$cons) out(['erro' => 'Consignado não encontrado.'], 404);
+            if ($cons['status'] !== 'ativo') out(['erro' => 'Consignado já encerrado (status: ' . $cons['status'] . ').'], 409);
+            $db->beginTransaction();
+            $totalDevValor = 0.0; $devolveuAlgo = false;
+            $stVer = $db->prepare('SELECT id, produto_id, produto_nome, qtd_entregue, qtd_vendida, preco_unit FROM consignado_itens WHERE id=? AND consignado_id=? FOR UPDATE');
+            $stUpd = $db->prepare('UPDATE consignado_itens SET qtd_entregue=qtd_entregue-? WHERE id=? AND consignado_id=?');
+            $stEst = $db->prepare('INSERT INTO estoque_ajustes (produto_id, data_ajuste, qtd, motivo) VALUES (?, CURDATE(), ?, ?)');
+            foreach ($itensDev as $it) {
+                $itemId = (int) ($it['id'] ?? 0);
+                $q = (int) n($it['q'] ?? 0, 1000000);
+                if (!$itemId || $q <= 0) continue;
+                $stVer->execute([$itemId, $consId]); $row = $stVer->fetch();
+                if (!$row) { $db->rollBack(); out(['erro' => 'Item #' . $itemId . ' não pertence a este consignado.'], 409); }
+                $restante = (int) $row['qtd_entregue'] - (int) $row['qtd_vendida'];
+                if ($q > $restante) { $db->rollBack(); out(['erro' => 'Quantidade a devolver excede o restante do item "' . $row['produto_nome'] . '" (restante: ' . $restante . ').'], 409); }
+                $stUpd->execute([$q, $itemId, $consId]);
+                if ($row['produto_id'] !== null && $row['produto_id'] !== '') {
+                    $stEst->execute([(int) $row['produto_id'], $q, 'Devolução consignado ' . $cons['numero']]);
+                }
+                $totalDevValor += (float) $q * (float) $row['preco_unit'];
+                $devolveuAlgo = true;
+            }
+            if (!$devolveuAlgo) { $db->rollBack(); out(['erro' => 'Nenhum item válido para devolução.'], 422); }
+            // Recalcula valor_total a partir dos itens restantes (entregue - devolvido)
+            $stRec = $db->prepare('SELECT COALESCE(SUM(qtd_entregue*preco_unit),0) FROM consignado_itens WHERE consignado_id=?');
+            $stRec->execute([$consId]); $novoTotal = (float) $stRec->fetchColumn();
+            $db->prepare('UPDATE consignados SET valor_total=? WHERE id=?')->execute([$novoTotal, $consId]);
+            // Se nao restar nenhum item pendente, encerra como concluido
+            $stCheck = $db->prepare('SELECT COUNT(*) FROM consignado_itens WHERE consignado_id=? AND qtd_vendida < qtd_entregue');
+            $stCheck->execute([$consId]);
+            if ((int) $stCheck->fetchColumn() === 0) {
+                $db->prepare("UPDATE consignados SET status='concluido' WHERE id=?")->execute([$consId]);
+            }
+            $db->commit();
+            registrarLog($db, $_SESSION['usuario_id'] ?? null, 'consignado_devolver', 'Devolveu itens do consignado ' . $cons['numero']);
+            out(['ok' => 1, 'valor_devolvido' => $totalDevValor, 'novo_valor_total' => $novoTotal]);
+        }
         if ($op === 'listar') {
             requirePerm($db, 'consignados', 'ver');
             $st = $db->prepare('SELECT c.id, c.numero, c.cliente_id, c.cliente_nome, c.status, c.token, c.data_criacao, c.valor_total, c.valor_vendido,
