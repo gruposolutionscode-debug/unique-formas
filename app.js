@@ -1239,7 +1239,7 @@ function consignados(){
   const selOntem=CONS.filtro.periodo==='ontem'?' selected':'';
   const selSemana=CONS.filtro.periodo==='semana'?' selected':'';
   const selMes=CONS.filtro.periodo==='mes'?' selected':'';
-  const rows=lista.map(c=>`<tr><td class="l"><b>${esc(c.numero)}</b><br><small style="color:#666">${esc(c.cliente_nome||'-')}</small></td><td class="c">${consStatusTag(c.status)}</td><td class="c">${fmtD3(c.data_criacao)}</td><td class="c">${(c.qtd_total_itens!=null?c.qtd_total_itens:0)}</td><td class="n">${brl2(c.valor_total)}</td><td class="n">${brl2(c.valor_vendido)}</td><td class="n">${brl2((c.valor_total||0)-(c.valor_vendido||0))}</td><td class="c" style="white-space:normal"><button class="sm" data-cpdf="${c.id}">PDF</button><button class="sm" data-cqr="${c.id}">QR</button><button class="sm" data-cdet="${c.id}">Detalhes</button></td></tr>`).join('');
+  const rows=lista.map(c=>`<tr><td class="l"><b>${esc(c.numero)}</b><br><small style="color:#666">${esc(c.cliente_nome||'-')}</small></td><td class="c">${consStatusTag(c.status)}</td><td class="c">${fmtD3(c.data_criacao)}</td><td class="c">${(c.qtd_total_itens!=null?c.qtd_total_itens:0)}</td><td class="n">${brl2(c.valor_total)}</td><td class="n">${brl2(c.valor_vendido)}</td><td class="n">${brl2((c.valor_total||0)-(c.valor_vendido||0))}</td><td class="c" style="white-space:normal"><button class="sm" data-cpdf="${c.id}">PDF</button><button class="sm" data-cqr="${c.id}">QR</button><button class="sm" data-cdet="${c.id}">Detalhes</button>${c.status==='ativo'?`<button class="sm" data-cdev="${c.id}">Devolver</button>`:''}</td></tr>`).join('');
   const notRows=CONS.notificacoes.map(n=>`<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #eee;font-size:12px"><div style="flex:1"><b style="color:#f57c00">Nova venda</b> - consignado <b>${esc(n.numero)}</b><small style="color:#666"> · ${fmtD2(n.data_criacao)}</small></div><span class="${n.lida?'':'on'}" style="font-size:10px">${n.lida?'lida':'nova'}</span> <button class="sm" style="padding:2px 6px;font-size:11px" data-cnread="${n.id}">${n.lida?'OK':'Marcar lida'}</button></div>`).join('')||'<div style="font-size:12px;color:#666;padding:8px">Sem notificações.</div>';
   return `<div class="card"><div class="fbar" style="margin-bottom:10px;display:flex;flex-wrap:nowrap;gap:8px;align-items:flex-start"><div style="flex:none"><button class="b" id="cnovo">+ Novo consignado</button></div><div style="flex:1;min-width:240px"><label style="font-size:11px;color:var(--muted);display:block;margin-bottom:2px">Buscar (cliente, telefone ou nº)</label><input id="cbusca" type="search" placeholder="Nome, telefone ou número" value="${esc(CONS.filtro.q)}" style="width:100%;padding:4px 8px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text)"></div><div style="display:flex;flex-direction:column;gap:2px"><label style="font-size:11px;color:var(--muted);margin:0">Status</label><select id="cstatus" style="padding:4px 8px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text);min-width:95px"><option value="">todos</option><option value="ativo"${selAtivo}>Ativo</option><option value="concluido"${selConcluido}>Concluído</option></select></div><div style="display:flex;flex-direction:column;gap:2px"><label style="font-size:11px;color:var(--muted);margin:0">Período</label><select id="cperiodo" style="padding:4px 8px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text);min-width:95px"><option value="">todos</option><option value="hoje"${selHoje}>Hoje</option><option value="ontem"${selOntem}>Ontem</option><option value="semana"${selSemana}>Esta Semana</option><option value="mes"${selMes}>Este Mês</option></select></div><label style="font-size:11px;color:var(--muted);display:flex;align-items:center;gap:4px">De <input id="cdataDe" type="date" value="${esc(CONS.filtro.dataDe)}" style="padding:4px 6px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text)"></label><label style="font-size:11px;color:var(--muted);display:flex;align-items:center;gap:4px">Até <input id="cdataAte" type="date" value="${esc(CONS.filtro.dataAte)}" style="padding:4px 6px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text)"></label><div style="font-size:12px;color:var(--muted);margin-left:auto">Notificações: <b style="color:${nLidas?'#b71c1d':'#2e7d32'}">${nLidas} nova(s)</b></div></div>
   <div class="wrap"><table class="rt"><tr><th>Nº e Cliente</th><th>Status</th><th>Data de Criação</th><th class="c">Qtd Itens</th><th class="c">Valor Inicial</th><th class="c">Valor Vendido</th><th class="c">Valor Pendente</th><th class="c">Ações</th></tr>${rows||'<tr><td colspan="8" class="c">Nenhum consignado cadastrado.</td></tr>'}</table></div>
@@ -1313,6 +1313,7 @@ document.addEventListener('click',async e=>{
   const ccl=t.closest('[data-ccl]');
   if(ccl){const c=S.cli.find(x=>x.id==+ccl.dataset.ccl);if(c){document.getElementById('ccli').value=c.n;CONS.modal.cli=c.id;CONS.modal.cln=c.n;document.getElementById('ccli_res').innerHTML='';}return}
   if(d.cdet){const c=CONS.consignados.find(x=>x.id==+d.cdet);if(c){try{const dd=await api('consignado',{op:'detalhar',id:c.id});openConsignadoModalDetalhe(dd.consignado)}catch(x){notify(x.message)}}return}
+  if(d.cdev){const c=CONS.consignados.find(x=>x.id==+d.cdev);if(c){try{const dd=await api('consignado',{op:'detalhar',id:c.id});openConsignadoModalDevolver(dd.consignado)}catch(x){notify(x.message)}}return}
   if(d.cpdf){const cc=CONS.consignados.find(x=>x.id==+d.cpdf);if(cc){try{const dd=await api('consignado',{op:'detalhar',id:cc.id});pdfConsignado(dd.consignado||cc)}catch(x){pdfConsignado(cc)}}return}
   if(d.cqr){const c=CONS.consignados.find(x=>x.id==+d.cqr);if(c)openQrModal(c.numero,c.token);return}
   if(d.cid){openConsignadoModal(+d.cid);return}
@@ -1332,6 +1333,56 @@ function openConsignadoModalDetalhe(c){
   document.getElementById('cdclose').onclick=()=>{m.style.display='none';m.innerHTML='';render();};
   document.getElementById('cdqr').onclick=()=>{openQrModal(c.numero,c.token);};
   document.getElementById('cdpdf').onclick=()=>{pdfConsignado(c);m.style.display='none';m.innerHTML='';render();};
+}
+function openConsignadoModalDevolver(c){
+  const m=document.getElementById('modal');
+  const itens=(c.itens||[]).filter(i=>(i.qtd_entregue-i.qtd_vendida)>0);
+  const rows=itens.map(i=>{
+    const rest=i.qtd_entregue-i.qtd_vendida;
+    return `<tr style="font-size:12px">
+      <td class="c" style="padding:4px 8px"><input type="checkbox" class="cdvchk" data-id="${i.id}" data-rest="${rest}" checked style="width:16px;height:16px;cursor:pointer"></td>
+      <td class="l" style="padding:4px 8px">${esc(i.produto_nome)}<br><small style="color:#777">preço un: ${brl2(i.preco_unit)}</small></td>
+      <td class="c" style="padding:4px 8px">${i.qtd_entregue}</td>
+      <td class="c" style="padding:4px 8px">${i.qtd_vendida}</td>
+      <td class="c" style="padding:4px 8px"><b style="color:${rest<=0?'#b71c1c':'#1b5e20'}">${rest}</b></td>
+      <td class="c" style="padding:4px 8px"><input type="number" class="cdvqtd" data-id="${i.id}" data-rest="${rest}" min="1" max="${rest}" value="${rest}" style="width:70px;padding:4px 6px;font-size:13px;text-align:center;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text)"></td>
+    </tr>`;
+  }).join('')||'<tr><td colspan="6" class="c" style="padding:12px">Nenhum item com saldo para devolver.</td></tr>';
+  m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:760px;width:94vw;padding:14px"><h2 style="margin:0 0 10px 0;font-size:15px">Devolver itens — Consignado ${esc(c.numero)}</h2>
+  <p style="font-size:12px;color:#666;margin:0 0 8px"><b>Cliente:</b> ${esc(c.cliente_nome)} &nbsp;·&nbsp; <b>Status:</b> ${consStatusTag(c.status)} &nbsp;·&nbsp; Marque os produtos, ajuste a quantidade a devolver e confirme. O item volta para o estoque.</p>
+  <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:8px"><thead><tr style="border-bottom:2px solid #f57c00"><th class="c" style="padding:4px 8px">Devolver?</th><th style="text-align:left;padding:4px 8px">Produto</th><th class="c" style="padding:4px 8px">Entregue</th><th class="c" style="padding:4px 8px">Vendido</th><th class="c" style="padding:4px 8px">Restante</th><th class="c" style="padding:4px 8px">Qtd a devolver</th></tr></thead><tbody>${rows}</tbody></table>
+  <div id="cdeverro" style="color:#b71c1c;font-size:13px;min-height:16px;margin:4px 0"></div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="g" id="cdvcancel" style="padding:6px 14px">Cancelar</button><button class="b" id="cdvconfirm" style="padding:6px 16px">Confirmar devolução</button></div></div>`;
+  m.style.display='flex';
+  document.getElementById('cdvcancel').onclick=()=>{m.style.display='none';m.innerHTML='';render();};
+  m.querySelectorAll('.cdvchk').forEach(chk=>{
+    chk.addEventListener('change',()=>{
+      const inp=m.querySelector(`.cdvqtd[data-id="${chk.dataset.id}"]`);
+      if(inp)inp.disabled=!chk.checked;
+    });
+  });
+  document.getElementById('cdvconfirm').onclick=async()=>{
+    const sel=[];
+    m.querySelectorAll('.cdvchk:checked').forEach(chk=>{
+      const inp=m.querySelector(`.cdvqtd[data-id="${chk.dataset.id}"]`);
+      const rest=parseInt(chk.dataset.rest||0,10);
+      const q=parseInt((inp&&inp.value)||'0',10);
+      if(q>0)sel.push({id:+chk.dataset.id,q:Math.min(q,rest)});
+    });
+    const err=document.getElementById('cdeverro');
+    if(!sel.length){err.textContent='Selecione ao menos um produto e informe a quantidade.';return;}
+    const btn=document.getElementById('cdvconfirm');
+    btn.disabled=true;btn.textContent='Processando...';
+    try{
+      await api('consignado',{op:'devolver',id:c.id,itens:sel});
+      await carregar();
+      m.style.display='none';m.innerHTML='';
+      notify('Itens devolvidos ao estoque com sucesso.','sucesso');
+    }catch(x){
+      err.textContent=x.message||'Erro ao devolver.';
+      btn.disabled=false;btn.textContent='Confirmar devolução';
+    }
+  };
 }
 function openQrModal(numero,token){
   const m=document.getElementById('modal');
