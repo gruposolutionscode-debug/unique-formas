@@ -26,6 +26,7 @@
 | `consignado_qr.php` migrado | Aponta para `api.qrserver.com` (500×500, `margin=2`, `ecc=H`), mesmo padrão de `consignado_pdf.php` | ✅ concluído |
 | Sincronia `deploy_hostinger/` | Cópia antiga defasada aposentada e removida do disco (não usa mais como referência) | ✅ concluído |
 | Commit/merge das correções acumuladas | Merge da branch `fix/estoque-colunas-consignado` na `master` (commit `3a585f5`, --no-ff) | ✅ concluído |
+| Responsividade mobile `consignado_cliente.php` | Tela pública por token/QR reescrita: cards por linha no mobile, inputs 16px, touch >= 44px, breakpoints 760/480px. Branch `feat/consignado-cliente-mobile-responsive` (commit `16eb991`), aguardando merge | 🔨 em andamento (branch pronta) |
 | Importação do banco na Hostinger | Banco criado; import do SQL é manual via phpMyAdmin (MCP não expõe SQL) | ⏳ pendente (manual) |
 
 ## Melhorias futuras (backlog)

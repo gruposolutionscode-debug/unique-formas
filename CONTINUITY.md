@@ -9,6 +9,22 @@
 (documentação), **sem alterar funcionalidades**: criados `CLAUDE.md`,
 `CONTINUITY.md` e `ROADMAP.md` na raiz a partir de diagnóstico do projeto.
 
+**2026-12-09 (esta sessão)** — Melhoria de responsividade mobile da tela
+pública do cliente (`consignado_cliente.php`), branch
+`feat/consignado-cliente-mobile-responsive` (commit `16eb991`):
+
+- CSS inline reescrito com variáveis de marca (laranja #f57c00), radius,
+  sombras suaves e tipografia sistema
+- Desktop: tabela limpa com cabeçalho, boa padronização e espaçamento
+- Mobile (<=760px): cada linha da tabela vira um card com label/valor
+  (`data-l`), thead oculto, sem texto cortado
+- Inputs de quantidade com `font-size: 16px` (evita zoom no iOS),
+  `min-height: 48px`, touch targets >= 44px
+- Botão CTA full width, `min-height: 52px`, feedback hover/ativo/desabilitado
+- Breakpoints em 760px e 480px
+- Pendente: merge na `master` e novo deploy na Hostinger (somente arquivo
+  alterado, REGRA MASTER)
+
 **2026-12-09 (esta sessão)** — Concluídas as pendências do passo 2 e 3:
 
 - **Merge da branch `fix/estoque-colunas-consignado` na `master`** (commit
@@ -101,13 +117,18 @@ concluído).
 
 ## Próxima tarefa (exata)
 
-1. **Reteste do usuário (pendente — depende do usuário com o aparelho em
-   mãos):** gerar um PDF **novo** de consignado (já com o QR `api.qrserver.com`
-   500×500 `ecc=H`) e escanear o QR Code com Android, confirmando leitura e
-   formatação já corrigidas.
-2. Se o reteste estiver OK, considerar novo deploy na Hostinger enviando
-   somente os arquivos alterados (`consignado_qr.php`, `api.php`, `app.js`),
-   nunca o projeto inteiro (REGRA MASTER).
+1. **Reteste do usuário do QR Code no Android** (pendente — depende do
+   usuário com o aparelho em mãos): gerar um PDF **novo** de consignado (já
+   com o QR `api.qrserver.com` 500×500 `ecc=H`) e escanear o QR Code,
+   confirmando leitura e formatação já corrigidas.
+2. **Testar a tela pública do cliente em mobile real** (branch
+   `feat/consignado-cliente-mobile-responsive`, commit `16eb991`):
+   confirmar que as linhas da tabela aparecem como cards, os campos de
+   quantidade são fáceis de tocar e o botão "Confirmar venda" funciona.
+3. Se OK, fazer merge da branch na `master` e considerar novo deploy na
+   Hostinger enviando somente os arquivos alterados
+   (`consignado_qr.php`, `consignado_cliente.php`), nunca o projeto inteiro
+   (REGRA MASTER).
 
 Pendências conhecidas restantes (ver `ROADMAP.md`):
 - Importação do banco na Hostinger: banco criado; import do SQL é manual via
