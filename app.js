@@ -306,6 +306,7 @@ function openPF(mode,i){
   const m=document.getElementById('pmodal');
   m.innerHTML=`<div class="mbox pfbox" role="dialog" aria-modal="true" style="border-top-color:#f57c00"><h2>${tit}</h2>
   <p class="hint" style="margin:-4px 0 10px">${PF.cod?`Código <b>${esc(PF.cod)}</b>${PF.lot?` · Lote <b>${PF.lot}</b>`:''}${mode=='lot'?' · será criado um novo lote deste produto':''}${mode=='edit'?' · alterar o nome renomeia todos os lotes deste código':''}`:'O código do produto é gerado automaticamente ao salvar.'}</p>
+  <div class="pf-scroll">
   <div class="pfg">${f('n','Produto * (sempre em maiúsculas)',`maxlength="150" style="text-transform:uppercase${lock?';background:#eee':''}" ${lock?'readonly':''}`,'wide')}
   <div style="grid-column:1/-1;font-size:12px;color:#555;display:flex;align-items:center;gap:10px;margin:6px 0 4px 0"><span style="width:70px;display:block;font-weight:600">Tipo do produto</span><span style="display:flex;align-items:center;gap:4px"><input name="pf_tipo" data-pf="tipo" type="radio" value="simples" ${d.tipo!=='composto'?'checked':''}> Simples</span><span style="display:flex;align-items:center;gap:4px;margin-left:14px"><input name="pf_tipo" data-pf="tipo" type="radio" value="composto" ${d.tipo==='composto'?'checked':''} ${lock?'disabled':''}> Composto</span><span style="display:flex;align-items:center;gap:6px;margin-left:auto"><label style="font-size:12px;margin:0">Data de impressão</label><input data-pf="dt" type="date" value="${esc(d.dt||'')}" style="font-size:12px;padding:2px 4px"></span></div>
   <label>Filamento<span class="sbar" style="display:block;margin:0"><input data-pff="f" id="pffil" value="${fselTxt}" placeholder="Digite o filamento..." autocomplete="off"><div id="pffilres" class="sres"></div></span><input type="hidden" data-pf="f" value="${esc(d.f)}"></label>
@@ -320,7 +321,8 @@ function openPF(mode,i){
   </div>
   ${f('obs','Observações','maxlength="255"','wide')}</div>
   <p class="pfprev" id="pfprev"></p><p id="pferr" style="color:#b71c1c;font-size:13px;min-height:18px;margin:0 0 8px"></p>
-  <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="g" id="pfcancel" onclick="closePF();return false;">Cancelar</button><button class="b" id="pfsave">Salvar</button></div></div>`;
+  </div>
+  <div class="pf-foot"><button class="g" id="pfcancel" onclick="closePF();return false;">Cancelar</button><button class="b" id="pfsave">Salvar</button></div></div>`;
   m.style.display='flex';updPF();setupPFComp();
   const fi=m.querySelector(lock?'[data-pf=dt]':'[data-pf=n]');if(fi)fi.focus();
 }
@@ -336,10 +338,37 @@ const PF_CORES_MAX=4;
 function pfCoresTotal(){return PF.cores.reduce((a,c)=>a+(NUM(c.gramas)||0),0);}
 function renderPFCores(){
   const el=document.getElementById('pfcores');if(!el||!PF)return;
-  el.innerHTML=PF.cores.map((c,k)=>`<div class="pf-cor-card"><div class="pf-cor-top"><input type="color" class="pf-cor-swatch" data-pfcorpick="${k}" value="${esc(c.cor)}" title="Escolher cor"><span style="font-weight:700;font-size:12px;color:var(--muted)">${k+1}.</span><input class="pf-cor-nome" data-pfcornome="${k}" value="${esc(c.nome_cor)}" placeholder="Nome da cor" autocomplete="off"></div><div class="pf-cor-rod"><label class="pf-cor-g"><input type="number" min="0" step="any" data-pfcorg="${k}" value="${esc(c.gramas)}" placeholder="0"><small>g</small></label><button class="pf-cor-del" type="button" data-pfcordel="${k}" title="Remover cor">🗑</button></div></div>`).join('')||'<p style="font-size:12px;color:var(--muted);margin:0">Nenhuma cor adicionada. Adicione as cores usadas neste produto.</p>';
+  // Cores vem do cadastro de filamentos (Configuracoes): nome + nome da cor + hex
+  const opcoesFil=S.fil.map(f=>{
+    const rot=f.n+(f.cn?' · '+f.cn:'');
+    return {val:f.n+'|'+(f.cn||'')+'|'+(f.c||'#f57c00'),rot,hex:f.c||'#f57c00',nomeCor:f.cn||f.n,filNome:f.n};
+  });
+  el.innerHTML=PF.cores.map((c,k)=>{
+    const valAtual=c.filNome+'|'+(c.nome_cor||'')+'|'+(c.cor||'');
+    const opts=['<option value="">Selecione a cor...</option>']
+      .concat(opcoesFil.map(o=>`<option value="${esc(o.val)}"${o.val===valAtual?' selected':''}>${esc(o.rot)}</option>`))
+      .concat([`<option value="__custom__"${valAtual&&!opcoesFil.some(o=>o.val===valAtual)?' selected':''}>Personalizada</option>`]).join('');
+    return `<div class="pf-cor-card"><div class="pf-cor-top"><span class="pf-cor-dot" data-pfcordot="${k}" style="width:26px;height:26px;border-radius:50%;flex:none;border:1px solid var(--border);background:${esc(c.cor||'#f57c00')}"></span><span style="font-weight:700;font-size:12px;color:var(--muted);flex:none">${k+1}.</span><select class="pf-cor-fil" data-pfcorfil="${k}">${opts}</select></div><div class="pf-cor-rod"><label class="pf-cor-g"><input type="number" min="0" step="any" data-pfcorg="${k}" value="${esc(c.gramas)}" placeholder="0"><small>g</small></label><button class="pf-cor-del" type="button" data-pfcordel="${k}" title="Remover cor">🗑</button></div><div class="pf-cor-custom" data-pfcorcustom="${k}" style="display:${valAtual&&!opcoesFil.some(o=>o.val===valAtual)?'flex':'none'};align-items:center;gap:6px;margin-top:6px"><input type="color" class="pf-cor-swatch" data-pfcorpick="${k}" value="${esc(c.cor||'#f57c00')}" title="Escolher cor"><input class="pf-cor-nome" data-pfcornome="${k}" value="${esc(c.nome_cor)}" placeholder="Nome da cor" autocomplete="off"></div></div>`;
+  }).join('')||'<p style="font-size:12px;color:var(--muted);margin:0">Nenhuma cor adicionada. Adicione as cores usadas neste produto.</p>';
   const tot=document.getElementById('pfcortot');if(tot)tot.textContent=(Math.round(pfCoresTotal()*100)/100)+' g';
   const add=document.getElementById('pfaddcor');if(add){const full=PF.cores.length>=PF_CORES_MAX;add.disabled=full;add.style.display=full?'none':'';}
-  el.querySelectorAll('[data-pfcorpick]').forEach(i=>{i.oninput=function(){PF.cores[+this.dataset.pfcorpick].cor=this.value;};});
+  el.querySelectorAll('[data-pfcorfil]').forEach(sel=>{
+    sel.onchange=function(){
+      const k=+this.dataset.pfcorfil,box=el.querySelector(`[data-pfcorcustom="${k}"]`);
+      if(this.value==='__custom__'){
+        if(box)box.style.display='flex';
+        PF.cores[k].filNome=''; // mantem cor/nome atuais como personalizados
+      }else{
+        if(box)box.style.display='none';
+        if(this.value){
+          const [filNome,nomeCor,hex]=this.value.split('|');
+          PF.cores[k].filNome=filNome;PF.cores[k].nome_cor=nomeCor||'';PF.cores[k].cor=hex||'#f57c00';
+        }else{PF.cores[k].filNome='';}
+        const dot=el.querySelector(`[data-pfcordot="${k}"]`);if(dot)dot.style.background=PF.cores[k].cor||'#f57c00';
+      }
+    };
+  });
+  el.querySelectorAll('[data-pfcorpick]').forEach(i=>{i.oninput=function(){const k=+this.dataset.pfcorpick;PF.cores[k].cor=this.value;const dot=el.querySelector(`[data-pfcordot="${k}"]`);if(dot)dot.style.background=this.value;};});
   el.querySelectorAll('[data-pfcornome]').forEach(i=>{i.oninput=function(){PF.cores[+this.dataset.pfcornome].nome_cor=this.value;};});
   el.querySelectorAll('[data-pfcorg]').forEach(i=>{i.oninput=function(){PF.cores[+this.dataset.pfcorg].gramas=this.value;const t=document.getElementById('pfcortot');if(t)t.textContent=(Math.round(pfCoresTotal()*100)/100)+' g';};});
   el.querySelectorAll('[data-pfcordel]').forEach(b=>{b.onclick=function(){PF.cores.splice(+this.dataset.pfcordel,1);renderPFCores();};});
@@ -403,7 +432,7 @@ function setupPFMidia(){
   const m=document.getElementById('pmodal');if(!m||!PF)return;
   renderPFCores();
   const add=document.getElementById('pfaddcor');
-  if(add)add.onclick=()=>{if(PF.cores.length>=PF_CORES_MAX)return mqerr('Máximo de 4 cores por produto.');PF.cores.push({cor:'#f57c00',nome_cor:'',gramas:''});renderPFCores();};
+  if(add)add.onclick=()=>{if(PF.cores.length>=PF_CORES_MAX)return mqerr('Máximo de 4 cores por produto.');const f0=(S.fil[0]||{});PF.cores.push({cor:f0.c||'#f57c00',nome_cor:f0.cn||'',filNome:f0.n||'',gramas:''});renderPFCores();};
   renderPFMidia();
   const dm=document.getElementById('pfdropmod'),im=document.getElementById('pfmodinput');
   if(dm&&im){

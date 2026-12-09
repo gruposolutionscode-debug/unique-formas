@@ -772,6 +772,28 @@ table.rt tr:focus-within td select {
 
 .pfbox {
   max-width: 660px;
+  display: flex;
+  flex-direction: column;
+  max-height: 92vh;
+  overflow: hidden;
+}
+.pf-scroll {
+  overflow-y: auto;
+  overflow-x: hidden;
+  flex: 1;
+  min-height: 0;
+  padding-right: 2px;
+}
+.pf-foot {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  margin-top: 4px;
+  border-top: 1px solid var(--border);
+  background: var(--card-bg);
 }
 
 .pfg {
@@ -847,7 +869,9 @@ table.rt tr:focus-within td select {
   min-width: 0;
 }
 .pf-cor-swatch {
-  width: 26px;
+  width: 26px !important;
+  min-width: 26px;
+  max-width: 26px;
   height: 26px;
   border-radius: 50%;
   border: 1px solid var(--border);
@@ -855,6 +879,21 @@ table.rt tr:focus-within td select {
   background: none;
   cursor: pointer;
   flex: none;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.pf-cor-fil {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--input-bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  padding: 0 8px;
 }
 .pf-cor-swatch::-webkit-color-swatch-wrapper { padding: 0; }
 .pf-cor-swatch::-webkit-color-swatch { border: none; border-radius: 50%; }
@@ -899,7 +938,8 @@ table.rt tr:focus-within td select {
   text-align: right;
 }
 .pf-cor-g input:focus { outline: none; }
-.pf-cor-g small { color: var(--muted); font-size: 11px; }
+.pf-cor-g small { display: none; }
+.pf-cor-g::after { content: "g"; color: var(--muted); font-size: 11px; flex: none; }
 .pf-cor-del {
   flex: none;
   width: 32px;
@@ -1354,6 +1394,8 @@ table.rt tr:focus-within td select {
 
   .pfbox {
     max-width: 100%;
+    max-height: 95vh;
+    overflow: hidden;
   }
 
   .pfg {
