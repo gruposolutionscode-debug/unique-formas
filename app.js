@@ -57,7 +57,6 @@ async function persist(g,i,ren){
     else if(g=='prod'){const p=S.prod[+i],r=await api('prod',p);p.id=r.id;if(r.cod)p.cod=r.cod}
   }catch(e){fail(e)}
 }
-async function carregar(){const loading=document.getElementById('loading');if(loading)loading.classList.add('visible');try{const d=await api('load');S.cfg=d.cfg;if(!S.cfg.em && S.cfg.ed)S.cfg.em=S.cfg.ed*30;S.fil=d.fil;S.prod=d.prod.sort((a,b)=>b.id-a.id);S.vendas=d.vendas||[];S.aj=d.aj||[];S.cli=d.cli||[];S.ex=d.ex||[];S.hev=d.hev||[];S.kpiVendas=d.kpiVendas||[];S.fp=d.fp||[];S.vok=d.vok!==false;S.usuarios=[];S.niveis=[];const cc=S.cli.find(x=>x.id==V.cid);if(V.cid&&!cc)V.cid=0;else if(cc)V.cl=cc.n;render()}finally{if(loading)loading.classList.remove('visible');}}
 function showLogin(){
   document.getElementById('nav').innerHTML='';
   document.getElementById('app').innerHTML=''
@@ -668,6 +667,11 @@ function pdfVenda(v){
   const sy=Math.min(y-50,200);L(60,sy,260,'0 G');L(335,sy,535,'0 G');
   T(160,sy-13,'Assinatura do cliente',9,0,'0.35','c');T(435,sy-13,'Unique Formas',9,0,'0.35','c');
   pages.push(c);
+  const tipoArq={venda:'venda',consignacao:'consignacao',pedido:'pedido',brinde:'brinde'},tArq=tipoArq[v.t]||'venda';
+  pdfDoc(pages,(tArq)+'_'+vnum(v)+'_'+(norm(v.cl).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'cliente')+'.pdf',pe);
+}
+// Builder de PDF compartilhado (paginas 595x842 + rodape numerado + download)
+function pdfDoc(pages,nomeArq,pe){
   const pg=pages.map((p,k)=>p+`0.5 g BT /F1 8 Tf 40 24 Td (${pe('Documento gerado pelo sistema Custos Unique Formas · página '+(k+1)+'/'+pages.length)}) Tj ET\n`);
   let out='%PDF-1.4\n',off=[];
   const put=(n,body)=>{off[n]=out.length;out+=n+' 0 obj\n'+body+'\nendobj\n'};
@@ -680,8 +684,7 @@ function pdfVenda(v){
   out+=`xref\n0 ${n+1}\n0000000000 65535 f \n`+Array.from({length:n},(_,i)=>String(off[i+1]).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${n+1} /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF`;
   const bytes=new Uint8Array(out.length);for(let i=0;i<out.length;i++)bytes[i]=out.charCodeAt(i)&255;
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
-  const tipoArq={venda:'venda',consignacao:'consignacao',pedido:'pedido',brinde:'brinde'},tArq=tipoArq[v.t]||'venda';
-  a.download=(tArq)+'_'+vnum(v)+'_'+(norm(v.cl).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'cliente')+'.pdf';
+  a.download=nomeArq;
   document.body.appendChild(a);a.click();a.remove();
 }
 function pdfConsignado(c){
@@ -715,21 +718,8 @@ function pdfConsignado(c){
   if(y<170){np()}
   T(40,y,'Link do cliente:',11,1);T(98,y,'consignado_cliente.php?token='+(c.token||''),10,0,'0');
   pages.push(c2);
-  const pg=pages.map((p,k)=>p+`0.5 g BT /F1 8 Tf 40 24 Td (${pe('Documento gerado pelo sistema Custos Unique Formas · página '+(k+1)+'/'+pages.length)}) Tj ET\n`);
-  let out='%PDF-1.4\n',off=[];
-  const put=(n,body)=>{off[n]=out.length;out+=n+' 0 obj\n'+body+'\nendobj\n'};
-  put(1,'<< /Type /Catalog /Pages 2 0 R >>');
-  put(2,`<< /Type /Pages /Kids [${pg.map((_,k)=>(5+2*k)+' 0 R').join(' ')}] /Count ${pg.length} >>`);
-  put(3,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
-  put(4,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
-  pg.forEach((p,k)=>{put(5+2*k,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${6+2*k} 0 R >>`);put(6+2*k,`<< /Length ${p.length} >>\nstream\n${p}endstream`)});
-  const n=4+2*pg.length,xr=out.length;
-  out+=`xref\n0 ${n+1}\n0000000000 65535 f \n`+Array.from({length:n},(_,i)=>String(off[i+1]).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${n+1} /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF`;
-  const bytes=new Uint8Array(out.length);for(let i=0;i<out.length;i++)bytes[i]=out.charCodeAt(i)&255;
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
   const clienteSlug=norm(c.cliente_nome||'cliente').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
-  a.download='consignado_'+c.numero+'_'+clienteSlug+'.pdf';
-  document.body.appendChild(a);a.click();a.remove();
+  pdfDoc(pages,'consignado_'+c.numero+'_'+clienteSlug+'.pdf',pe);
 }
 const fmtD=d=>d?d.split('-').reverse().join('/'):'';
 function buscaSim(v){
@@ -1386,9 +1376,10 @@ function iniciarPollConsignados(){
   if(CONS.pollTimer)return;
   CONS.pollTimer=setInterval(_pollConsignados,5000);
 }
-function brl2(v){return 'R$ '+Number(v||0).toFixed(2).replace('.',',');}
-function fmtD2(d){return d?String(d).substring(0,10):'-';}
-function fmtD3(d){if(!d)return'-';const s=String(d);const y=s.substring(0,4),m=s.substring(5,7),dd=s.substring(8,10),hh=s.substring(11,13),mm=s.substring(14,16);return dd+'/'+m+'/'+y+' '+hh+':'+mm;}
+const brl2=brl; // alias legado (modulo consignados) -> canonico brl()
+const fmtD2=d=>d?String(d).substring(0,10):'-'; // data ISO (compativel com filtros/comparacoes)
+const fmtDH=d=>{if(!d)return'-';const s=String(d);const y=s.substring(0,4),m=s.substring(5,7),dd=s.substring(8,10),hh=s.substring(11,13),mm=s.substring(14,16);return dd+'/'+m+'/'+y+' '+hh+':'+mm;};
+const fmtD3=fmtDH; // alias legado -> canonico fmtDH()
 function consStatusTag(s){const c={ativo:'#1b5e20',concluido:'#1a237e',cancelado:'#b71c1c'}[s]||'#666';return '<span style="display:inline-block;padding:2px 8px;border-radius:3px;font-size:11px;color:#fff;background:'+c+'">'+s+'</span>';}
 function consFiltrados(){
   const q=norm(CONS.filtro.q);
@@ -1420,7 +1411,7 @@ function consFiltrados(){
 }
 function consRowsHTML(){
   const lista=consFiltrados();
-  return lista.map(c=>`<tr><td class="l"><b>${esc(c.numero)}</b><br><small style="color:#666">${esc(c.cliente_nome||'-')}</small></td><td class="c">${consStatusTag(c.status)}</td><td class="c">${fmtD3(c.data_criacao)}</td><td class="c">${(c.qtd_total_itens!=null?c.qtd_total_itens:0)}</td><td class="n">${brl2(c.valor_total)}</td><td class="n">${brl2(c.valor_vendido)}</td><td class="n">${brl2((c.valor_total||0)-(c.valor_vendido||0))}</td><td class="c" style="white-space:normal"><button class="sm" data-cpdf="${c.id}">PDF</button><button class="sm" data-cqr="${c.id}">QR</button><button class="sm" data-cdet="${c.id}">Detalhes</button>${c.status==='ativo'?`<button class="sm" data-cdev="${c.id}">Devolver</button>`:''}</td></tr>`).join('')||'<tr><td colspan="8" class="c">Nenhum consignado cadastrado.</td></tr>';
+  return lista.map(c=>`<tr><td class="l"><b>${esc(c.numero)}</b><br><small style="color:#666">${esc(c.cliente_nome||'-')}</small></td><td class="c">${consStatusTag(c.status)}</td><td class="c">${fmtDH(c.data_criacao)}</td><td class="c">${(c.qtd_total_itens!=null?c.qtd_total_itens:0)}</td><td class="n">${brl(c.valor_total)}</td><td class="n">${brl(c.valor_vendido)}</td><td class="n">${brl((c.valor_total||0)-(c.valor_vendido||0))}</td><td class="c" style="white-space:normal"><button class="sm" data-cpdf="${c.id}">PDF</button><button class="sm" data-cqr="${c.id}">QR</button><button class="sm" data-cdet="${c.id}">Detalhes</button>${c.status==='ativo'?`<button class="sm" data-cdev="${c.id}">Devolver</button>`:''}</td></tr>`).join('')||'<tr><td colspan="8" class="c">Nenhum consignado cadastrado.</td></tr>';
 }
 function consNotifsHTML(){
   return CONS.notificacoes.map(n=>`<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #eee;font-size:12px"><div style="flex:1"><b style="color:#f57c00">Nova venda</b> - consignado <b>${esc(n.numero)}</b><small style="color:#666"> · ${fmtD2(n.data_criacao)}</small></div><span class="${n.lida?'':'on'}" style="font-size:10px">${n.lida?'lida':'nova'}</span> <button class="sm" style="padding:2px 6px;font-size:11px" data-cnread="${n.id}">${n.lida?'OK':'Marcar lida'}</button></div>`).join('')||'<div style="font-size:12px;color:#666;padding:8px">Sem notificações.</div>';
@@ -1499,7 +1490,7 @@ function buscaProdCons(q){
   const el=document.getElementById('cres');if(!el)return;
   const terms=q.toLowerCase().split(/\s+/).filter(Boolean);if(!terms.length){el.innerHTML='';return}
   const m=S.prod.filter(p=>p.n&&terms.every(t=>norm(p.n+' '+p.cod).includes(t))).slice(0,8);
-  el.innerHTML=m.length?m.map((p,k)=>`<button class="sit" data-cpp="${p.id}"><span><b>${esc(p.n)}</b><small>${esc(p.cod)} · disp ${disp(p)}</small></span><span class="r">${brl2(p.v)}</span></button>`).join(''):'<div class="sno">Nenhum produto</div>';
+  el.innerHTML=m.length?m.map((p,k)=>`<button class="sit" data-cpp="${p.id}"><span><b>${esc(p.n)}</b><small>${esc(p.cod)} · disp ${disp(p)}</small></span><span class="r">${brl(p.v)}</span></button>`).join(''):'<div class="sno">Nenhum produto</div>';
 }
 function buscaCliCons(q){
   const el=document.getElementById('ccli_res');if(!el)return;
@@ -1534,11 +1525,11 @@ document.addEventListener('click',async e=>{
 });
 function openConsignadoModalDetalhe(c){
   const m=document.getElementById('modal');
-  const rows=c.itens.map(i=>{const dev=i.qtd_devolvida||0;const rest=i.qtd_entregue-i.qtd_vendida-dev;return `<tr style="font-size:12px"><td class="l" style="padding:4px 8px">${esc(i.produto_nome)}</td><td class="c" style="padding:4px 8px">${i.qtd_entregue}</td><td class="c" style="padding:4px 8px">${i.qtd_vendida}</td><td class="c" style="padding:4px 8px">${dev}</td><td class="c" style="padding:4px 8px">${rest}</td><td class="n" style="padding:4px 8px">${brl2(i.preco_unit)}</td><td class="n" style="padding:4px 8px">${brl2(i.subtotal)}</td></tr>`}).join('');
+  const rows=c.itens.map(i=>{const dev=i.qtd_devolvida||0;const rest=i.qtd_entregue-i.qtd_vendida-dev;return `<tr style="font-size:12px"><td class="l" style="padding:4px 8px">${esc(i.produto_nome)}</td><td class="c" style="padding:4px 8px">${i.qtd_entregue}</td><td class="c" style="padding:4px 8px">${i.qtd_vendida}</td><td class="c" style="padding:4px 8px">${dev}</td><td class="c" style="padding:4px 8px">${rest}</td><td class="n" style="padding:4px 8px">${brl(i.preco_unit)}</td><td class="n" style="padding:4px 8px">${brl(i.subtotal)}</td></tr>`}).join('');
   m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:820px;width:94vw;padding:14px"><h2 style="margin:0 0 10px 0;font-size:15px">Consignado ${esc(c.numero)}</h2>
   <p style="font-size:12px;color:#666;margin:0 0 8px"><b>Cliente:</b> ${esc(c.cliente_nome)} &nbsp;·&nbsp; <b>Status:</b> ${consStatusTag(c.status)} &nbsp;·&nbsp; <b>Criado:</b> ${fmtD2(c.data_criacao)}</p>
   <div style="overflow-x:auto"><table style="width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px;margin-bottom:8px"><colgroup><col style="width:32%"><col style="width:11%"><col style="width:11%"><col style="width:13%"><col style="width:11%"><col style="width:11%"><col style="width:11%"></colgroup><thead><tr style="border-bottom:2px solid #f57c00"><th style="text-align:left;padding:4px 6px">Produto</th><th class="c" style="padding:4px 6px">Entregue</th><th class="c" style="padding:4px 6px">Vendido</th><th class="c" style="padding:4px 6px">Devolvidos</th><th class="c" style="padding:4px 6px">Restante</th><th class="n" style="padding:4px 6px">Preço un.</th><th class="n" style="padding:4px 6px">Subtotal</th></tr></thead><tbody>${rows}</tbody></table></div>
-  <div style="font-size:13px;text-align:right"><b>Valor total:</b> ${brl2(c.valor_total)} &nbsp; <b>Vendido:</b> ${brl2(c.valor_vendido)} &nbsp; <b>Pendente:</b> ${brl2((c.valor_total||0)-(c.valor_vendido||0))}</div>
+  <div style="font-size:13px;text-align:right"><b>Valor total:</b> ${brl(c.valor_total)} &nbsp; <b>Vendido:</b> ${brl(c.valor_vendido)} &nbsp; <b>Pendente:</b> ${brl((c.valor_total||0)-(c.valor_vendido||0))}</div>
   <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="g" id="cdclose" style="padding:6px 14px">Fechar</button><button class="b" id="cdqr" style="padding:6px 16px">Gerar QR Code</button><button class="b" id="cdpdf" style="padding:6px 16px">Gerar PDF</button></div></div>`;
   m.style.display='flex';
   document.getElementById('cdclose').onclick=()=>{m.style.display='none';m.innerHTML='';render();};
@@ -1552,7 +1543,7 @@ function openConsignadoModalDevolver(c){
     const rest=i.qtd_entregue-i.qtd_vendida-(i.qtd_devolvida||0);
     return `<tr style="font-size:12px">
       <td class="c" style="padding:4px 8px"><input type="checkbox" class="cdvchk" data-id="${i.id}" data-rest="${rest}" checked style="width:16px;height:16px;cursor:pointer"></td>
-      <td class="l" style="padding:4px 8px">${esc(i.produto_nome)}<br><small style="color:#777">preço un: ${brl2(i.preco_unit)}</small></td>
+      <td class="l" style="padding:4px 8px">${esc(i.produto_nome)}<br><small style="color:#777">preço un: ${brl(i.preco_unit)}</small></td>
       <td class="c" style="padding:4px 8px">${i.qtd_entregue}</td>
       <td class="c" style="padding:4px 8px">${i.qtd_vendida}</td>
       <td class="c" style="padding:4px 8px">${i.qtd_devolvida||0}</td>
