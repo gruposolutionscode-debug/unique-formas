@@ -11,3 +11,8 @@ old_files/
 uploads/*
 !uploads/.htaccess
 !uploads/.gitkeep
+
+# Playwright (artefatos de teste)
+node_modules/
+test-results/
+playwright-report/
