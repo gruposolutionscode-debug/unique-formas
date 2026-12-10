@@ -514,7 +514,6 @@ function fnCliente($db, $in) {
     if ($nm === '') out(['erro' => 'O nome do cliente é obrigatório.'], 422);
     if ($em !== '' && !filter_var($em, FILTER_VALIDATE_EMAIL)) out(['erro' => 'E-mail inválido.'], 422);
     if ($tipo !== 'pf' && $tipo !== 'pj') $tipo = 'pf';
-    if ($tipo === 'pj') { if ($razao === '') out(['erro' => 'A razão social é obrigatória para Pessoa Jurídica.'], 422); if ($cnpj === '') out(['erro' => 'O CNPJ é obrigatório para Pessoa Jurídica.'], 422); } else { if ($cpf === '') out(['erro' => 'O CPF é obrigatório para Pessoa Física.'], 422); }
     $st = $db->prepare('SELECT id FROM clientes WHERE nome=? AND id<>?'); $st->execute([$nm, $id]);
     if ($st->fetch()) out(['erro' => 'Já existe um cliente com este nome.'], 409);
     if ($id > 0) {

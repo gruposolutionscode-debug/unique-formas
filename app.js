@@ -1121,7 +1121,7 @@ function openCL(mode,i,tc){
   }
   const isPJ=CL.tc==='pj';
   const m=document.getElementById('cmodal');
-  m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true"><button type="button" class="pfbox-x" id="ccx" title="Fechar" style="left:14px;right:auto;">✕</button><h2 style="margin:0 0 12px;display:flex;align-items:center;gap:8px"><span style="color:var(--accent)">👤</span> ${mode==='edit'?'Editar cliente':'Novo cliente'}</h2>
+  m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true"><button type="button" class="pfbox-x" id="ccx" title="Fechar" style="position:absolute;top:12px;left:12px;right:auto;">✕</button><h2 style="margin:0 0 12px;display:flex;align-items:center;gap:8px"><span style="color:var(--accent)">👤</span> ${mode==='edit'?'Editar cliente':'Novo cliente'}</h2>
   <label style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><strong style="font-size:12px">Tipo de cliente</strong>
     <label style="margin-left:8px;cursor:pointer;font-size:13px"><input name="cl_tipo" type="radio" value="pf" ${CL.tc!=='pj'?'checked':''} onchange="clTipo(this.value)"> Pessoa Física</label>
     <label style="margin-left:14px;cursor:pointer;font-size:13px"><input name="cl_tipo" type="radio" value="pj" ${CL.tc==='pj'?'checked':''} onchange="clTipo(this.value)"> Pessoa Jurídica</label>
