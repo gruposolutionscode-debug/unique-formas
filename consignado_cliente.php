@@ -47,11 +47,23 @@ try {
                 $erro = 'Consignado não encontrado.';
             }
         } else {
-            $st = $db->prepare('SELECT id, produto_nome, qtd_entregue, qtd_vendida, qtd_devolvida, preco_unit, subtotal FROM consignado_itens WHERE consignado_id=? ORDER BY id');
+            $st = $db->prepare('SELECT ci.id, ci.produto_nome, ci.qtd_entregue, ci.qtd_vendida, ci.qtd_devolvida, ci.preco_unit, ci.subtotal,
+               (SELECT pa.id FROM produto_arquivos pa WHERE pa.produto_id = ci.produto_id AND pa.tipo=\'imagem\' ORDER BY pa.id DESC LIMIT 1) as imagem_id
+            FROM consignado_itens ci WHERE ci.consignado_id=? ORDER BY ci.id');
             $st->execute([(int) $c['id']]);
             $itens = [];
             foreach ($st->fetchAll() as $r) {
-                $itens[] = ['id' => (int) $r['id'], 'produto_nome' => $r['produto_nome'], 'qtd_entregue' => (int) $r['qtd_entregue'], 'qtd_vendida' => (int) $r['qtd_vendida'], 'qtd_devolvida' => (int) ($r['qtd_devolvida'] ?? 0), 'preco_unit' => (float) $r['preco_unit'], 'subtotal' => (float) $r['subtotal'], 'qtd_restante' => (int) $r['qtd_entregue'] - (int) $r['qtd_vendida'] - (int) ($r['qtd_devolvida'] ?? 0)];
+                $itens[] = [
+                    'id' => (int) $r['id'],
+                    'produto_nome' => $r['produto_nome'],
+                    'qtd_entregue' => (int) $r['qtd_entregue'],
+                    'qtd_vendida' => (int) $r['qtd_vendida'],
+                    'qtd_devolvida' => (int) ($r['qtd_devolvida'] ?? 0),
+                    'preco_unit' => (float) $r['preco_unit'],
+                    'subtotal' => (float) $r['subtotal'],
+                    'qtd_restante' => (int) $r['qtd_entregue'] - (int) $r['qtd_vendida'] - (int) ($r['qtd_devolvida'] ?? 0),
+                    'imagem_id' => $r['imagem_id'] ? (int) $r['imagem_id'] : null,
+                ];
             }
             $consignado = ['id' => (int) $c['id'], 'numero' => $c['numero'], 'cliente_nome' => $c['cliente_nome'], 'valor_total' => (float) $c['valor_total'], 'valor_vendido' => (float) $c['valor_vendido'], 'data_criacao' => substr((string) $c['data_criacao'], 0, 16), 'token' => $token, 'itens' => $itens];
         }
@@ -107,14 +119,6 @@ try {
     padding:14px 16px;
     margin:0 0 14px 0;
     box-shadow:0 2px 8px rgba(0,0,0,0.04);
-  }
-  .prod-name{
-    font-size:16px;
-    font-weight:700;
-    color:var(--ink);
-    margin:0 0 10px 0;
-    width:100%;
-    word-break:break-word;
   }
   .prod-id{
     font-size:11.5px;
@@ -210,6 +214,33 @@ try {
   }
   .btn-qty:active{
     transform:translateY(1px);
+  }
+  /* Produto card com imagem 1:1 */
+  .prod-header{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:10px;
+  }
+  .prod-img{
+    width:44px;
+    height:44px;
+    object-fit:cover;
+    border-radius:6px;
+    border:1px solid var(--border);
+    flex:none;
+  }
+  .prod-name{
+    font-size:16px;
+    font-weight:700;
+    color:var(--ink);
+    margin:0;
+    word-break:break-word;
+  }
+  .prod-id{
+    font-size:11.5px;
+    color:var(--muted);
+    margin-left:6px;
   }
   .btn{
     background:var(--brand);
@@ -310,7 +341,12 @@ try {
   <input type="hidden" name="token" value="<?= htmlspecialchars($consignado['token']) ?>">
   <?php foreach ($consignado['itens'] ?? [] as $it): ?>
   <div class="prod-card">
-    <div class="prod-name"><?= htmlspecialchars($it['produto_nome']) ?><?= $it['id'] ? ' <small class="prod-id" style="color:#888">(#'.htmlspecialchars($it['id']).')</small>' : '' ?></div>
+    <div class="prod-header">
+      <?php if ($it['imagem_id']): ?>
+        <img src="api.php?a=prod_arq&op=ver&id=<?= $it['imagem_id'] ?>&public=1" alt="<?= htmlspecialchars($it['produto_nome']) ?>" class="prod-img">
+      <?php endif ?>
+      <div class="prod-name"><?= htmlspecialchars($it['produto_nome']) ?><?= $it['id'] ? ' <small class="prod-id" style="color:#888">(#'.htmlspecialchars($it['id']).')</small>' : '' ?></div>
+    </div>
     <div class="prod-info">
       <div class="prod-col"><label>Qtd Vendido</label><span class="val"><?= (int) $it['qtd_vendida'] ?></span></div>
       <div class="prod-col"><label>Estoque / Restante</label><span class="val restante<?= (int) $it['qtd_restante'] <= 0 ? ' negativo' : '' ?>"><?= (int) $it['qtd_restante'] ?></span></div>

@@ -416,6 +416,20 @@ function prodArqServir($db, $id, $inline) {
     else { header('Content-Type: application/octet-stream'); header('Content-Disposition: attachment; filename="' . $nome . '"'); }
     readfile($path); exit;
 }
+// Serve imagem de produto publicamente (sem sessao de admin) para uso na pagina do cliente (consignado_cliente.php).
+// Apenas leitura de imagem, sem exigir permissao, isentando cabecalho X-Requested-With.
+function prodArqServirPublico($db, $id, $inline) {
+    $st = $db->prepare('SELECT * FROM produto_arquivos WHERE id=? AND tipo=\'imagem\''); $st->execute([$id]); $a = $st->fetch();
+    if (!$a) out(['erro' => 'Imagem não encontrada.'], 404);
+    $path = prodArqDir() . '/' . basename($a['caminho']);
+    if (!is_file($path)) out(['erro' => 'Imagem não encontrada no servidor.'], 404);
+    $nome = str_replace('"', '', $a['nome_original']);
+    header('X-Content-Type-Options: nosniff');
+    header('Content-Length: ' . filesize($path));
+    header('Content-Type: ' . $a['mime']);
+    header('Content-Disposition: inline; filename="' . $nome . '"');
+    readfile($path); exit;
+}
 function saveCfg($db, $c) {
     $db->prepare('UPDATE configuracao SET energia_dia=?, deprec_dia=?, taxa_venda=?, margem_alvo=?, margem_min=?, energia_mensal=? WHERE id=1')
        ->execute([n($c['ed'] ?? 0), n($c['dd'] ?? 0), n($c['tx'] ?? 0, 100), n($c['ma'] ?? 0, 99), n($c['mm'] ?? 0, 100), n($c['em'] ?? 0)]);
@@ -714,7 +728,13 @@ try {
     case 'prod_arq': // anexos de produto: upload / ver / remover (autenticado)
         $opx = $in['op'] ?? ($_GET['op'] ?? 'ver');
         $arqId = (int) ($in['id'] ?? ($_GET['id'] ?? 0));
-        if ($opx === 'ver') prodArqServir($db, $arqId, true);
+        if ($opx === 'ver') {
+            if (!empty($_GET['public']) || !empty($in['public'] ?? false)) {
+                prodArqServirPublico($db, $arqId, true);
+            } else {
+                prodArqServir($db, $arqId, true);
+            }
+        }
         if ($opx === 'download') prodArqServir($db, $arqId, false);
         if ($opx === 'remover') {
             requirePerm($db, 'produtos', 'editar');
