@@ -345,7 +345,7 @@ try {
   <div class="prod-card">
     <div class="prod-header">
       <?php if ($it['imagem_id']): ?>
-        <img src="api.php?a=prod_arq&op=ver&id=<?= $it['imagem_id'] ?>&public=1" alt="<?= htmlspecialchars($it['produto_nome']) ?>" class="prod-img">
+        <img src="api.php?a=prod_arq&op=ver&id=<?= $it['imagem_id'] ?>" alt="<?= htmlspecialchars($it['produto_nome']) ?>" class="prod-img">
       <?php endif ?>
       <div class="prod-name"><?= htmlspecialchars($it['produto_nome']) ?><?= $it['id'] ? ' <small class="prod-id" style="color:#888">(#'.htmlspecialchars($it['id']).')</small>' : '' ?></div>
     </div>

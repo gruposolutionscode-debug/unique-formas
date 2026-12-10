@@ -734,7 +734,8 @@ try {
         $opx = $in['op'] ?? ($_GET['op'] ?? 'ver');
         $arqId = (int) ($in['id'] ?? ($_GET['id'] ?? 0));
         if ($opx === 'ver') {
-            if (!empty($_GET['public']) || !empty($in['public'] ?? false)) {
+            // Sem sessão de admin: servir imagem publicamente (página do cliente por token)
+            if (empty($_SESSION['ok'] ?? false)) {
                 prodArqServirPublico($db, $arqId, true);
             } else {
                 prodArqServir($db, $arqId, true);
