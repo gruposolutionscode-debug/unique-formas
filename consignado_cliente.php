@@ -16,42 +16,16 @@ try {
     ]);
     // Schema garantido por ensureSchema() no api.php (load) — sem DDL por request aqui.
     // Banco criado so pelos .sql tambem recebe qtd_devolvida (ver sql/consignados.sql).
+    // Venda pela implementacao unica (consignado_core.php), que desconta devolvidos.
+    require_once __DIR__ . '/consignado_core.php';
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['acao'] ?? '') === 'vender' && $token !== '') {
-        $st = $db->prepare('SELECT id, numero FROM consignados WHERE token=? AND status="ativo"'); $st->execute([$token]); $cc = $st->fetch();
-        if ($cc) {
-            $db->beginTransaction();
-            $totalValor = 0.0; $confirmouAlgo = false; $falhou = false;
-            $postItens = $_POST['itens'] ?? [];
-            $stVer = $db->prepare('SELECT id, produto_id, qtd_entregue, qtd_vendida, preco_unit FROM consignado_itens WHERE id=? AND consignado_id=? FOR UPDATE');
-            $stIns = $db->prepare('INSERT INTO consignado_vendas (consignado_id, consignado_item_id, qtd_vendida, valor, data_hora, ip) VALUES (?,?,?,?,CURRENT_TIMESTAMP,?)');
-            $stUpd = $db->prepare('UPDATE consignado_itens SET qtd_vendida=qtd_vendida+? WHERE id=? AND consignado_id=?');
-            $ip = $_SERVER['REMOTE_ADDR'] ?? '';
-            foreach ($postItens as $itemIdStr => $arr) {
-                $itemId = (int) $itemIdStr;
-                $q = isset($arr['qtd']) ? (int) $arr['qtd'] : 0;
-                if (!$itemId || $q <= 0) continue;
-                $stVer->execute([$itemId, (int) $cc['id']]); $row = $stVer->fetch();
-                if (!$row) continue;
-                $qtdRestante = (int) $row['qtd_entregue'] - (int) $row['qtd_vendida'];
-                if ($q > $qtdRestante) { $falhou = true; $erroVenda = 'Quantidade excede o disponível para o item #' . $itemId . ' (restante: ' . $qtdRestante . ').'; break; }
-                $pu = (float) $row['preco_unit'];
-                $stIns->execute([(int) $cc['id'], $itemId, $q, (float) $q * $pu, $ip]);
-                $stUpd->execute([$q, $itemId, (int) $cc['id']]);
-                if ($row['produto_id'] !== null && $row['produto_id'] !== '') {
-                    $db->prepare('INSERT INTO estoque_ajustes (produto_id, data_ajuste, qtd, motivo) VALUES (?, CURDATE(), ?, ?)')->execute([(int) $row['produto_id'], -$q, 'Venda consignado ' . $cc['numero']]);
-                }
-                $totalValor += (float) $q * $pu; $confirmouAlgo = true;
-            }
-            if ($falhou) { $db->rollBack(); }
-            elseif (!$confirmouAlgo) { $db->rollBack(); $erroVenda = 'Nenhum item válido para venda.'; }
-            else {
-                $db->prepare('UPDATE consignados SET valor_vendido = valor_vendido + ? WHERE id=?')->execute([$totalValor, (int) $cc['id']]);
-                $db->prepare("INSERT INTO consignado_notificacoes (consignado_id, tipo, lida) VALUES (?, 'nova_venda', 0)")->execute([(int) $cc['id']]);
-                $stCheck = $db->prepare('SELECT COUNT(*) FROM consignado_itens WHERE consignado_id=? AND qtd_vendida < qtd_entregue'); $stCheck->execute([(int) $cc['id']]);
-                if ((int) $stCheck->fetchColumn() === 0) $db->prepare("UPDATE consignados SET status='concluido' WHERE id=?")->execute([(int) $cc['id']]);
-                $db->commit(); $sucessoVenda = true;
-            }
-        } else { $erroVenda = 'Consignado não encontrado ou inativo.'; }
+        $itensVenda = [];
+        foreach (($_POST['itens'] ?? []) as $itemIdStr => $arr) {
+            $qq = isset($arr['qtd']) ? (int) $arr['qtd'] : 0;
+            if ((int) $itemIdStr > 0 && $qq > 0) $itensVenda[] = ['id' => (int) $itemIdStr, 'q' => $qq];
+        }
+        $r = consignadoVenderCliente($db, $token, $itensVenda, $_SERVER['REMOTE_ADDR'] ?? '');
+        if ($r['ok']) { $sucessoVenda = true; } else { $erroVenda = $r['erro']; }
     }
     $concluido = null;
     if ($token !== '') {
@@ -73,11 +47,11 @@ try {
                 $erro = 'Consignado não encontrado.';
             }
         } else {
-            $st = $db->prepare('SELECT id, produto_nome, qtd_entregue, qtd_vendida, preco_unit, subtotal FROM consignado_itens WHERE consignado_id=? ORDER BY id');
+            $st = $db->prepare('SELECT id, produto_nome, qtd_entregue, qtd_vendida, qtd_devolvida, preco_unit, subtotal FROM consignado_itens WHERE consignado_id=? ORDER BY id');
             $st->execute([(int) $c['id']]);
             $itens = [];
             foreach ($st->fetchAll() as $r) {
-                $itens[] = ['id' => (int) $r['id'], 'produto_nome' => $r['produto_nome'], 'qtd_entregue' => (int) $r['qtd_entregue'], 'qtd_vendida' => (int) $r['qtd_vendida'], 'preco_unit' => (float) $r['preco_unit'], 'subtotal' => (float) $r['subtotal'], 'qtd_restante' => (int) $r['qtd_entregue'] - (int) $r['qtd_vendida']];
+                $itens[] = ['id' => (int) $r['id'], 'produto_nome' => $r['produto_nome'], 'qtd_entregue' => (int) $r['qtd_entregue'], 'qtd_vendida' => (int) $r['qtd_vendida'], 'qtd_devolvida' => (int) ($r['qtd_devolvida'] ?? 0), 'preco_unit' => (float) $r['preco_unit'], 'subtotal' => (float) $r['subtotal'], 'qtd_restante' => (int) $r['qtd_entregue'] - (int) $r['qtd_vendida'] - (int) ($r['qtd_devolvida'] ?? 0)];
             }
             $consignado = ['id' => (int) $c['id'], 'numero' => $c['numero'], 'cliente_nome' => $c['cliente_nome'], 'valor_total' => (float) $c['valor_total'], 'valor_vendido' => (float) $c['valor_vendido'], 'data_criacao' => substr((string) $c['data_criacao'], 0, 16), 'token' => $token, 'itens' => $itens];
         }

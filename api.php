@@ -1,6 +1,7 @@
 <?php
 // API do sistema de custos. Responde sempre em JSON.
 require __DIR__ . '/config.php';
+require __DIR__ . '/consignado_core.php'; // regra unica de venda do consignado (compartilhada com a pagina do cliente)
 if (!defined('AUTH_MAX_ATTEMPTS')) define('AUTH_MAX_ATTEMPTS', 5);
 if (!defined('AUTH_LOCKOUT_MINUTES')) define('AUTH_LOCKOUT_MINUTES', 15);
 if (!defined('AUTH_SESSION_NAME')) define('AUTH_SESSION_NAME', 'uniqueformas_sessao');
@@ -357,11 +358,18 @@ function n($v, $max = 99999999) { return max(0, min((float) $v, $max)); }
 function s($v, $len) { preg_match('/^.{0,' . (int) $len . '}/su', trim((string) $v), $m); return $m[0] ?? ''; } // sem depender de mbstring
 function prodVals($p) {
     $dt = (string) ($p['dt'] ?? '');
-    return [preg_match('/^\d{4}-\d{2}-\d{2}$/', $dt) ? $dt : null, up(s($p['n'] ?? '', 150)), s($p['f'] ?? '', 60),
-            (int) n($p['q'] ?? 1, 1000000), n($p['g'] ?? 0), n($p['h'] ?? 0, 999999), n($p['o'] ?? 0), n($p['v'] ?? 0), s($p['obs'] ?? '', 255),
-            s($p['tipo'] ?? 'simples', 12), n($p['ca'] ?? 0), s($p['tb'] ?? 'kit_virtual', 20)];
+    // Associativo nomeado (sem indices magicos): chaves = colunas de COLS
+    return ['data_impressao' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $dt) ? $dt : null,
+            'nome' => up(s($p['n'] ?? '', 150)), 'filamento' => s($p['f'] ?? '', 60),
+            'qtd' => (int) n($p['q'] ?? 1, 1000000), 'gramas' => n($p['g'] ?? 0), 'horas' => n($p['h'] ?? 0, 999999),
+            'outros' => n($p['o'] ?? 0), 'preco' => n($p['v'] ?? 0), 'obs' => s($p['obs'] ?? '', 255),
+            'tipo' => s($p['tipo'] ?? 'simples', 12), 'custo_adicional' => n($p['ca'] ?? 0), 'tipo_baixa' => s($p['tb'] ?? 'kit_virtual', 20)];
 }
 const COLS = 'data_impressao=?, nome=?, filamento=?, qtd=?, gramas=?, horas=?, outros=?, preco=?, obs=?, tipo=?, custo_adicional=?, tipo_baixa=?';
+// Lista posicional na ordem exata de COLS (ponto unico de conversao)
+function prodValsCols($v) {
+    return [$v['data_impressao'], $v['nome'], $v['filamento'], $v['qtd'], $v['gramas'], $v['horas'], $v['outros'], $v['preco'], $v['obs'], $v['tipo'], $v['custo_adicional'], $v['tipo_baixa']];
+}
 // Anexos de produto (modelos 3MF/STL e imagem): diretorio fora do acesso web direto
 function prodArqDir() { $d = __DIR__ . '/uploads'; if (!is_dir($d)) @mkdir($d, 0775, true); return $d; }
 function iniBytes($k) { $v = strtolower(trim((string) ini_get($k))); if ($v === '') return PHP_INT_MAX; $n = (int) $v; if (strpos($v, 'g') !== false) $n *= 1073741824; elseif (strpos($v, 'm') !== false) $n *= 1048576; elseif (strpos($v, 'k') !== false) $n *= 1024; return $n; }
@@ -470,6 +478,59 @@ function requirePerm($db, $modulo, $operacao) {
         out(['erro' => 'Você não tem permissão para esta operação.'], 403);
     }
 }
+// ---- Handlers fatiados do switch (Etapa 4): corpos identicos aos cases originais ----
+function fnFp($db, $in) {
+    $op = $in['op'] ?? '';
+    if ($op === 'excluir') { requirePerm($db, 'configuracoes', 'excluir'); } else { requirePerm($db, 'configuracoes', 'editar'); }
+    if ($op === 'excluir') {
+        $id = (int) ($in['id'] ?? 0);
+        if ($id <= 0) out(['erro' => 'Informe o id da forma de pagamento.'], 422);
+        $db->prepare('DELETE FROM formas_pagamento WHERE id=?')->execute([$id]);
+        out(['ok' => 1]);
+    }
+    $id  = (int) ($in['id'] ?? 0);
+    $nm  = s($in['n'] ?? '', 60);
+    $at  = (int) ($in['a'] ?? 1);
+    if ($nm === '') out(['erro' => 'Informe o nome da forma de pagamento.'], 422);
+    if ($id > 0) {
+        $db->prepare('UPDATE formas_pagamento SET nome=?, ativo=? WHERE id=?')->execute([$nm, $at, $id]);
+        out(['ok' => 1, 'id' => $id]);
+    }
+    $db->prepare('INSERT INTO formas_pagamento (nome, ativo) VALUES (?,?)')->execute([$nm, $at]);
+    out(['ok' => 1, 'id' => (int) $db->lastInsertId()]);
+}
+function fnCliente($db, $in) {
+    $id = (int) ($in['id'] ?? 0);
+    requirePerm($db, 'clientes', $id > 0 ? 'editar' : 'criar');
+    $nm = s($in['n'] ?? '', 120); $tel = s($in['tel'] ?? '', 255); $em = s($in['em'] ?? '', 150); $end = s($in['end'] ?? '', 255);
+    if ($nm === '') out(['erro' => 'O nome do cliente é obrigatório.'], 422);
+    if ($em !== '' && !filter_var($em, FILTER_VALIDATE_EMAIL)) out(['erro' => 'E-mail inválido.'], 422);
+    $st = $db->prepare('SELECT id FROM clientes WHERE nome=? AND id<>?'); $st->execute([$nm, $id]);
+    if ($st->fetch()) out(['erro' => 'Já existe um cliente com este nome.'], 409);
+    if ($id > 0) {
+        $db->prepare('UPDATE clientes SET nome=?, telefones=?, email=?, endereco=? WHERE id=?')->execute([$nm, $tel, $em, $end, $id]);
+        $db->prepare('UPDATE vendas SET cliente=? WHERE cliente_id=?')->execute([$nm, $id]);
+        out(['id' => $id]);
+    }
+    $db->prepare('INSERT INTO clientes (nome, telefones, email, endereco) VALUES (?,?,?,?)')->execute([$nm, $tel, $em, $end]);
+    out(['id' => (int) $db->lastInsertId()]);
+}
+function fnClienteDel($db, $in) {
+    requirePerm($db, 'clientes', 'excluir');
+    $db->prepare('DELETE FROM clientes WHERE id=?')->execute([(int) ($in['id'] ?? 0)]); out(['ok' => 1]);
+}
+function fnAjuste($db, $in) {
+    requirePerm($db, 'estoque', 'criar');
+    $pid = (int) ($in['pid'] ?? 0); $q = (int) ($in['q'] ?? 0); $dt = dataOk($in['dt'] ?? ''); $m = s($in['m'] ?? '', 255);
+    if ($pid <= 0 || $q === 0 || abs($q) > 1000000 || !$dt) out(['erro' => 'Informe a data e uma quantidade diferente de zero.'], 422);
+    motivoObrigatorio($m, 'do ajuste');
+    $db->beginTransaction();
+    $info = loteInfo($db, $pid);
+    if (!$info) { $db->rollBack(); out(['erro' => 'Lote não encontrado.'], 422); }
+    if ($info['disp'] + $q < 0) { $db->rollBack(); out(['erro' => 'A saída é maior que o saldo do lote (disponível: ' . max(0, $info['disp']) . ').'], 409); }
+    estoqueAjuste($db, $pid, $q, $m, $dt);
+    $db->commit(); out(['ok' => 1]);
+}
 
 try {
     switch ($a) {
@@ -565,26 +626,7 @@ try {
         if (!empty($in['ren']) && count($in['ren']) == 2)
             $db->prepare('UPDATE produtos SET filamento=? WHERE filamento=?')->execute([s($in['ren'][1], 60), s($in['ren'][0], 60)]);
         $db->commit(); out(['ok' => 1]);
-    case 'fp': // gerenciar formas de pagamento: salvar (criar/editar) e excluir
-        $op = $in['op'] ?? '';
-        if ($op === 'excluir') { requirePerm($db, 'configuracoes', 'excluir'); } else { requirePerm($db, 'configuracoes', 'editar'); }
-        if ($op === 'excluir') {
-            $id = (int) ($in['id'] ?? 0);
-            if ($id <= 0) out(['erro' => 'Informe o id da forma de pagamento.'], 422);
-            $db->prepare('DELETE FROM formas_pagamento WHERE id=?')->execute([$id]);
-            out(['ok' => 1]);
-        }
-        // salvar: criar ou editar
-        $id  = (int) ($in['id'] ?? 0);
-        $nm  = s($in['n'] ?? '', 60);
-        $at  = (int) ($in['a'] ?? 1);
-        if ($nm === '') out(['erro' => 'Informe o nome da forma de pagamento.'], 422);
-        if ($id > 0) {
-            $db->prepare('UPDATE formas_pagamento SET nome=?, ativo=? WHERE id=?')->execute([$nm, $at, $id]);
-            out(['ok' => 1, 'id' => $id]);
-        }
-        $db->prepare('INSERT INTO formas_pagamento (nome, ativo) VALUES (?,?)')->execute([$nm, $at]);
-        out(['ok' => 1, 'id' => (int) $db->lastInsertId()]);
+    case 'fp': fnFp($db, $in); break; // gerenciar formas de pagamento: salvar (criar/editar) e excluir
     case 'prod':
         $v = prodVals($in); $id = (int) ($in['id'] ?? 0);
         requirePerm($db, 'produtos', $id > 0 ? 'editar' : 'criar');
@@ -600,16 +642,16 @@ try {
                 $coresLim[] = ['cor' => strtolower($hex), 'nome_cor' => s($ci['nome_cor'] ?? '', 60), 'gramas' => n($ci['gramas'] ?? 0, 100000)];
             }
             $somaCores = 0.0; foreach ($coresLim as $cl) $somaCores += (float) $cl['gramas'];
-            if ($somaCores > 0) $v[4] = $somaCores; // indice 4 = gramas em prodVals()/COLS
+            if ($somaCores > 0) $v['gramas'] = $somaCores;
         }
         $db->beginTransaction();
         if ($id > 0) {
             $st = $db->prepare('SELECT codigo, nome FROM produtos WHERE id=? FOR UPDATE'); $st->execute([$id]); $old = $st->fetch();
-            $db->prepare('UPDATE produtos SET ' . COLS . ' WHERE id=?')->execute([...$v, $id]);
-            if ($old && $old['codigo'] !== '' && $old['nome'] !== $v[1]) // renomear vale para todos os lotes do mesmo codigo
-                $db->prepare('UPDATE produtos SET nome=? WHERE codigo=? AND id<>?')->execute([$v[1], $old['codigo'], $id]);
+            $db->prepare('UPDATE produtos SET ' . COLS . ' WHERE id=?')->execute([...prodValsCols($v), $id]);
+            if ($old && $old['codigo'] !== '' && $old['nome'] !== $v['nome']) // renomear vale para todos os lotes do mesmo codigo
+                $db->prepare('UPDATE produtos SET nome=? WHERE codigo=? AND id<>?')->execute([$v['nome'], $old['codigo'], $id]);
             $db->prepare('DELETE FROM produto_componentes WHERE produto_pai=?')->execute([$old['codigo'] ?? '']);
-            if ($v[9] === 'composto') {
+            if ($v['tipo'] === 'composto') {
                 $stc = $db->prepare('INSERT INTO produto_componentes (produto_pai, produto_componente, quantidade) VALUES (?,?,?)');
                 foreach ($comp as $c) {
                     $cc = s($c['cod'] ?? '', 12); $cq = (int) n($c['q'] ?? 1, 1000000);
@@ -627,16 +669,16 @@ try {
         $reusoCod = false;
         if ($cod !== '') { // novo lote de um produto ja cadastrado: mantem codigo e nome
             $st = $db->prepare('SELECT nome FROM produtos WHERE codigo=? LIMIT 1'); $st->execute([$cod]); $r0 = $st->fetch();
-            if ($r0) { $v[1] = $r0['nome']; $reusoCod = true; } else $cod = '';
+            if ($r0) { $v['nome'] = $r0['nome']; $reusoCod = true; } else $cod = '';
         }
         if ($cod === '') $cod = nextCode($db);
-        $db->prepare('INSERT INTO produtos SET ' . COLS . ', codigo=?')->execute([...$v, $cod]);
+        $db->prepare('INSERT INTO produtos SET ' . COLS . ', codigo=?')->execute([...prodValsCols($v), $cod]);
         $nid = (int) $db->lastInsertId();
         if (is_array($coresIn)) {
             $stcor = $db->prepare('INSERT INTO produto_cores (produto_id, ordem, cor, nome_cor, gramas) VALUES (?,?,?,?,?)');
             foreach ($coresLim as $k => $cl) $stcor->execute([$nid, $k + 1, $cl['cor'], $cl['nome_cor'], $cl['gramas']]);
         }
-        if ($v[9] === 'composto') {
+        if ($v['tipo'] === 'composto') {
             if ($reusoCod) $db->prepare('DELETE FROM produto_componentes WHERE produto_pai=?')->execute([$cod]); // nao duplicar componentes do lote anterior
             $stc = $db->prepare('INSERT INTO produto_componentes (produto_pai, produto_componente, quantidade) VALUES (?,?,?)');
             foreach ($comp as $c) {
@@ -702,24 +744,8 @@ try {
             out(['ok' => 1, 'arq' => ['id' => (int) $db->lastInsertId(), 'tipo' => $tipo, 'nome_original' => s($f['name'] ?? '', 255), 'tamanho' => (int) $f['size'], 'mime' => $mime]]);
         }
         out(['erro' => 'Operação inválida.'], 422);
-    case 'cliente': // cadastro de cliente: so o nome e obrigatorio
-        $id = (int) ($in['id'] ?? 0);
-        requirePerm($db, 'clientes', $id > 0 ? 'editar' : 'criar');
-        $nm = s($in['n'] ?? '', 120); $tel = s($in['tel'] ?? '', 255); $em = s($in['em'] ?? '', 150); $end = s($in['end'] ?? '', 255);
-        if ($nm === '') out(['erro' => 'O nome do cliente é obrigatório.'], 422);
-        if ($em !== '' && !filter_var($em, FILTER_VALIDATE_EMAIL)) out(['erro' => 'E-mail inválido.'], 422);
-        $st = $db->prepare('SELECT id FROM clientes WHERE nome=? AND id<>?'); $st->execute([$nm, $id]);
-        if ($st->fetch()) out(['erro' => 'Já existe um cliente com este nome.'], 409);
-        if ($id > 0) {
-            $db->prepare('UPDATE clientes SET nome=?, telefones=?, email=?, endereco=? WHERE id=?')->execute([$nm, $tel, $em, $end, $id]);
-            $db->prepare('UPDATE vendas SET cliente=? WHERE cliente_id=?')->execute([$nm, $id]);
-            out(['id' => $id]);
-        }
-        $db->prepare('INSERT INTO clientes (nome, telefones, email, endereco) VALUES (?,?,?,?)')->execute([$nm, $tel, $em, $end]);
-        out(['id' => (int) $db->lastInsertId()]);
-    case 'cliente_del': // as vendas antigas mantem o nome do cliente
-        requirePerm($db, 'clientes', 'excluir');
-        $db->prepare('DELETE FROM clientes WHERE id=?')->execute([(int) ($in['id'] ?? 0)]); out(['ok' => 1]);
+    case 'cliente': fnCliente($db, $in); break; // cadastro de cliente: so o nome e obrigatorio
+    case 'cliente_del': fnClienteDel($db, $in); break; // as vendas antigas mantem o nome do cliente
     case 'venda': // registra venda/consignacao/pedido/brinde e da baixa no estoque (qtd - saidas)
         requirePerm($db, 'pedidos', !empty($in['id']) ? 'editar' : 'criar');
         error_log('VENDA DEBUG: id='.($in['id'] ?? 'nova').' t='.($in['t'] ?? '').' it='.json_encode($in['it'] ?? []));
@@ -844,17 +870,7 @@ try {
             error_log('VENDA DEBUG: ERROR '.$e->getMessage());
             out(['erro' => 'Erro ao gravar venda: ' . $e->getMessage()], 500);
         }
-    case 'ajuste': // ajuste de estoque de um lote: data, quantidade (+/-) e motivo obrigatorios
-        requirePerm($db, 'estoque', 'criar');
-        $pid = (int) ($in['pid'] ?? 0); $q = (int) ($in['q'] ?? 0); $dt = dataOk($in['dt'] ?? ''); $m = s($in['m'] ?? '', 255);
-        if ($pid <= 0 || $q === 0 || abs($q) > 1000000 || !$dt) out(['erro' => 'Informe a data e uma quantidade diferente de zero.'], 422);
-        motivoObrigatorio($m, 'do ajuste');
-        $db->beginTransaction();
-        $info = loteInfo($db, $pid);
-        if (!$info) { $db->rollBack(); out(['erro' => 'Lote não encontrado.'], 422); }
-        if ($info['disp'] + $q < 0) { $db->rollBack(); out(['erro' => 'A saída é maior que o saldo do lote (disponível: ' . max(0, $info['disp']) . ').'], 409); }
-        estoqueAjuste($db, $pid, $q, $m, $dt);
-        $db->commit(); out(['ok' => 1]);
+    case 'ajuste': fnAjuste($db, $in); break; // ajuste de estoque de um lote: data, quantidade (+/-) e motivo obrigatorios
     case 'montar': // montagem de produto composto: baixa componentes, adiciona estoque do composto
         requirePerm($db, 'producao', 'criar');
         $pid = (int) ($in['pid'] ?? 0); $q = (int) n($in['q'] ?? 0, 1000000);
@@ -1049,7 +1065,7 @@ try {
         foreach (($in['prod'] ?? []) as $p) {
             if (!isset($in['cli']) && !empty($p['cl'])) getCliId($db, $p['cl']); // backup antigo: cliente vira cadastro
             $cod = s($p['cod'] ?? '', 12); if ($cod === '') $cod = nextCode($db);
-            $st->execute([...prodVals($p), $cod]); $map[(int) ($p['id'] ?? 0)] = (int) $db->lastInsertId();
+            $st->execute([...prodValsCols(prodVals($p)), $cod]); $map[(int) ($p['id'] ?? 0)] = (int) $db->lastInsertId();
         }
         if (isset($in['aj']) && is_array($in['aj'])) {
             foreach ($in['aj'] as $a) { $pid = $map[(int) ($a['pid'] ?? 0)] ?? 0; $dt = dataOk($a['dt'] ?? ''); $q = (int) ($a['q'] ?? 0);
@@ -1457,52 +1473,11 @@ try {
         }
         if ($op === 'atualizar_venda_cliente') {
             // Chamado pela pagina externa do cliente: valida apenas o token, nao exige sessao de admin.
-            $token = s($in['token'] ?? '', 64);
-            $itens = $in['itens'] ?? [];
-            if ($token === '') out(['erro' => 'Token invalido.'], 401);
-            if (!is_array($itens) || count($itens) === 0) out(['erro' => 'Informe ao menos um item.'], 422);
-            $st = $db->prepare('SELECT id, numero FROM consignados WHERE token=? AND status="ativo"'); $st->execute([$token]);
-            $c = $st->fetch();
-            if (!$c) out(['erro' => 'Consignado não encontrado ou inativo.'], 404);
-            $consId = (int) $c['id'];
-            $db->beginTransaction();
-            $totalValor = 0.0; $totalQtd = 0; $confirmouAlgo = false;
-            $stVer = $db->prepare('SELECT id, produto_id, qtd_entregue, qtd_vendida, preco_unit FROM consignado_itens WHERE id=? AND consignado_id=? FOR UPDATE');
-            $stIns = $db->prepare('INSERT INTO consignado_vendas (consignado_id, consignado_item_id, qtd_vendida, valor, data_hora, ip) VALUES (?,?,?,?,CURRENT_TIMESTAMP,?)');
-            $stUpd = $db->prepare('UPDATE consignado_itens SET qtd_vendida=qtd_vendida+? WHERE id=? AND consignado_id=?');
-            $ip = $_SERVER['REMOTE_ADDR'] ?? '';
-            foreach ($itens as $it) {
-                $itemId = (int) ($it['id'] ?? 0);
-                $q = (int) n($it['q'] ?? 0, 1000000);
-                if (!$itemId || $q <= 0) continue;
-                $stVer->execute([$itemId, $consId]); $row = $stVer->fetch();
-                if (!$row) continue;
-                $qtdEntregue = (int) $row['qtd_entregue']; $qtdVendida = (int) $row['qtd_vendida'];
-                $qtdRestante = $qtdEntregue - $qtdVendida;
-                if ($q > $qtdRestante) { $db->rollBack(); out(['erro' => 'Quantidade excede o disponível para o item #' . $itemId . ' (restante: ' . $qtdRestante . ').'], 409); }
-                $pu = (float) $row['preco_unit'];
-                $stIns->execute([$consId, $itemId, $q, (float) $q * $pu, $ip]);
-                $stUpd->execute([$q, $itemId, $consId]);
-                // Baixa no estoque fisico do produto (venda do consignado vira saida de estoque)
-                if ($row['produto_id'] !== null && $row['produto_id'] !== '') {
-                    estoqueAjuste($db, (int) $row['produto_id'], -$q, 'Venda consignado ' . $c['numero']);
-                }
-                $totalValor += (float) $q * $pu;
-                $totalQtd += $q;
-                $confirmouAlgo = true;
-            }
-            if (!$confirmouAlgo) { $db->rollBack(); out(['erro' => 'Nenhum item válido para venda.'], 422); }
-            $db->prepare('UPDATE consignados SET valor_vendido = valor_vendido + ? WHERE id=?')->execute([$totalValor, $consId]);
-            $db->prepare('INSERT INTO consignado_notificacoes (consignado_id, tipo, lida) VALUES (?, \'nova_venda\', 0)')->execute([$consId]);
-            // Se todos os itens foram totalmente vendidos, marca como concluido
-            $stCheck = $db->prepare('SELECT COUNT(*) AS pend FROM consignado_itens WHERE consignado_id=? AND qtd_vendida < qtd_entregue');
-            $stCheck->execute([$consId]);
-            if ((int) $stCheck->fetchColumn() === 0) {
-                $db->prepare('UPDATE consignados SET status=\'concluido\' WHERE id=?')->execute([$consId]);
-            }
-            $db->commit();
-            registrarLog($db, null, 'consignado_venda_cliente', 'Cliente confirmou venda no consignado ' . $c['numero']);
-            out(['ok' => 1, 'valor_total_vendido' => $totalValor, 'qtd_total_vendida' => $totalQtd]);
+            // Regra unica em consignado_core.php (consignadoVenderCliente).
+            $GLOBALS['CONS_CORE_LOG'] = function($numero) use ($db) { registrarLog($db, null, 'consignado_venda_cliente', 'Cliente confirmou venda no consignado ' . $numero); };
+            $r = consignadoVenderCliente($db, $in['token'] ?? '', $in['itens'] ?? [], $_SERVER['REMOTE_ADDR'] ?? '');
+            if (!$r['ok']) out(['erro' => $r['erro']], $r['status'] ?? 422);
+            out(['ok' => 1, 'valor_total_vendido' => $r['valor'], 'qtd_total_vendida' => $r['qtd']]);
         }
         if ($op === 'notificacoes') {
             requirePerm($db, 'consignados', 'ver');
