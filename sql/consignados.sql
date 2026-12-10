@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS consignado_itens (
   produto_nome VARCHAR(150) NOT NULL DEFAULT '',
   qtd_entregue INT UNSIGNED NOT NULL DEFAULT 0,
   qtd_vendida INT UNSIGNED NOT NULL DEFAULT 0,
+  qtd_devolvida INT UNSIGNED NOT NULL DEFAULT 0,
   preco_unit DECIMAL(10,2) NOT NULL DEFAULT 0,
   subtotal DECIMAL(10,2) NOT NULL DEFAULT 0,
   KEY idx_ci_consignado (consignado_id),
