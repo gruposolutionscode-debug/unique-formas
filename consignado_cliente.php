@@ -47,11 +47,23 @@ try {
                 $erro = 'Consignado não encontrado.';
             }
         } else {
-            $st = $db->prepare('SELECT id, produto_nome, qtd_entregue, qtd_vendida, qtd_devolvida, preco_unit, subtotal FROM consignado_itens WHERE consignado_id=? ORDER BY id');
+            $st = $db->prepare('SELECT ci.id, ci.produto_nome, ci.qtd_entregue, ci.qtd_vendida, ci.qtd_devolvida, ci.preco_unit, ci.subtotal,
+               (SELECT pa.id FROM produto_arquivos pa WHERE pa.produto_id = ci.produto_id AND pa.tipo=\'imagem\' ORDER BY pa.id DESC LIMIT 1) as imagem_id
+            FROM consignado_itens ci WHERE ci.consignado_id=? ORDER BY ci.id');
             $st->execute([(int) $c['id']]);
             $itens = [];
             foreach ($st->fetchAll() as $r) {
-                $itens[] = ['id' => (int) $r['id'], 'produto_nome' => $r['produto_nome'], 'qtd_entregue' => (int) $r['qtd_entregue'], 'qtd_vendida' => (int) $r['qtd_vendida'], 'qtd_devolvida' => (int) ($r['qtd_devolvida'] ?? 0), 'preco_unit' => (float) $r['preco_unit'], 'subtotal' => (float) $r['subtotal'], 'qtd_restante' => (int) $r['qtd_entregue'] - (int) $r['qtd_vendida'] - (int) ($r['qtd_devolvida'] ?? 0)];
+                $itens[] = [
+                    'id' => (int) $r['id'],
+                    'produto_nome' => $r['produto_nome'],
+                    'qtd_entregue' => (int) $r['qtd_entregue'],
+                    'qtd_vendida' => (int) $r['qtd_vendida'],
+                    'qtd_devolvida' => (int) ($r['qtd_devolvida'] ?? 0),
+                    'preco_unit' => (float) $r['preco_unit'],
+                    'subtotal' => (float) $r['subtotal'],
+                    'qtd_restante' => (int) $r['qtd_entregue'] - (int) $r['qtd_vendida'] - (int) ($r['qtd_devolvida'] ?? 0),
+                    'imagem_id' => $r['imagem_id'] ? (int) $r['imagem_id'] : null,
+                ];
             }
             $consignado = ['id' => (int) $c['id'], 'numero' => $c['numero'], 'cliente_nome' => $c['cliente_nome'], 'valor_total' => (float) $c['valor_total'], 'valor_vendido' => (float) $c['valor_vendido'], 'data_criacao' => substr((string) $c['data_criacao'], 0, 16), 'token' => $token, 'itens' => $itens];
         }
@@ -77,6 +89,8 @@ try {
     --border:#e0e0e0;
     --radius:12px;
     --shadow:0 4px 20px rgba(0,0,0,0.08);
+    --success:#1b5e20;
+    --danger:#b71c1c;
   }
   *{box-sizing:border-box}
   html{-webkit-text-size-adjust:100%}
@@ -86,21 +100,9 @@ try {
   .sub{font-size:14px;color:var(--muted);margin:0 0 16px}
   .info{font-size:14px;margin:0 0 16px;padding:12px 16px;background:#fff8e1;border-radius:10px;border-left:4px solid var(--brand);color:#5a3a00}
   .info b{color:#e65100}
-  .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 0 20px}
-  table.cons-table{width:100%;border-collapse:collapse;font-size:14px;margin:0;border:1px solid var(--border);border-radius:10px;overflow:hidden}
-  table.cons-table th,table.cons-table td{border:1px solid var(--border);padding:12px 14px;text-align:left;vertical-align:middle}
-  table.cons-table th{background:#f8f9fa;color:var(--muted);font-weight:700;text-align:center;white-space:nowrap;font-size:12px;text-transform:uppercase;letter-spacing:0.5px}
-  table.cons-table td.c{text-align:center}
-  table.cons-table td.n{text-align:right}
-  input.qty{width:90px;padding:8px 10px;font-size:15px;border:1px solid var(--border);border-radius:8px;text-align:center;background:#fff;color:var(--ink)}
-  input.qty:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px rgba(245,124,0,0.15)}
-  .btn{background:var(--brand);color:#fff;border:none;border-radius:10px;padding:14px 22px;font-size:16px;font-weight:700;cursor:pointer;width:100%;margin-top:8px;box-shadow:0 2px 8px rgba(245,124,0,0.3);transition:transform .1s,background .2s,box-shadow .2s}
-  .btn:hover{background:var(--brand-hover);transform:translateY(-1px);box-shadow:0 4px 12px rgba(245,124,0,0.4)}
-  .btn:active{transform:translateY(0)}
-  .btn:disabled{opacity:.7;cursor:not-allowed;transform:none;box-shadow:none}
   .msg{font-size:14px;margin:12px 0;padding:12px 16px;border-radius:10px;font-weight:600}
-  .msg.erro{background:#ffebee;color:#b71c1c;border:1px solid #ffcdd2}
-  .msg.ok{background:#e8f5e9;color:#1b5e20;border:1px solid #c8e6c9}
+  .msg.erro{background:#ffebee;color:var(--danger);border:1px solid #ffcdd2}
+  .msg.ok{background:#e8f5e9;color:var(--success);border:1px solid #c8e6c9}
   .totals{margin-top:20px;padding-top:16px;border-top:1px solid var(--border)}
   .total{font-size:15px;display:flex;justify-content:space-between;margin:8px 0;color:#333}
   .total .label{color:var(--muted);font-weight:500}
@@ -108,32 +110,207 @@ try {
   a.link{color:var(--brand);text-decoration:none;font-size:14px;font-weight:600}
   a.link:hover{text-decoration:underline}
   .hint{font-size:13px;color:var(--muted);margin-top:10px}
-  /* ====== Mobile: totalmente responsivo ====== */
+
+  /* ====== Produto card (redesign) ====== */
+  .prod-card{
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    padding:10px 12px;
+    margin:0 0 10px 0;
+    box-shadow:0 2px 8px rgba(0,0,0,0.04);
+  }
+  .prod-id{
+    font-size:11.5px;
+    color:var(--muted);
+    margin-left:6px;
+  }
+  .prod-info{
+    display:flex;
+    flex-wrap:nowrap;
+    gap:12px;
+    margin:0 0 6px 0;
+    padding:0 0 6px 0;
+    border-bottom:1px solid #f2f2f2;
+  }
+  .prod-col{
+    flex:1;
+    min-width:0;
+    display:flex;
+    flex-direction:column;
+    gap:2px;
+  }
+  .prod-col label{
+    font-size:10px;
+    color:var(--muted);
+    text-transform:uppercase;
+    letter-spacing:0.3px;
+    font-weight:700;
+  }
+  .prod-col .val{
+    font-size:13px;
+    font-weight:700;
+    color:var(--ink);
+  }
+  .prod-col .val.restante{
+    color:var(--success);
+  }
+  .prod-col .val.restante.negativo{
+    color:var(--danger);
+  }
+  .prod-col .val.valor{
+    color:var(--brand);
+  }
+  .prod-qty{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    margin-top:4px;
+  }
+  .prod-qty label{
+    font-size:11px;
+    color:var(--muted);
+    text-transform:uppercase;
+    letter-spacing:0.4px;
+    font-weight:700;
+    margin-bottom:0;
+  }
+  input.qty{
+    width:60px;
+    padding:8px 8px;
+    font-size:14px;
+    border:1px solid var(--border);
+    border-radius:8px;
+    text-align:center;
+    background:#fff;
+    color:var(--ink);
+    min-height:36px;
+  }
+  input.qty:focus{
+    outline:none;
+    border-color:var(--brand);
+    box-shadow:0 0 0 3px rgba(245,124,0,0.15);
+  }
+  .btn-qty{
+    width:36px;
+    height:36px;
+    border:none;
+    border-radius:10px;
+    background:var(--brand);
+    color:#fff;
+    font-size:16px;
+    font-weight:700;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    line-height:1;
+    min-height:36px;
+    min-width:36px;
+    transition:background .2s;
+  }
+  .btn-qty:hover{
+    background:var(--brand-hover);
+  }
+  .btn-qty:active{
+    transform:translateY(1px);
+  }
+  /* Produto card com imagem 1:1 */
+  .prod-header{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    margin-bottom:6px;
+  }
+  .prod-img{
+    width:36px;
+    height:36px;
+    object-fit:cover;
+    border-radius:6px;
+    border:1px solid var(--border);
+    flex:none;
+  }
+  .prod-name{
+    font-size:15px;
+    font-weight:700;
+    color:var(--ink);
+    margin:0;
+    word-break:break-word;
+  }
+  .prod-id{
+    font-size:11.5px;
+    color:var(--muted);
+    margin-left:6px;
+  }
+  .btn{
+    background:var(--brand);
+    color:#fff;
+    border:none;
+    border-radius:10px;
+    padding:16px 22px;
+    font-size:16px;
+    font-weight:700;
+    cursor:pointer;
+    width:100%;
+    margin-top:8px;
+    box-shadow:0 2px 8px rgba(245,124,0,0.3);
+    transition:transform .1s,background .2s,box-shadow .2s;
+    display:block;
+    text-align:center;
+    text-decoration:none;
+  }
+  .btn:hover{
+    background:var(--brand-hover);
+    transform:translateY(-1px);
+    box-shadow:0 4px 12px rgba(245,124,0,0.4);
+  }
+  .btn:active{
+    transform:translateY(0);
+  }
+  .btn:disabled{
+    opacity:.7;
+    cursor:not-allowed;
+    transform:none;
+    box-shadow:none;
+  }
+
+  /* ====== Mobile-first breakpoints ====== */
   @media (max-width: 760px){
-    .card{margin:10px;padding:18px;border-radius:16px}
+    .card{margin:10px;padding:14px;border-radius:16px}
     h1{font-size:20px}
     .sub{font-size:13.5px;margin:0 0 14px}
     .info{font-size:13px;padding:10px 14px;margin:0 0 14px}
-    table.cons-table{font-size:13px;margin:0 0 16px;border:0}
-    table.cons-table thead{display:none}
-    table.cons-table tr{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:10px;margin-bottom:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.06)}
-    table.cons-table td{display:flex;justify-content:space-between;align-items:center;border:0;border-bottom:1px solid #f2f2f2;padding:10px 14px;white-space:normal;text-align:left;font-size:13px}
-    table.cons-table td:last-child{border-bottom:0}
-    table.cons-table td::before{content:attr(data-l);font-size:11.5px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:0.4px;flex:0 0 38%;text-align:left}
-    table.cons-table td.c{text-align:left}
-    input.qty{width:100%;max-width:140px;padding:10px 12px;font-size:16px;min-height:48px}
-    .btn{padding:16px 24px;font-size:17px;min-height:52px;margin-top:6px}
-    .totals{margin-top:18px}
-    .total{font-size:14px;margin:7px 0}
+    .prod-card{padding:10px 12px;margin:0 0 10px 0}
+    .prod-name{font-size:14.5px;margin:0 0 8px 0}
+    .prod-info{gap:10px;margin:0 0 6px 0;padding:0 0 6px 0}
+    .prod-col{min-width:0}
+    .prod-col .val{font-size:12.5px}
+    input.qty{width:100%;max-width:120px;padding:8px 10px;font-size:15px;min-height:40px}
+    .btn-qty{width:38px;height:38px;font-size:17px}
+    .btn{padding:14px 20px;font-size:16px;min-height:48px;margin-top:6px}
+    .totals{margin-top:16px}
+    .total{font-size:14px;margin:6px 0}
     .hint{font-size:12.5px}
     a.link{font-size:13.5px}
   }
   @media (max-width: 480px){
-    .card{margin:8px;padding:16px}
+    .card{margin:8px;padding:12px}
     h1{font-size:18px}
     .info{font-size:12.5px;padding:9px 12px}
+    .prod-card{padding:10px 12px}
+    .prod-name{font-size:14px}
+    .prod-col{min-width:0}
+    .prod-col .val{font-size:12px}
     input.qty{max-width:120px}
+    .btn-qty{width:36px;height:36px;font-size:16px}
     .total{font-size:13px}
+    .total{font-size:13px}
+  }
+  @media (min-width: 761px){
+    .prod-info{gap:16px}
+    .prod-col{min-width:140px}
+    .prod-col .val{font-size:15px}
+    input.qty{width:90px;padding:10px;font-size:15px}
   }
 </style>
 </head>
@@ -164,22 +341,27 @@ try {
   <form id="formVenda" method="post">
   <input type="hidden" name="acao" value="vender">
   <input type="hidden" name="token" value="<?= htmlspecialchars($consignado['token']) ?>">
-  <div class="table-wrap">
-  <table class="cons-table">
-  <thead><tr><th data-l="Produto">Produto</th><th class="c" data-l="Entregue">Entregue</th><th class="c" data-l="Vendido">Vendido</th><th class="c" data-l="Restante">Restante</th><th class="c" data-l="Qtd vendidas">Qtd vendidas</th></tr></thead>
-  <tbody>
   <?php foreach ($consignado['itens'] ?? [] as $it): ?>
-  <tr>
-    <td data-l="Produto"><?= htmlspecialchars($it['produto_nome']) ?><?= $it['id'] ? ' <small style="color:#888">(#'.htmlspecialchars($it['id']).')</small>' : '' ?></td>
-    <td class="c" data-l="Entregue"><?= (int) $it['qtd_entregue'] ?></td>
-    <td class="c" data-l="Vendido"><?= (int) $it['qtd_vendida'] ?></td>
-    <td class="c" data-l="Restante"><b style="color:<?= (int) $it['qtd_restante'] <= 0 ? '#b71c1c' : '#1b5e20' ?>"><?= (int) $it['qtd_restante'] ?></b></td>
-    <td class="c" data-l="Qtd vendidas"><input type="number" class="qty" name="itens[<?= (int) $it['id'] ?>][qtd]" min="0" max="<?= (int) $it['qtd_restante'] ?>" value="0" data-id="<?= (int) $it['id'] ?>" data-max="<?= (int) $it['qtd_restante'] ?>"></td>
-  </tr>
-  <?php endforeach; ?>
-  </tbody>
-  </table>
+  <div class="prod-card">
+    <div class="prod-header">
+      <?php if ($it['imagem_id']): ?>
+        <img src="api.php?a=prod_arq&op=ver&id=<?= $it['imagem_id'] ?>&public=1" alt="<?= htmlspecialchars($it['produto_nome']) ?>" class="prod-img">
+      <?php endif ?>
+      <div class="prod-name"><?= htmlspecialchars($it['produto_nome']) ?><?= $it['id'] ? ' <small class="prod-id" style="color:#888">(#'.htmlspecialchars($it['id']).')</small>' : '' ?></div>
+    </div>
+    <div class="prod-info">
+      <div class="prod-col"><label>Qtd Vendido</label><span class="val"><?= (int) $it['qtd_vendida'] ?></span></div>
+      <div class="prod-col"><label>Estoque / Restante</label><span class="val restante<?= (int) $it['qtd_restante'] <= 0 ? ' negativo' : '' ?>"><?= (int) $it['qtd_restante'] ?></span></div>
+      <div class="prod-col"><label>Valor Unit.</label><span class="val valor">R$ <?= number_format((float) $it['preco_unit'], 2, ',', '.') ?></span></div>
+    </div>
+    <div class="prod-qty">
+      <label>Qtd</label>
+      <button type="button" class="btn-qty" onclick="adicionarQtd(<?= (int) $it['id'] ?>, -1)">−</button>
+      <input type="number" class="qty" name="itens[<?= (int) $it['id'] ?>][qtd]" min="0" max="<?= (int) $it['qtd_restante'] ?>" value="0" data-id="<?= (int) $it['id'] ?>" data-max="<?= (int) $it['qtd_restante'] ?>">
+      <button type="button" class="btn-qty" onclick="adicionarQtd(<?= (int) $it['id'] ?>, 1)">+</button>
+    </div>
   </div>
+  <?php endforeach; ?>
   <input type="hidden" name="token" value="<?= htmlspecialchars($consignado['token']) ?>">
   <button type="submit" class="btn" id="btnConfirmar">Confirmar venda</button>
   </form>
@@ -196,6 +378,15 @@ try {
 </div>
 <?php if ($consignado): ?>
 <script>
+function adicionarQtd(id, delta){
+  const inp = document.querySelector('input.qty[data-id="'+id+'"]');
+  if(!inp)return;
+  let v = Math.max(0, Math.floor(parseInt(inp.value) || 0)) + delta;
+  const max = parseInt(inp.dataset.max) || 0;
+  if(v > max) v = max;
+  if(v < 0) v = 0;
+  inp.value = v;
+}
 const form = document.getElementById('formVenda');
 form.addEventListener('submit', (ev) => {
   let temVenda = false;
