@@ -357,11 +357,18 @@ function n($v, $max = 99999999) { return max(0, min((float) $v, $max)); }
 function s($v, $len) { preg_match('/^.{0,' . (int) $len . '}/su', trim((string) $v), $m); return $m[0] ?? ''; } // sem depender de mbstring
 function prodVals($p) {
     $dt = (string) ($p['dt'] ?? '');
-    return [preg_match('/^\d{4}-\d{2}-\d{2}$/', $dt) ? $dt : null, up(s($p['n'] ?? '', 150)), s($p['f'] ?? '', 60),
-            (int) n($p['q'] ?? 1, 1000000), n($p['g'] ?? 0), n($p['h'] ?? 0, 999999), n($p['o'] ?? 0), n($p['v'] ?? 0), s($p['obs'] ?? '', 255),
-            s($p['tipo'] ?? 'simples', 12), n($p['ca'] ?? 0), s($p['tb'] ?? 'kit_virtual', 20)];
+    // Associativo nomeado (sem indices magicos): chaves = colunas de COLS
+    return ['data_impressao' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $dt) ? $dt : null,
+            'nome' => up(s($p['n'] ?? '', 150)), 'filamento' => s($p['f'] ?? '', 60),
+            'qtd' => (int) n($p['q'] ?? 1, 1000000), 'gramas' => n($p['g'] ?? 0), 'horas' => n($p['h'] ?? 0, 999999),
+            'outros' => n($p['o'] ?? 0), 'preco' => n($p['v'] ?? 0), 'obs' => s($p['obs'] ?? '', 255),
+            'tipo' => s($p['tipo'] ?? 'simples', 12), 'custo_adicional' => n($p['ca'] ?? 0), 'tipo_baixa' => s($p['tb'] ?? 'kit_virtual', 20)];
 }
 const COLS = 'data_impressao=?, nome=?, filamento=?, qtd=?, gramas=?, horas=?, outros=?, preco=?, obs=?, tipo=?, custo_adicional=?, tipo_baixa=?';
+// Lista posicional na ordem exata de COLS (ponto unico de conversao)
+function prodValsCols($v) {
+    return [$v['data_impressao'], $v['nome'], $v['filamento'], $v['qtd'], $v['gramas'], $v['horas'], $v['outros'], $v['preco'], $v['obs'], $v['tipo'], $v['custo_adicional'], $v['tipo_baixa']];
+}
 // Anexos de produto (modelos 3MF/STL e imagem): diretorio fora do acesso web direto
 function prodArqDir() { $d = __DIR__ . '/uploads'; if (!is_dir($d)) @mkdir($d, 0775, true); return $d; }
 function iniBytes($k) { $v = strtolower(trim((string) ini_get($k))); if ($v === '') return PHP_INT_MAX; $n = (int) $v; if (strpos($v, 'g') !== false) $n *= 1073741824; elseif (strpos($v, 'm') !== false) $n *= 1048576; elseif (strpos($v, 'k') !== false) $n *= 1024; return $n; }
@@ -600,16 +607,16 @@ try {
                 $coresLim[] = ['cor' => strtolower($hex), 'nome_cor' => s($ci['nome_cor'] ?? '', 60), 'gramas' => n($ci['gramas'] ?? 0, 100000)];
             }
             $somaCores = 0.0; foreach ($coresLim as $cl) $somaCores += (float) $cl['gramas'];
-            if ($somaCores > 0) $v[4] = $somaCores; // indice 4 = gramas em prodVals()/COLS
+            if ($somaCores > 0) $v['gramas'] = $somaCores;
         }
         $db->beginTransaction();
         if ($id > 0) {
             $st = $db->prepare('SELECT codigo, nome FROM produtos WHERE id=? FOR UPDATE'); $st->execute([$id]); $old = $st->fetch();
-            $db->prepare('UPDATE produtos SET ' . COLS . ' WHERE id=?')->execute([...$v, $id]);
-            if ($old && $old['codigo'] !== '' && $old['nome'] !== $v[1]) // renomear vale para todos os lotes do mesmo codigo
-                $db->prepare('UPDATE produtos SET nome=? WHERE codigo=? AND id<>?')->execute([$v[1], $old['codigo'], $id]);
+            $db->prepare('UPDATE produtos SET ' . COLS . ' WHERE id=?')->execute([...prodValsCols($v), $id]);
+            if ($old && $old['codigo'] !== '' && $old['nome'] !== $v['nome']) // renomear vale para todos os lotes do mesmo codigo
+                $db->prepare('UPDATE produtos SET nome=? WHERE codigo=? AND id<>?')->execute([$v['nome'], $old['codigo'], $id]);
             $db->prepare('DELETE FROM produto_componentes WHERE produto_pai=?')->execute([$old['codigo'] ?? '']);
-            if ($v[9] === 'composto') {
+            if ($v['tipo'] === 'composto') {
                 $stc = $db->prepare('INSERT INTO produto_componentes (produto_pai, produto_componente, quantidade) VALUES (?,?,?)');
                 foreach ($comp as $c) {
                     $cc = s($c['cod'] ?? '', 12); $cq = (int) n($c['q'] ?? 1, 1000000);
@@ -627,16 +634,16 @@ try {
         $reusoCod = false;
         if ($cod !== '') { // novo lote de um produto ja cadastrado: mantem codigo e nome
             $st = $db->prepare('SELECT nome FROM produtos WHERE codigo=? LIMIT 1'); $st->execute([$cod]); $r0 = $st->fetch();
-            if ($r0) { $v[1] = $r0['nome']; $reusoCod = true; } else $cod = '';
+            if ($r0) { $v['nome'] = $r0['nome']; $reusoCod = true; } else $cod = '';
         }
         if ($cod === '') $cod = nextCode($db);
-        $db->prepare('INSERT INTO produtos SET ' . COLS . ', codigo=?')->execute([...$v, $cod]);
+        $db->prepare('INSERT INTO produtos SET ' . COLS . ', codigo=?')->execute([...prodValsCols($v), $cod]);
         $nid = (int) $db->lastInsertId();
         if (is_array($coresIn)) {
             $stcor = $db->prepare('INSERT INTO produto_cores (produto_id, ordem, cor, nome_cor, gramas) VALUES (?,?,?,?,?)');
             foreach ($coresLim as $k => $cl) $stcor->execute([$nid, $k + 1, $cl['cor'], $cl['nome_cor'], $cl['gramas']]);
         }
-        if ($v[9] === 'composto') {
+        if ($v['tipo'] === 'composto') {
             if ($reusoCod) $db->prepare('DELETE FROM produto_componentes WHERE produto_pai=?')->execute([$cod]); // nao duplicar componentes do lote anterior
             $stc = $db->prepare('INSERT INTO produto_componentes (produto_pai, produto_componente, quantidade) VALUES (?,?,?)');
             foreach ($comp as $c) {
@@ -1049,7 +1056,7 @@ try {
         foreach (($in['prod'] ?? []) as $p) {
             if (!isset($in['cli']) && !empty($p['cl'])) getCliId($db, $p['cl']); // backup antigo: cliente vira cadastro
             $cod = s($p['cod'] ?? '', 12); if ($cod === '') $cod = nextCode($db);
-            $st->execute([...prodVals($p), $cod]); $map[(int) ($p['id'] ?? 0)] = (int) $db->lastInsertId();
+            $st->execute([...prodValsCols(prodVals($p)), $cod]); $map[(int) ($p['id'] ?? 0)] = (int) $db->lastInsertId();
         }
         if (isset($in['aj']) && is_array($in['aj'])) {
             foreach ($in['aj'] as $a) { $pid = $map[(int) ($a['pid'] ?? 0)] ?? 0; $dt = dataOk($a['dt'] ?? ''); $q = (int) ($a['q'] ?? 0);
