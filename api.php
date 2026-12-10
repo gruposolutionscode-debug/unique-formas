@@ -423,11 +423,16 @@ function prodArqServirPublico($db, $id, $inline) {
     if (!$a) out(['erro' => 'Imagem não encontrada.'], 404);
     $path = prodArqDir() . '/' . basename($a['caminho']);
     if (!is_file($path)) out(['erro' => 'Imagem não encontrada no servidor.'], 404);
-    $nome = str_replace('"', '', $a['nome_original']);
+    $nome = str_replace(['"', '\\'], '', $a['nome_original']);
     header('X-Content-Type-Options: nosniff');
-    header('Content-Length: ' . filesize($path));
     header('Content-Type: ' . $a['mime']);
-    header('Content-Disposition: inline; filename="' . $nome . '"');
+    header('Content-Length: ' . filesize($path));
+    header('Cache-Control: public, max-age=3600');
+    header('Accept-Ranges: bytes');
+    header('Access-Control-Allow-Origin: *');
+    if ($inline) {
+        header('Content-Disposition: inline; filename="' . $nome . '"');
+    }
     readfile($path); exit;
 }
 function saveCfg($db, $c) {
