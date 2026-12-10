@@ -41,7 +41,7 @@ No cadastro de produto — alterações pendentes de publicacao:
 - Campo Filamento exibe placeholder "Selecione o filamento... (IMPRESSÃO COR ÚNICA)"
 - Botao '+ Adicionar cor' nasce DESTRAVADO no modo novo; trava so se selecionar um filamento
 - Se adicionar uma cor, o campo Filamento fica desabilitado (busca bloqueada)
-- Se o usuario apagar o campo Filamento, o botao '+ Adicionar cor' reativa automaticamente (oninput limpa PF.d.f e chama atualizaEstadoExclusivo())
+- Se o usuario apagar o campo Filamento (incluindo backspace), o botao '+ Adicionar cor' reativa automaticamente (oninput limpa PF.d.f, atualiza o input e chama atualizaEstadoExclusivo(), que le o valor direto do input)
 - Exclusão mútua entre filamento e cores via funcao atualizaEstadoExclusivo()
 - Modal de ficha técnica: abre sobreposto e centralizado no topo, clique no nome do produto na lista abre a ficha, botao "Fechar" fixo no rodapé, tecla ESC fecha qualquer modal
 
