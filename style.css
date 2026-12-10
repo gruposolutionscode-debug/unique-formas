@@ -706,6 +706,7 @@ table.rt tr:focus-within td select {
 .okb {
   border-left: 5px solid var(--success);
   background: #e8f5e9;
+  color: #1b5e20;
   display: flex;
   justify-content: space-between;
   align-items: center;
