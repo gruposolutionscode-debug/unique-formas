@@ -1121,7 +1121,7 @@ function openCL(mode,i,tc){
   }
   const isPJ=CL.tc==='pj';
   const m=document.getElementById('cmodal');
-  m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true"><button type="button" class="pfbox-x" id="ccx" title="Fechar">✕</button><h2 style="margin:0 0 12px;display:flex;align-items:center;gap:8px"><span style="color:var(--accent)">👤</span> ${mode==='edit'?'Editar cliente':'Novo cliente'}</h2>
+  m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true"><button type="button" class="pfbox-x" id="ccx" title="Fechar" style="left:14px;right:auto;">✕</button><h2 style="margin:0 0 12px;display:flex;align-items:center;gap:8px"><span style="color:var(--accent)">👤</span> ${mode==='edit'?'Editar cliente':'Novo cliente'}</h2>
   <label style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><strong style="font-size:12px">Tipo de cliente</strong>
     <label style="margin-left:8px;cursor:pointer;font-size:13px"><input name="cl_tipo" type="radio" value="pf" ${CL.tc!=='pj'?'checked':''} onchange="clTipo(this.value)"> Pessoa Física</label>
     <label style="margin-left:14px;cursor:pointer;font-size:13px"><input name="cl_tipo" type="radio" value="pj" ${CL.tc==='pj'?'checked':''} onchange="clTipo(this.value)"> Pessoa Jurídica</label>
@@ -1159,9 +1159,8 @@ async function saveCL(){
   const get=(k)=>{const i=m.querySelector('input[data-cl="'+k+'"]');return i?i.value.trim():'';};
   const tipo=m.querySelector('input[name="cl_tipo"]:checked');CL.tc=tipo?tipo.value:'pf';
   CL.n=get('n');CL.cpf=apenasDigitos(get('cpf'));CL.cnpj=apenasDigitos(get('cnpj'));CL.rs=get('rs');CL.tel=apenasDigitos(get('tel'));CL.em=get('em');CL.end=get('end');
-  if(CL.tc==='pj'){if(CL.rs==='')return notify('A razão social é obrigatória para Pessoa Jurídica.');if(CL.cnpj==='')return notify('O CNPJ é obrigatório para Pessoa Jurídica.');CL.n=CL.rs;}
-  else {if(CL.cpf==='')return notify('O CPF é obrigatório para Pessoa Física.');if(CL.n==='')return notify('O nome do cliente é obrigatório.');}
   if(CL.n==='')return notify('O nome do cliente é obrigatório.');
+  if(CL.tc==='pj'){CL.n=CL.rs||CL.n;} // para PJ, o nome usado na lista é a razão social se preenchida
   try{
     await api('cliente',{id:CL.id,n:CL.n,tipo_cliente:CL.tc,cpf:CL.cpf,cnpj:CL.cnpj,razao_social:CL.rs,tel:CL.tel,em:CL.em,end:CL.end});
     closeCL();await carregar();notify(modeEdit?'Cliente alterado.':'Cliente cadastrado.','sucesso');
