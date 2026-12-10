@@ -345,7 +345,7 @@ function openPF(mode,i){
   <div class="pf-scroll">
   <div class="pfg">${f('n','Produto * (sempre em maiúsculas)',`maxlength="150" style="text-transform:uppercase${lock?';background:#eee':''}" ${lock?'readonly':''}`,'wide')}
   <div style="grid-column:1/-1;display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap"><div style="display:flex;align-items:center;gap:10px"><span style="display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:3px">Tipo do produto<span style="display:flex;align-items:center;gap:14px;height:34px"><span style="display:flex;align-items:center;gap:4px"><input name="pf_tipo" data-pf="tipo" type="radio" value="simples" ${d.tipo!=='composto'?'checked':''}> Simples</span><span style="display:flex;align-items:center;gap:4px"><input name="pf_tipo" data-pf="tipo" type="radio" value="composto" ${d.tipo==='composto'?'checked':''} ${lock?'disabled':''}> Composto</span></span></span></div><label style="margin-left:auto;font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:3px">Data de impressão<input data-pf="dt" type="date" value="${esc(d.dt||'')}" style="height:34px;box-sizing:border-box;padding:0 10px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text);font-size:13px"></label></div>
-  <label>Filamento<span class="sbar" style="display:block;margin:0"><input data-pff="f" id="pffil" value="${fselTxt}" placeholder="Selecione o filamento..." autocomplete="off" style="height:34px;box-sizing:border-box;width:100%!important"><div id="pffilres" class="sres"></div></span><input type="hidden" data-pf="f" value="${esc(d.f)}"></label>
+  <label>Filamento<span class="sbar" style="display:block;margin:0"><input data-pff="f" id="pffil" value="${fselTxt}" placeholder="Selecione o filamento... (IMPRESSÃO COR ÚNICA)" autocomplete="off" style="height:34px;box-sizing:border-box;width:100%!important"><div id="pffilres" class="sres"></div></span><input type="hidden" data-pf="f" value="${esc(d.f)}"></label>
   ${lock?'':`<div id="pfcomp" style="display:${d.tipo==='composto'?'block':'none'};margin:4px 0;padding:5px 7px;border:1px dashed #f57c00;border-radius:4px;background:#fff3e0"><div style="font-size:11px;color:#555;display:block;margin-bottom:2px">Componentes (selecione produtos já cadastrados)</div><div id="pfcomplist"></div><div class="fbar" style="margin-top:3px;gap:5px"><div class="fq" style="flex:1 1 200px;position:relative"><label style="font-size:11px">Componente<input data-pfc="n" type="search" placeholder="Buscar..." autocomplete="off" style="font-size:12px"></label><div id="pfcompres" class="sres"></div></div><label style="font-size:11px">Qtd<input data-pfc="q" type="number" min="1" step="1" value="1" style="width:60px;font-size:12px"></label><button class="b" id="pfaddcomp" style="padding:4px 9px;font-size:12px">+ Adicionar</button></div><div style="font-size:11px;color:#555;display:block;margin-top:4px">Custo adicional de montagem/acabamento (R$)<input data-pf="ca" type="number" step="any" min="0" value="${esc(d.ca||0)}" placeholder="0" style="width:90px;font-size:12px"></div><div style="font-size:11px;color:#555;display:block;margin-top:4px">Tipo de baixa ao vender<span style="font-weight:normal;margin-left:6px;display:flex;flex-direction:column;gap:6px"><span style="display:flex;align-items:center;gap:6px"><input name="pf_tb" data-pf="tb" type="radio" value="kit_virtual" ${d.tb!=='montagem'?'checked':''}> Kit virtual</span><span style="display:flex;align-items:center;gap:6px"><input name="pf_tb" data-pf="tb" type="radio" value="montagem" ${d.tb==='montagem'?'checked':''}> Com montagem</span></span></div></div>`}${f('q','Qtd por bandeja *','type="number" step="1" min="1"')}
   <div class="pf-sec" id="pfcoresec"><p class="pf-sec-tit">🎨 Cores de filamento utilizadas <span class="pf-badge">Até 4 cores</span></p><div class="pf-cores" id="pfcores"></div><div class="pf-cor-foot"><button class="g" type="button" id="pfaddcor" style="padding:6px 12px;font-size:12.5px">+ Adicionar cor</button><span class="pf-cor-total">Total de filamento: <b id="pfcortot">0 g</b></span></div></div>
   <div class="pf-num-row">${f('g','Gramas gastas (bandeja)',nx)}${f('h','Tempo (horas)',nx)}${f('o','Outros custos/un (R$)',nx)}${f('v','Preço de venda/un (R$)',nx)}</div>
@@ -357,17 +357,64 @@ function openPF(mode,i){
   <p class="pfprev" id="pfprev"></p><p id="pferr" style="color:#b71c1c;font-size:13px;min-height:18px;margin:0 0 8px"></p>
   </div>
   <div class="pf-foot"><button class="g" id="pfcancel" onclick="closePF();return false;">Cancelar</button><button class="b" id="pfsave">Salvar</button></div></div>`;
-  m.style.display='flex';updPF();setupPFComp();
+  m.style.display='flex';updPF();setupPFComp();atualizaEstadoExclusivo();
   const xBtn=document.getElementById('pfx');if(xBtn)xBtn.onclick=()=>closePF();
   const fi=m.querySelector(lock?'[data-pf=dt]':'[data-pf=n]');if(fi)fi.focus();
 }
 function buscaPFil(v){
   const el=document.getElementById('pffilres');if(!el)return;
   buscaSugerida(el,v,S.fil,f=>f.n+' '+(f.cn||''),f=>`<button class="sit" data-pffil="${esc(f.n)}"><span><b>${esc(f.n)}</b><small>${f.cn?esc(f.cn):'sem nome de cor'} · R$ ${f.p}/kg</small></span></button>`,'Nenhum filamento encontrado');
-  el.querySelectorAll('[data-pffil]').forEach(b=>{b.onclick=function(){const nm=this.dataset.pffil,f=S.fil.find(x=>x.n===nm);PF.d.f=nm;const hi=document.querySelector('[data-pf=f]');if(hi)hi.value=nm;const ti=document.getElementById('pffil');if(ti&&f)ti.value=f.n+(f.cn?' · '+f.cn:'');el.innerHTML='';updPF();};});
+  el.querySelectorAll('[data-pffil]').forEach(b=>{b.onclick=function(){const nm=this.dataset.pffil,f=S.fil.find(x=>x.n===nm);PF.d.f=nm;const hi=document.querySelector('[data-pf=f]');if(hi)hi.value=nm;const ti=document.getElementById('pffil');if(ti&&f)ti.value=f.n+(f.cn?' · '+f.cn:'');el.innerHTML='';updPF();atualizaEstadoExclusivo();};});
 }
 const PF_CORES_MAX=4;
 function pfCoresTotal(){return PF.cores.reduce((a,c)=>a+(NUM(c.gramas)||0),0);}
+function atualizaEstadoExclusivo(){
+  const temFilamento = !!(PF.d.f||'').trim();
+  const temCores = PF.cores.length > 0;
+  const inpFil = document.getElementById('pffil');
+  const btnAddCor = document.getElementById('pfaddcor');
+  const secCores = document.getElementById('pfcoresec');
+  // Se há filamento selecionado, desabilita adicionar/editar cores
+  if(btnAddCor){
+    if(temFilamento){
+      btnAddCor.disabled = true;
+      btnAddCor.style.opacity = '0.5';
+      btnAddCor.style.cursor = 'not-allowed';
+    } else {
+      btnAddCor.disabled = false;
+      btnAddCor.style.opacity = '';
+      btnAddCor.style.cursor = '';
+    }
+  }
+  // Se há cores adicionadas, desabilita o campo de filamento
+  if(inpFil){
+    if(temCores){
+      inpFil.disabled = true;
+      inpFil.style.opacity = '0.5';
+      inpFil.style.cursor = 'not-allowed';
+      inpFil.onfocus = null;
+    } else {
+      inpFil.disabled = false;
+      inpFil.style.opacity = '';
+      inpFil.style.cursor = '';
+    }
+  }
+  // Desabilita inputs de busca de cores se houver filamento
+  if(secCores && temFilamento){
+    secCores.querySelectorAll('input[data-pfcorbusca]').forEach(i=>{i.disabled = true; i.style.opacity = '0.5';});
+    secCores.querySelectorAll('input[data-pfcorg]').forEach(i=>{i.disabled = true; i.style.opacity = '0.5';});
+    secCores.querySelectorAll('[data-pfcordel]').forEach(b=>{b.disabled = true; b.style.opacity = '0.5';});
+    secCores.querySelectorAll('[data-pfcorpick]').forEach(i=>{i.disabled = true; i.style.opacity = '0.5';});
+    secCores.querySelectorAll('[data-pfcornome]').forEach(i=>{i.disabled = true; i.style.opacity = '0.5';});
+  } else if(secCores){
+    secCores.querySelectorAll('input[data-pfcorbusca]').forEach(i=>{i.disabled = false; i.style.opacity = '';});
+    secCores.querySelectorAll('input[data-pfcorg]').forEach(i=>{i.disabled = false; i.style.opacity = '';});
+    secCores.querySelectorAll('[data-pfcordel]').forEach(b=>{b.disabled = false; b.style.opacity = '';});
+    secCores.querySelectorAll('[data-pfcorpick]').forEach(i=>{i.disabled = false; i.style.opacity = '';});
+    secCores.querySelectorAll('[data-pfcornome]').forEach(i=>{i.disabled = false; i.style.opacity = '';});
+  }
+  atualizaEstadoExclusivo();
+}
 function buscaPFCor(k,v){
   const res=document.querySelector(`[data-pfcorres="${k}"]`);if(!res)return;
   const terms=norm(v).split(/\s+/).filter(Boolean);
