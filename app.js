@@ -331,7 +331,7 @@ const NUM=x=>parseFloat(String(x).replace(',','.'))||0;
 function openPF(mode,i){
   const b=mode=='new'?null:S.prod[i];if(mode!='new'&&!b)return;
   PF={mode,id:mode=='edit'?b.id:0,cod:b?b.cod:'',lot:mode=='edit'?lcode(b):'',comp:b&&b.tipo==='composto'?(b.comp||[]).map(c=>({cod:c.cod,q:c.q})):[],cores:mode=='edit'&&b.cores?b.cores.map(c=>({cor:c.cor,nome_cor:c.nome_cor,gramas:c.gramas})):[],anexos:mode=='edit'&&b.arquivos?b.arquivos.map(a=>({id:a.id,nome:a.nome_original,tamanho:a.tamanho})):[] ,imgPend:null,imgAtual:mode=='edit'&&b.imagem?{id:b.imagem.id,nome:b.imagem.nome_original}:null,d:{
-    n:b?b.n:'',dt:mode=='edit'?(b.dt||''):hoje(),f:b?b.f:((S.fil[0]||{}).n||''),q:b?b.q:1,
+    n:b?b.n:'',dt:mode=='edit'?(b.dt||''):hoje(),f:b?b.f:(mode=='new'?'':((S.fil[0]||{}).n||'')),q:b?b.q:1,
     g:b?b.g:'',h:b?b.h:'',o:b&&b.o?b.o:'',v:b?b.v:'',obs:mode=='edit'?(b.obs||''):'',
     tipo:b?b.tipo:'simples',ca:b&&b.ca?b.ca:0,tb:b?b.tb:'kit_virtual'}};
   const d=PF.d,lock=mode=='lot',tit={new:'Novo produto',lot:'Novo lote do produto',edit:'Alterar lote'}[mode];
