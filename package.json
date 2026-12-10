@@ -1,1 +1,0 @@
-{"name":"unique-formas","version":"1.0.0","private":true,"scripts":{"test":"playwright test","test:headed":"playwright test --headed"}}
