@@ -1512,6 +1512,7 @@ try {
             $stUpdCons = $db->prepare('UPDATE consignados SET valor_total=valor_total+? WHERE id=?');
             foreach ($itens as $it) {
                 $itemId = (int) ($it['id'] ?? 0);
+                $pid = (int) ($it['produto_id'] ?? 0);
                 $q = (int) n($it['qtd_entregue'] ?? 0, 1000000);
                 $pn = s($it['produto_nome'] ?? '', 150);
                 $pu = (float) n($it['preco_unit'] ?? 0);
@@ -1553,7 +1554,7 @@ try {
                     $info = loteInfo($db, $pid);
                     if (!$info) { $db->rollBack(); out(['erro' => 'Produto não encontrado.'], 404); }
                     if ($info['disp'] < $q) { $db->rollBack(); out(['erro' => 'Estoque insuficiente para ' . s($pn, 150) . ' (disponível: ' . max(0, $info['disp']) . ').'], 409); }
-                    $stIns->execute([$consId, $pid, $pn, $q, $pu, $q * $pu]);
+                    $stIns->execute([$consId, $pid, $pn, $pu, $q * $pu]);
                     $totalAdicionado += $q * $pu;
                     $totalQtdAdicionada += $q;
                     // Baixa estoque fisico
