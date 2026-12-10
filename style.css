@@ -798,9 +798,12 @@ table.rt tr:focus-within td select {
   width: 92vw;
   max-width: 640px;
   max-height: 90vh;
-  overflow-y: auto;
+  overflow: hidden;
   margin: 0;
   box-shadow: 0 12px 40px rgba(0,0,0,.25);
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
 }
 
 .pf-scroll {
