@@ -1,6 +1,7 @@
 <?php
 // API do sistema de custos. Responde sempre em JSON.
 require __DIR__ . '/config.php';
+require __DIR__ . '/consignado_core.php'; // regra unica de venda do consignado (compartilhada com a pagina do cliente)
 if (!defined('AUTH_MAX_ATTEMPTS')) define('AUTH_MAX_ATTEMPTS', 5);
 if (!defined('AUTH_LOCKOUT_MINUTES')) define('AUTH_LOCKOUT_MINUTES', 15);
 if (!defined('AUTH_SESSION_NAME')) define('AUTH_SESSION_NAME', 'uniqueformas_sessao');
@@ -1472,52 +1473,11 @@ try {
         }
         if ($op === 'atualizar_venda_cliente') {
             // Chamado pela pagina externa do cliente: valida apenas o token, nao exige sessao de admin.
-            $token = s($in['token'] ?? '', 64);
-            $itens = $in['itens'] ?? [];
-            if ($token === '') out(['erro' => 'Token invalido.'], 401);
-            if (!is_array($itens) || count($itens) === 0) out(['erro' => 'Informe ao menos um item.'], 422);
-            $st = $db->prepare('SELECT id, numero FROM consignados WHERE token=? AND status="ativo"'); $st->execute([$token]);
-            $c = $st->fetch();
-            if (!$c) out(['erro' => 'Consignado não encontrado ou inativo.'], 404);
-            $consId = (int) $c['id'];
-            $db->beginTransaction();
-            $totalValor = 0.0; $totalQtd = 0; $confirmouAlgo = false;
-            $stVer = $db->prepare('SELECT id, produto_id, qtd_entregue, qtd_vendida, preco_unit FROM consignado_itens WHERE id=? AND consignado_id=? FOR UPDATE');
-            $stIns = $db->prepare('INSERT INTO consignado_vendas (consignado_id, consignado_item_id, qtd_vendida, valor, data_hora, ip) VALUES (?,?,?,?,CURRENT_TIMESTAMP,?)');
-            $stUpd = $db->prepare('UPDATE consignado_itens SET qtd_vendida=qtd_vendida+? WHERE id=? AND consignado_id=?');
-            $ip = $_SERVER['REMOTE_ADDR'] ?? '';
-            foreach ($itens as $it) {
-                $itemId = (int) ($it['id'] ?? 0);
-                $q = (int) n($it['q'] ?? 0, 1000000);
-                if (!$itemId || $q <= 0) continue;
-                $stVer->execute([$itemId, $consId]); $row = $stVer->fetch();
-                if (!$row) continue;
-                $qtdEntregue = (int) $row['qtd_entregue']; $qtdVendida = (int) $row['qtd_vendida'];
-                $qtdRestante = $qtdEntregue - $qtdVendida;
-                if ($q > $qtdRestante) { $db->rollBack(); out(['erro' => 'Quantidade excede o disponível para o item #' . $itemId . ' (restante: ' . $qtdRestante . ').'], 409); }
-                $pu = (float) $row['preco_unit'];
-                $stIns->execute([$consId, $itemId, $q, (float) $q * $pu, $ip]);
-                $stUpd->execute([$q, $itemId, $consId]);
-                // Baixa no estoque fisico do produto (venda do consignado vira saida de estoque)
-                if ($row['produto_id'] !== null && $row['produto_id'] !== '') {
-                    estoqueAjuste($db, (int) $row['produto_id'], -$q, 'Venda consignado ' . $c['numero']);
-                }
-                $totalValor += (float) $q * $pu;
-                $totalQtd += $q;
-                $confirmouAlgo = true;
-            }
-            if (!$confirmouAlgo) { $db->rollBack(); out(['erro' => 'Nenhum item válido para venda.'], 422); }
-            $db->prepare('UPDATE consignados SET valor_vendido = valor_vendido + ? WHERE id=?')->execute([$totalValor, $consId]);
-            $db->prepare('INSERT INTO consignado_notificacoes (consignado_id, tipo, lida) VALUES (?, \'nova_venda\', 0)')->execute([$consId]);
-            // Se todos os itens foram totalmente vendidos, marca como concluido
-            $stCheck = $db->prepare('SELECT COUNT(*) AS pend FROM consignado_itens WHERE consignado_id=? AND qtd_vendida < qtd_entregue');
-            $stCheck->execute([$consId]);
-            if ((int) $stCheck->fetchColumn() === 0) {
-                $db->prepare('UPDATE consignados SET status=\'concluido\' WHERE id=?')->execute([$consId]);
-            }
-            $db->commit();
-            registrarLog($db, null, 'consignado_venda_cliente', 'Cliente confirmou venda no consignado ' . $c['numero']);
-            out(['ok' => 1, 'valor_total_vendido' => $totalValor, 'qtd_total_vendida' => $totalQtd]);
+            // Regra unica em consignado_core.php (consignadoVenderCliente).
+            $GLOBALS['CONS_CORE_LOG'] = function($numero) use ($db) { registrarLog($db, null, 'consignado_venda_cliente', 'Cliente confirmou venda no consignado ' . $numero); };
+            $r = consignadoVenderCliente($db, $in['token'] ?? '', $in['itens'] ?? [], $_SERVER['REMOTE_ADDR'] ?? '');
+            if (!$r['ok']) out(['erro' => $r['erro']], $r['status'] ?? 422);
+            out(['ok' => 1, 'valor_total_vendido' => $r['valor'], 'qtd_total_vendida' => $r['qtd']]);
         }
         if ($op === 'notificacoes') {
             requirePerm($db, 'consignados', 'ver');
