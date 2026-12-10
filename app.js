@@ -57,7 +57,6 @@ async function persist(g,i,ren){
     else if(g=='prod'){const p=S.prod[+i],r=await api('prod',p);p.id=r.id;if(r.cod)p.cod=r.cod}
   }catch(e){fail(e)}
 }
-async function carregar(){const loading=document.getElementById('loading');if(loading)loading.classList.add('visible');try{const d=await api('load');S.cfg=d.cfg;if(!S.cfg.em && S.cfg.ed)S.cfg.em=S.cfg.ed*30;S.fil=d.fil;S.prod=d.prod.sort((a,b)=>b.id-a.id);S.vendas=d.vendas||[];S.aj=d.aj||[];S.cli=d.cli||[];S.ex=d.ex||[];S.hev=d.hev||[];S.kpiVendas=d.kpiVendas||[];S.fp=d.fp||[];S.vok=d.vok!==false;S.usuarios=[];S.niveis=[];const cc=S.cli.find(x=>x.id==V.cid);if(V.cid&&!cc)V.cid=0;else if(cc)V.cl=cc.n;render()}finally{if(loading)loading.classList.remove('visible');}}
 function showLogin(){
   document.getElementById('nav').innerHTML='';
   document.getElementById('app').innerHTML=''
@@ -668,6 +667,11 @@ function pdfVenda(v){
   const sy=Math.min(y-50,200);L(60,sy,260,'0 G');L(335,sy,535,'0 G');
   T(160,sy-13,'Assinatura do cliente',9,0,'0.35','c');T(435,sy-13,'Unique Formas',9,0,'0.35','c');
   pages.push(c);
+  const tipoArq={venda:'venda',consignacao:'consignacao',pedido:'pedido',brinde:'brinde'},tArq=tipoArq[v.t]||'venda';
+  pdfDoc(pages,(tArq)+'_'+vnum(v)+'_'+(norm(v.cl).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'cliente')+'.pdf',pe);
+}
+// Builder de PDF compartilhado (paginas 595x842 + rodape numerado + download)
+function pdfDoc(pages,nomeArq,pe){
   const pg=pages.map((p,k)=>p+`0.5 g BT /F1 8 Tf 40 24 Td (${pe('Documento gerado pelo sistema Custos Unique Formas · página '+(k+1)+'/'+pages.length)}) Tj ET\n`);
   let out='%PDF-1.4\n',off=[];
   const put=(n,body)=>{off[n]=out.length;out+=n+' 0 obj\n'+body+'\nendobj\n'};
@@ -680,8 +684,7 @@ function pdfVenda(v){
   out+=`xref\n0 ${n+1}\n0000000000 65535 f \n`+Array.from({length:n},(_,i)=>String(off[i+1]).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${n+1} /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF`;
   const bytes=new Uint8Array(out.length);for(let i=0;i<out.length;i++)bytes[i]=out.charCodeAt(i)&255;
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
-  const tipoArq={venda:'venda',consignacao:'consignacao',pedido:'pedido',brinde:'brinde'},tArq=tipoArq[v.t]||'venda';
-  a.download=(tArq)+'_'+vnum(v)+'_'+(norm(v.cl).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'cliente')+'.pdf';
+  a.download=nomeArq;
   document.body.appendChild(a);a.click();a.remove();
 }
 function pdfConsignado(c){
@@ -715,21 +718,8 @@ function pdfConsignado(c){
   if(y<170){np()}
   T(40,y,'Link do cliente:',11,1);T(98,y,'consignado_cliente.php?token='+(c.token||''),10,0,'0');
   pages.push(c2);
-  const pg=pages.map((p,k)=>p+`0.5 g BT /F1 8 Tf 40 24 Td (${pe('Documento gerado pelo sistema Custos Unique Formas · página '+(k+1)+'/'+pages.length)}) Tj ET\n`);
-  let out='%PDF-1.4\n',off=[];
-  const put=(n,body)=>{off[n]=out.length;out+=n+' 0 obj\n'+body+'\nendobj\n'};
-  put(1,'<< /Type /Catalog /Pages 2 0 R >>');
-  put(2,`<< /Type /Pages /Kids [${pg.map((_,k)=>(5+2*k)+' 0 R').join(' ')}] /Count ${pg.length} >>`);
-  put(3,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
-  put(4,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
-  pg.forEach((p,k)=>{put(5+2*k,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${6+2*k} 0 R >>`);put(6+2*k,`<< /Length ${p.length} >>\nstream\n${p}endstream`)});
-  const n=4+2*pg.length,xr=out.length;
-  out+=`xref\n0 ${n+1}\n0000000000 65535 f \n`+Array.from({length:n},(_,i)=>String(off[i+1]).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${n+1} /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF`;
-  const bytes=new Uint8Array(out.length);for(let i=0;i<out.length;i++)bytes[i]=out.charCodeAt(i)&255;
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
   const clienteSlug=norm(c.cliente_nome||'cliente').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
-  a.download='consignado_'+c.numero+'_'+clienteSlug+'.pdf';
-  document.body.appendChild(a);a.click();a.remove();
+  pdfDoc(pages,'consignado_'+c.numero+'_'+clienteSlug+'.pdf',pe);
 }
 const fmtD=d=>d?d.split('-').reverse().join('/'):'';
 function buscaSim(v){
