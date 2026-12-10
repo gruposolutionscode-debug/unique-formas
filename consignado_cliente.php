@@ -6,6 +6,7 @@ require __DIR__ . '/config.php';
 session_start(); // usado para padrão Post/Redirect/Get (evita reenvio de venda ao dar F5)
 $token = $_GET['token'] ?? ($_POST['token'] ?? '');
 $consignado = null;
+$concluido = null;
 $erro = '';
 $sucessoVenda = false;
 $erroVenda = '';
