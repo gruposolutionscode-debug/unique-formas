@@ -319,6 +319,23 @@ function loteCustoUnitario($db, $lid) {
     $tot = $fil + $en + $dep + $out;
     return $tot > 0 ? $tot / (int) $row['qtd'] : 0;
 }
+// Registra um ajuste de estoque (entrada/saida) com motivo — ponto unico das baixas/entradas.
+// $qtd: positivo = entrada, negativo = saida. $data: YYYY-MM-DD ou null = CURDATE().
+function estoqueAjuste($db, $pid, $qtd, $motivo, $data = null, $qtdPedido = 0, $qtdBrinde = 0) {
+    static $stFlex = null, $stSimples = null;
+    $pid = (int) $pid; $qtd = (int) $qtd;
+    if ($qtdPedido || $qtdBrinde) {
+        if (!$stFlex) $stFlex = $db->prepare('INSERT INTO estoque_ajustes (produto_id, data_ajuste, qtd, qtd_pedido, qtd_brinde, motivo) VALUES (?,?,?,?,?,?)');
+        $stFlex->execute([$pid, $data ?: date('Y-m-d'), $qtd, (int) $qtdPedido, (int) $qtdBrinde, $motivo]);
+    } else {
+        if (!$stSimples) $stSimples = $db->prepare('INSERT INTO estoque_ajustes (produto_id, data_ajuste, qtd, motivo) VALUES (?,?,?,?)');
+        $stSimples->execute([$pid, $data ?: date('Y-m-d'), $qtd, $motivo]);
+    }
+}
+// Motivo obrigatorio (min. 3 caracteres): padrao unico de validacao dos fluxos destrutivos.
+function motivoObrigatorio($m, $rotulo) {
+    if (strlen((string) $m) < 3) out(['erro' => 'O motivo ' . $rotulo . ' é obrigatório.'], 422);
+}
 // Ajusta o historico diario de vendas (KPI "Vendas hoje") para uma data.
 // Usado por venda_op ao converter/devolver/excluir vendas para manter o historico sincronizado.
 function ajusteKpiVendaDia($db, $data, $deltaValor, $deltaQtd) {
@@ -769,12 +786,11 @@ try {
                 }
                 // Registra no estoque_ajustes as colunas de pedido/brinde para rastreamento de baixa
                 if ($t === 'pedido' || $t === 'brinde') {
-                    $stEst = $db->prepare('INSERT INTO estoque_ajustes (produto_id, data_ajuste, qtd, qtd_pedido, qtd_brinde, motivo) VALUES (?,?,?,?,?,?)');
                     foreach ($need as $pid => $q) {
                         if ($t === 'pedido') {
-                            $stEst->execute([$pid, $dt, 0, $q, 0, 'Pedido pendente: '.$cl]);
+                            estoqueAjuste($db, $pid, 0, 'Pedido pendente: '.$cl, $dt, $q, 0);
                         } else {
-                            $stEst->execute([$pid, $dt, -$q, 0, $q, 'Brinde: '.$cl]);
+                            estoqueAjuste($db, $pid, -$q, 'Brinde: '.$cl, $dt, 0, $q);
                         }
                     }
                 }
@@ -803,12 +819,11 @@ try {
                 }
                 // Registra no estoque_ajustes as colunas de pedido/brinde para rastreamento de baixa
                 if ($t === 'pedido' || $t === 'brinde') {
-                    $stEst = $db->prepare('INSERT INTO estoque_ajustes (produto_id, data_ajuste, qtd, qtd_pedido, qtd_brinde, motivo) VALUES (?,?,?,?,?,?)');
                     foreach ($need as $pid => $q) {
                         if ($t === 'pedido') {
-                            $stEst->execute([$pid, $dt, 0, $q, 0, 'Pedido pendente: '.$cl]);
+                            estoqueAjuste($db, $pid, 0, 'Pedido pendente: '.$cl, $dt, $q, 0);
                         } else {
-                            $stEst->execute([$pid, $dt, -$q, 0, $q, 'Brinde: '.$cl]);
+                            estoqueAjuste($db, $pid, -$q, 'Brinde: '.$cl, $dt, 0, $q);
                         }
                     }
                 }
@@ -833,19 +848,19 @@ try {
         requirePerm($db, 'estoque', 'criar');
         $pid = (int) ($in['pid'] ?? 0); $q = (int) ($in['q'] ?? 0); $dt = dataOk($in['dt'] ?? ''); $m = s($in['m'] ?? '', 255);
         if ($pid <= 0 || $q === 0 || abs($q) > 1000000 || !$dt) out(['erro' => 'Informe a data e uma quantidade diferente de zero.'], 422);
-        if (strlen($m) < 3) out(['erro' => 'O motivo do ajuste é obrigatório.'], 422);
+        motivoObrigatorio($m, 'do ajuste');
         $db->beginTransaction();
         $info = loteInfo($db, $pid);
         if (!$info) { $db->rollBack(); out(['erro' => 'Lote não encontrado.'], 422); }
         if ($info['disp'] + $q < 0) { $db->rollBack(); out(['erro' => 'A saída é maior que o saldo do lote (disponível: ' . max(0, $info['disp']) . ').'], 409); }
-        $db->prepare('INSERT INTO estoque_ajustes (produto_id, data_ajuste, qtd, motivo) VALUES (?,?,?,?)')->execute([$pid, $dt, $q, $m]);
+        estoqueAjuste($db, $pid, $q, $m, $dt);
         $db->commit(); out(['ok' => 1]);
     case 'montar': // montagem de produto composto: baixa componentes, adiciona estoque do composto
         requirePerm($db, 'producao', 'criar');
         $pid = (int) ($in['pid'] ?? 0); $q = (int) n($in['q'] ?? 0, 1000000);
         $dt = dataOk($in['dt'] ?? ''); $m = s($in['m'] ?? '', 255);
         if ($pid <= 0 || $q <= 0 || !$dt) out(['erro' => 'Informe produto, quantidade e data.'], 422);
-        if (strlen($m) < 3) out(['erro' => 'O motivo da montagem é obrigatório.'], 422);
+        motivoObrigatorio($m, 'da montagem');
         $db->beginTransaction();
         $st = $db->prepare('SELECT tipo, codigo, nome, custo_adicional FROM produtos WHERE id=? FOR UPDATE'); $st->execute([$pid]); $cp = $st->fetch();
         if (!$cp) { $db->rollBack(); out(['erro' => 'Produto não encontrado.'], 404); }
@@ -861,7 +876,6 @@ try {
             ->execute([$cp['codigo'], $q, $dt, $m]);
         $mid = (int) $db->lastInsertId();
         // Para cada componente, buscar lotes com estoque disponível (FIFO)
-        $stc = $db->prepare('INSERT INTO estoque_ajustes (produto_id, data_ajuste, qtd, motivo) VALUES (?,?,?,?)');
         $stm = $db->prepare('INSERT INTO montagem_itens (montagem_id, produto_codigo, quantidade, lote_id) VALUES (?,?,?,?)');
         $custoTotal = 0;
         foreach ($defComp as $ccod => $needPerUnit) {
@@ -876,7 +890,7 @@ try {
                 if ($avail <= 0) continue;
                 $take = min($remaining, $avail);
                 if ($take <= 0) continue;
-                $stc->execute([$lid, $dt, -$take, 'Montagem: '.$m]);
+                estoqueAjuste($db, $lid, -$take, 'Montagem: '.$m, $dt);
                 $stm->execute([$mid, $ccod, $take, $lid]);
                 $custoTotal += loteCustoUnitario($db, $lid) * $take;
                 $remaining -= $take;
@@ -1038,9 +1052,8 @@ try {
             $st->execute([...prodVals($p), $cod]); $map[(int) ($p['id'] ?? 0)] = (int) $db->lastInsertId();
         }
         if (isset($in['aj']) && is_array($in['aj'])) {
-            $sa = $db->prepare('INSERT INTO estoque_ajustes (produto_id, data_ajuste, qtd, motivo) VALUES (?,?,?,?)');
             foreach ($in['aj'] as $a) { $pid = $map[(int) ($a['pid'] ?? 0)] ?? 0; $dt = dataOk($a['dt'] ?? ''); $q = (int) ($a['q'] ?? 0);
-                if ($pid && $dt && $q) $sa->execute([$pid, $dt, $q, s($a['m'] ?? '', 255)]); }
+                if ($pid && $dt && $q) estoqueAjuste($db, $pid, $q, s($a['m'] ?? '', 255), $dt); }
         }
         if (isset($in['vendas']) && is_array($in['vendas'])) { // backup com vendas: substitui as vendas e religa aos novos ids
             $db->exec('DELETE FROM vendas');
@@ -1354,7 +1367,6 @@ try {
             $totalDevValor = 0.0; $devolveuAlgo = false;
             $stVer = $db->prepare('SELECT id, produto_id, produto_nome, qtd_entregue, qtd_vendida, qtd_devolvida, preco_unit FROM consignado_itens WHERE id=? AND consignado_id=? FOR UPDATE');
             $stUpd = $db->prepare('UPDATE consignado_itens SET qtd_devolvida=qtd_devolvida+? WHERE id=? AND consignado_id=?');
-            $stEst = $db->prepare('INSERT INTO estoque_ajustes (produto_id, data_ajuste, qtd, motivo) VALUES (?, CURDATE(), ?, ?)');
             foreach ($itensDev as $it) {
                 $itemId = (int) ($it['id'] ?? 0);
                 $q = (int) n($it['q'] ?? 0, 1000000);
@@ -1365,7 +1377,7 @@ try {
                 if ($q > $restante) { $db->rollBack(); out(['erro' => 'Quantidade a devolver excede o restante do item "' . $row['produto_nome'] . '" (restante: ' . $restante . ').'], 409); }
                 $stUpd->execute([$q, $itemId, $consId]);
                 if ($row['produto_id'] !== null && $row['produto_id'] !== '') {
-                    $stEst->execute([(int) $row['produto_id'], $q, 'Devolução consignado ' . $cons['numero']]);
+                    estoqueAjuste($db, (int) $row['produto_id'], $q, 'Devolução consignado ' . $cons['numero']);
                 }
                 $totalDevValor += (float) $q * (float) $row['preco_unit'];
                 $devolveuAlgo = true;
@@ -1473,8 +1485,7 @@ try {
                 $stUpd->execute([$q, $itemId, $consId]);
                 // Baixa no estoque fisico do produto (venda do consignado vira saida de estoque)
                 if ($row['produto_id'] !== null && $row['produto_id'] !== '') {
-                    $db->prepare('INSERT INTO estoque_ajustes (produto_id, data_ajuste, qtd, motivo) VALUES (?, CURDATE(), ?, ?)')
-                        ->execute([(int) $row['produto_id'], -$q, 'Venda consignado ' . $c['numero']]);
+                    estoqueAjuste($db, (int) $row['produto_id'], -$q, 'Venda consignado ' . $c['numero']);
                 }
                 $totalValor += (float) $q * $pu;
                 $totalQtd += $q;
