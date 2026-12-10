@@ -1562,7 +1562,6 @@ try {
                 }
             }
             $db->prepare('UPDATE consignados SET valor_total = valor_total + ? WHERE id=?')->execute([$totalAdicionado, $consId]);
-            $db->prepare('INSERT INTO consignado_notificacoes (consignado_id, tipo, lida) VALUES (?, \'nova_venda\', 0)')->execute([$consId]);
             $db->commit();
             registrarLog($db, $_SESSION['usuario_id'] ?? null, 'consignado_adicionar_itens', 'Adicionou itens ao consignado ' . $c['numero']);
             out(['ok' => 1, 'valor_adicionado' => $totalAdicionado, 'qtd_adicionada' => $totalQtdAdicionada]);
