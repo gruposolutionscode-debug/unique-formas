@@ -34,10 +34,15 @@ function consignadoVenderCliente($db, $token, $itens, $ip = '') {
         $pu = (float) $row['preco_unit'];
         $stIns->execute([$consId, $itemId, $q, (float) $q * $pu, $ip]);
         $stUpd->execute([$q, $itemId, $consId]);
-        // Baixa no estoque fisico do produto (venda do consignado vira saida de estoque)
+        // Baixa SOMENTE se o consignado nao tiver saido do estoque na criacao
+        // (consignados antigos, criados antes da baixa ao consignar).
         if ($row['produto_id'] !== null && $row['produto_id'] !== '') {
-            $db->prepare('INSERT INTO estoque_ajustes (produto_id, data_ajuste, qtd, motivo) VALUES (?, CURDATE(), ?, ?)')
-                ->execute([(int) $row['produto_id'], -$q, 'Venda consignado ' . $c['numero']]);
+            $stm = $db->prepare('SELECT COUNT(*) FROM estoque_ajustes WHERE produto_id=? AND motivo=?');
+            $stm->execute([(int) $row['produto_id'], 'Consignado ' . $c['numero']]);
+            if ((int) $stm->fetchColumn() === 0) {
+                $db->prepare('INSERT INTO estoque_ajustes (produto_id, data_ajuste, qtd, motivo) VALUES (?, CURDATE(), ?, ?)')
+                    ->execute([(int) $row['produto_id'], -$q, 'Venda consignado ' . $c['numero']]);
+            }
         }
         $totalValor += (float) $q * $pu;
         $totalQtd += $q;
