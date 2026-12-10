@@ -1523,7 +1523,7 @@ try {
                     $stp->execute([$pn]);
                     $rPid = $stp->fetchColumn();
                     $pid = (int) $rPid;
-                    if ($pid <= 0) out(['erro' => 'Produto nao encontrado: ' . esc($pn)], 422);
+                    if ($pid <= 0) out(['erro' => 'Produto não encontrado: ' . s($pn, 150)], 422);
                 }
                 // Verifica se ja existe item neste consignado para este produto
                 if ($itemId > 0) {
@@ -1534,17 +1534,25 @@ try {
                     $qtdVendida = (int) $row['qtd_vendida'];
                     $qtdDevolvida = (int) ($row['qtd_devolvida'] ?? 0);
                     $qtdRestante = $qtdAtual - $qtdVendida - $qtdDevolvida;
+                    if ($q > $qtdRestante) { $db->rollBack(); out(['erro' => 'Quantidade excede o restante do item "' . $row['produto_nome'] . '" (restante: ' . $qtdRestante . ').'], 409); }
+                    // Define produto_id para uso no ajuste de estoque abaixo
+                    $pid = (int) ($row['produto_id'] ?? 0);
+                    // Valida estoque fisico disponível para a quantidade adicional
+                    $info = loteInfo($db, $pid);
+                    if (!$info) { $db->rollBack(); out(['erro' => 'Produto do item não encontrado.'], 404); }
+                    if ($info['disp'] < $q) { $db->rollBack(); out(['erro' => 'Estoque insuficiente para ' . s($row['produto_nome'], 150) . ' (disponível: ' . max(0, $info['disp']) . ').'], 409); }
                     // Se ja existe, somente adiciona quantidade
                     $stUpdQtd->execute([$q, $itemId]);
                     $valorAdd = (float) $q * (float) $row['preco_unit'];
                     $totalAdicionado += $valorAdd;
                     $totalQtdAdicionada += $q;
+                    // Baixa estoque fisico pela quantidade adicionada
+                    estoqueAjuste($db, $pid, -$q, 'Consignado ' . $c['numero'] . ' - adicionar itens');
                 } else {
-                    // Novo item: verifica estoque disponivel
-                    $stk = $db->prepare('SELECT COALESCE(SUM(qtd),0) as saldo FROM estoque_ajustes WHERE produto_id=?');
-                    $stk->execute([$pid]);
-                    $saldo = (int) $stk->fetchColumn();
-                    if ($saldo < $q) { $db->rollBack(); out(['erro' => 'Estoque insuficiente para ' . esc($pn) . ' (disponivel: ' . $saldo . ').'], 409); }
+                    // Novo item: verifica estoque disponível (disp real: qtd + ajustes - vendas ativas)
+                    $info = loteInfo($db, $pid);
+                    if (!$info) { $db->rollBack(); out(['erro' => 'Produto não encontrado.'], 404); }
+                    if ($info['disp'] < $q) { $db->rollBack(); out(['erro' => 'Estoque insuficiente para ' . s($pn, 150) . ' (disponível: ' . max(0, $info['disp']) . ').'], 409); }
                     $stIns->execute([$consId, $pid, $pn, $q, $pu, $q * $pu]);
                     $totalAdicionado += $q * $pu;
                     $totalQtdAdicionada += $q;
