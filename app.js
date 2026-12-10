@@ -1689,39 +1689,29 @@ async function openConsignadoAdicionarItens(id){
     if(!p)return notify('Produto não encontrado.');
     const q=Math.floor(+document.getElementById('cqtd').value||0),pu=parseFloat(document.getElementById('cpu').value||0);
     if(!q||!pu)return notify('Informe qtd e preço.');
-    CONS.modal.itens.push({id:Date.now(),pid:p.id,n:p.n,q,qtd_vendida:0,qtd_devolvida:0,p:pu,qtd_adicionar:q});
+    CONS.modal.itens.push({id:0,pid:p.id,n:p.n,q,qtd_vendida:0,qtd_devolvida:0,p:pu,qtd_adicionar:q});
     pinput.value='';document.getElementById('cqtd').value='1';document.getElementById('cpu').value='0';
     document.getElementById('cres').innerHTML='';
     renderConsignadoAdicionarItens(m,c.numero);
   };
   m.querySelectorAll('[data-cidel]').forEach(b=>{b.onclick=function(){const k=+this.dataset.cidel;CONS.modal.itens.splice(k,1);renderConsignadoAdicionarItens(m,c.numero);};});
-  document.getElementById('cadd').onclick=()=>{
-    const p=S.prod.find(x=>x.n.toLowerCase().includes(pinput.value.toLowerCase())||x.cod.toLowerCase().includes(pinput.value.toLowerCase()));
-    if(!p)return notify('Produto não encontrado.');
-    const q=Math.floor(+document.getElementById('cqtd').value||0),pu=parseFloat(document.getElementById('cpu').value||0);
-    if(!q||!pu)return notify('Informe qtd e preço.');
-    CONS.modal.itens.push({id:Date.now(),pid:p.id,n:p.n,q,qtd_vendida:0,qtd_devolvida:0,p:pu,qtd_adicionar:q});
-    pinput.value='';document.getElementById('cqtd').value='1';document.getElementById('cpu').value='0';
-    document.getElementById('cres').innerHTML='';
-    renderConsignadoAdicionarItens(m,c.numero);
-  };
   document.getElementById('csave').onclick=async()=>{
     const itens=CONS.modal.itens.filter(i=>i.qtd_adicionar>0);
     if(!itens.length)return notify('Adicione ao menos um produto com quantidade.');
-    try{await api('consignado',{op:'adicionar_itens',id:CONS.modal.id,itens:itens.map(i=>({produto_id:i.pid,produto_nome:i.n,qtd_entregue:i.qtd_adicionar,preco_unit:i.p}))});m.style.display='none';m.innerHTML='';CONS.modal={id:0,itens:[],cli:0,cln:'',obs:''};await carregar();notify('Itens adicionados ao consignado com sucesso.','sucesso')}catch(x){if(x.message!='login')notify(x.message)}
+    try{await api('consignado',{op:'adicionar_itens',id:CONS.modal.id,itens:itens.map(i=>({id:i.id,produto_id:i.pid,produto_nome:i.n,qtd_entregue:i.qtd_adicionar,preco_unit:i.p}))});m.style.display='none';m.innerHTML='';CONS.modal={id:0,itens:[],cli:0,cln:'',obs:''};await carregar();notify('Itens adicionados ao consignado com sucesso.','sucesso')}catch(x){if(x.message!='login')notify(x.message)}
   };
   document.getElementById('ccancel').onclick=()=>{m.style.display='none';m.innerHTML='';CONS.modal={id:0,itens:[],cli:0,cln:'',obs:''};render();};
 }
 function renderConsignadoAdicionarItens(m,titulo){
-  const rows=CONS.modal.itens.map((it,k)=>`<tr style="font-size:12px"><td class="l" style="padding:4px 8px">${esc(it.n)}</td><td class="c" style="padding:4px 8px">${brl(it.p)}</td><td class="c" style="padding:4px 8px">${it.q}</td><td class="c" style="padding:4px 8px">${it.v}</td><td class="c" style="padding:4px 8px">${it.qtd_devolvida||0}</td><td class="c" style="padding:4px 8px"><input type="number" id="cqadd_${k}" min="0" step="1" value="${it.qtd_adicionar}" style="width:70px;font-size:12px" onchange="atualizaQtdAdicionar(${k},this.value)"></td><td class="c" style="padding:4px 8px" id="cqsub_${k}">${brl(it.qtd_adicionar*it.p)}</td><td class="c" style="padding:4px 8px"><button class="x" data-cidel="${k}" style="padding:2px 6px;font-size:13px">✕</button></td></tr>`).join('');
+  const rows=CONS.modal.itens.map((it,k)=>`<tr style="font-size:12px"><td class="l" style="padding:4px 8px">${esc(it.n)}</td><td class="c" style="padding:4px 8px">${brl(it.p)}</td><td class="c" style="padding:4px 8px">${it.q}</td><td class="c" style="padding:4px 8px">${it.v||0}</td><td class="c" style="padding:4px 8px">${it.qtd_devolvida||0}</td><td class="c" style="padding:4px 8px"><input type="number" id="cqadd_${k}" min="0" step="1" value="${it.qtd_adicionar}" style="width:70px;font-size:12px" onchange="atualizaQtdAdicionar(${k},this.value)"></td><td class="c" style="padding:4px 8px" id="cqsub_${k}">${brl(it.qtd_adicionar*it.p)}</td><td class="c" style="padding:4px 8px"><button class="x" data-cidel="${k}" style="padding:2px 6px;font-size:13px">✕</button></td></tr>`).join('');
   m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:720px;width:94vw;padding:14px"><h2 style="margin:0 0 10px 0;font-size:15px">Adicionar Itens - Consignado ${esc(CONS.modal.cln||CONS.modal.cln||'')}</h2><div style="font-size:12px;color:var(--muted);margin-bottom:10px">Cliente: <b>${esc(CONS.modal.cln)}</b> | Número: <b>${esc(CONS.modal.cln||'')}</b></div><div class="fbar" style="margin-bottom:10px"><div class="fq sbar" style="flex:1"><label>Produto<input id="cprod" placeholder="Digite o produto..."></label><div id="cres" class="sres"></div></div><label>Qtd<input id="cqtd" type="number" min="1" value="1" style="width:80px"></label><label>Preço un.<input id="cpu" type="number" step="any" value="0" style="width:100px"></label><button class="b" id="cadd">+ Adicionar</button></div>${CONS.modal.itens.length?`<div style="overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:10px"><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="border-bottom:2px solid #f57c00"><th style="text-align:left;padding:4px 8px">Produto</th><th class="c" style="padding:4px 8px">Preço un.</th><th class="c" style="padding:4px 8px">Qtd Entregue</th><th class="c" style="padding:4px 8px">Qtd Vendido</th><th class="c" style="padding:4px 8px">Qtd Devolvida</th><th class="c" style="padding:4px 8px">Qtd a Adicionar</th><th class="c" style="padding:4px 8px">Subtotal Adicional</th><th class="c" style="padding:4px 8px">Ação</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="hint">Nenhum item adicionado. Adicione produtos abaixo.</p>'}<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="g" id="ccancel" style="padding:6px 14px">Cancelar</button><button class="b" id="csave" style="padding:6px 16px">Salvar Adições</button></div></div>`;
   document.getElementById('cadd').onclick=()=>{
     const p=S.prod.find(x=>x.n.toLowerCase().includes(document.getElementById('cprod').value.toLowerCase())||x.cod.toLowerCase().includes(document.getElementById('cprod').value.toLowerCase()));
     if(!p)return notify('Produto não encontrado.');
     const q=Math.floor(+document.getElementById('cqtd').value||0),pu=parseFloat(document.getElementById('cpu').value||0);
     if(!q||!pu)return notify('Informe qtd e preço.');
-    CONS.modal.itens.push({id:Date.now(),pid:p.id,n:p.n,q,qtd_vendida:0,qtd_devolvida:0,p:pu,qtd_adicionar:q});
-    pinput.value='';document.getElementById('cqtd').value='1';document.getElementById('cpu').value='0';
+    CONS.modal.itens.push({id:0,pid:p.id,n:p.n,q,qtd_vendida:0,qtd_devolvida:0,p:pu,qtd_adicionar:q});
+    document.getElementById('cqtd').value='1';document.getElementById('cpu').value='0';
     document.getElementById('cres').innerHTML='';
     renderConsignadoAdicionarItens(m,CONS.modal.cln);
   };
@@ -1729,7 +1719,7 @@ function renderConsignadoAdicionarItens(m,titulo){
   document.getElementById('csave').onclick=async()=>{
     const itens=CONS.modal.itens.filter(i=>i.qtd_adicionar>0);
     if(!itens.length)return notify('Adicione ao menos um produto com quantidade.');
-    try{await api('consignado',{op:'adicionar_itens',id:CONS.modal.id,itens:itens.map(i=>({produto_id:i.pid,produto_nome:i.n,qtd_entregue:i.qtd_adicionar,preco_unit:i.p}))});m.style.display='none';m.innerHTML='';CONS.modal={id:0,itens:[],cli:0,cln:'',obs:''};await carregar();notify('Itens adicionados ao consignado com sucesso.','sucesso')}catch(x){if(x.message!='login')notify(x.message)}
+    try{await api('consignado',{op:'adicionar_itens',id:CONS.modal.id,itens:itens.map(i=>({id:i.id,produto_id:i.pid,produto_nome:i.n,qtd_entregue:i.qtd_adicionar,preco_unit:i.p}))});m.style.display='none';m.innerHTML='';CONS.modal={id:0,itens:[],cli:0,cln:'',obs:''};await carregar();notify('Itens adicionados ao consignado com sucesso.','sucesso')}catch(x){if(x.message!='login')notify(x.message)}
   };
   document.getElementById('ccancel').onclick=()=>{m.style.display='none';m.innerHTML='';CONS.modal={id:0,itens:[],cli:0,cln:'',obs:''};render();};
 }
