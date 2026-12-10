@@ -22,23 +22,23 @@
                                                        },
                                                        {
                                                            "type":  "command",
-                                                           "command":  "jq -r \u0027.tool_input.command // \"\"\u0027 2\u003e/dev/null | grep -qE \u0027git[[:space:]]+push([[:space:]]+--[^[:space:]]+)*[[:space:]]+(origin[[:space:]]+master|origin[[:space:]]+HEAD:master|origin[[:space:]]+HEAD)\u0027 \u0026\u0026 echo \u0027{\"decision\":\"block\",\"reason\":\"BLOQUEIO: git push na master dispara deploy AUTOMATICO em producao (Hostinger). REGRA DO PROJETO: LOCAL PRIMEIRO - o usuario precisa testar em localhost:8080 e dizer explicitamente PODE SUBIR nesta sessao. Merge na master NAO e autorizacao. Se o usuario ja autorizou explicitamente, pergunte a ele para confirmar e remova temporariamente este hook.\"}\u0027 || true",
+                                                           "command":  "jq -r '.tool_input.command // \"\"' 2>/dev/null | grep -qE 'git[[:space:]]+push([[:space:]]+--[^[:space:]]+)*[[:space:]]+(origin[[:space:]]+master|origin[[:space:]]+HEAD:master|origin[[:space:]]+HEAD)' && echo '{\"decision\":\"block\",\"reason\":\"BLOQUEIO: git push na master dispara deploy AUTOMATICO em producao (Hostinger). REGRA DO PROJETO: LOCAL PRIMEIRO - o usuario precisa testar em localhost:8080 e dizer explicitamente PODE SUBIR nesta sessao. Merge na master NAO e autorizacao. Se o usuario ja autorizou explicitamente, pergunte a ele para confirmar e remova temporariamente este hook.\"}' || true",
                                                            "timeout":  10
                                                        }
                                                    ]
                                      }
                                  ],
                   "PostToolUse":  [
-                                     {
-                                         "matcher":  "Write|Edit",
-                                         "hooks":  [
-                                                       {
-                                                           "type":  "command",
-                                                           "command":  "f=$(jq -r '.tool_input.file_path // \"\"' 2>/dev/null); case \"$f\" in *.js) node --check \"$f\" 2>&1 | head -3;; *.php) docker exec unique-web-1 php -l \"$(basename \"$f\")\" 2>&1 | head -3;; esac; exit 0",
-                                                           "timeout":  30
-                                                       }
-                                                   ]
-                                     }
-                                 ]
+                                      {
+                                          "matcher":  "Write|Edit",
+                                          "hooks":  [
+                                                        {
+                                                            "type":  "command",
+                                                            "command":  "f=$(jq -r \u0027.tool_input.file_path // \"\"\u0027 2\u003e/dev/null); case \"$f\" in *.js) node --check \"$f\" 2\u003e\u00261 | head -3;; *.php) docker exec unique-web-1 php -l \"$(basename \"$f\")\" 2\u003e\u00261 | head -3;; esac; exit 0",
+                                                            "timeout":  30
+                                                        }
+                                                    ]
+                                      }
+                                  ]
               }
 }
