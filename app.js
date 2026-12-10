@@ -1057,6 +1057,61 @@ function renderCli(){
 }
 // ===== Cadastro de cliente via modal =====
 let CL={id:0,n:'',tc:'pf',cpf:'',cnpj:'',rs:'',tel:'',em:'',end:''};
+// Máscaras de entrada (apenas dígitos são armazenados; formatação visual no input)
+function applyMask(el, type){
+  el.value = maskValue(el.value, type);
+}
+function maskValue(v, type){
+  const d = String(v||'').replace(/\D/g, '');
+  if(type === 'cpf'){
+    return d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4')
+      .replace(/^(\d{3})(\d{3})(\d{3})(\d{1,2})$/, '$1.$2.$3-$4')
+      .replace(/^(\d{3})(\d{3})(\d{1,3})$/, '$1.$2.$3')
+      .replace(/^(\d{3})(\d{1,3})$/, '$1.$2')
+      .replace(/^(\d{1,3})$/, '$1');
+  }
+  if(type === 'cnpj'){
+    return d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5')
+      .replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{1,2})$/, '$1.$2.$3/$4-$5')
+      .replace(/^(\d{2})(\d{3})(\d{3})(\d{1,4})$/, '$1.$2.$3/$4')
+      .replace(/^(\d{2})(\d{3})(\d{3})(\d{1,3})$/, '$1.$2.$3/$4')
+      .replace(/^(\d{2})(\d{3})(\d{1,3})$/, '$1.$2.$3')
+      .replace(/^(\d{2})(\d{3})(\d{1,2})$/, '$1.$2.$3')
+      .replace(/^(\d{2})(\d{3})(\d{1,1})$/, '$1.$2.$3')
+      .replace(/^(\d{2})(\d{1,3})$/, '$1.$2')
+      .replace(/^(\d{2})(\d{1,2})$/, '$1.$2')
+      .replace(/^(\d{1,2})$/, '$1');
+  }
+  if(type === 'tel'){
+    // (00) 0000-0000 ou (00) 00000-0000
+    return d.replace(/^(\d{2})(\d{4})(\d{4})$/, '($1) $2-$3')
+      .replace(/^(\d{2})(\d{5})(\d{4})$/, '($1) $2-$3')
+      .replace(/^(\d{2})(\d{4})(\d{1,4})$/, '($1) $2-$3')
+      .replace(/^(\d{2})(\d{5})(\d{1,4})$/, '($1) $2-$3')
+      .replace(/^(\d{2})(\d{1,4})$/, '($1) $2')
+      .replace(/^(\d{2})(\d{1,4})$/, '($1) $2')
+      .replace(/^(\d{1,2})$/, '($1');
+  }
+  return v;
+}
+function apenasDigitos(v){return String(v||'').replace(/\D/g,'');}
+function clientes(){
+  const ed=C.id>0;
+  return `<div class="card"><h2>Cadastro de clientes</h2>
+  <p><button class="b" id="clienteNovo">+ Cadastrar Cliente</button></p>
+  <div class="fbar"><div class="fq"><label>Buscar<input id="cq" type="search" value="${esc(C.q)}" placeholder="Nome, telefone, e-mail ou endereço" autocomplete="off"></label></div></div>
+  <p class="hint" id="csum"></p><div id="cwrap"></div></div>
+  <div id="cmodal" style="display:none"></div>`;
+}
+function renderCli(){
+  const w=document.getElementById('cwrap');if(!w)return;
+  const terms=norm(C.q).split(/\s+/).filter(Boolean);
+  const L=S.cli.filter(c=>terms.every(t=>norm(c.n+' '+c.tel+' '+c.em+' '+c.end+' '+c.cpf+' '+c.cnpj+' '+c.rs).includes(t)));
+  document.getElementById('csum').textContent=`${L.length} de ${S.cli.length} cliente(s)`;
+  w.innerHTML=L.length?`<div class="wrap"><table class="rt"><tr><th>Nome</th><th class="c">Tipo</th><th class="c">CPF / CNPJ</th><th>Razão Social</th><th>Telefones</th><th>E-mail</th><th class="c">Cadastro</th><th class="c">Vendas</th><th></th></tr>
+  ${L.map(c=>`<tr><td class="l"><b>${esc(c.n)}</b></td><td class="c">${c.tc==='pj'?'PJ':'PF'}</td><td class="c">${c.tc==='pj'?(esc(c.cnpj)||'-'):(esc(c.cpf)||'-')}</td><td class="l" style="white-space:normal">${esc(c.rs)||'-'}</td><td class="l" style="white-space:normal">${esc(c.tel)||'-'}</td><td class="l">${esc(c.em)||'-'}</td><td class="c">${c.cr||'-'}</td><td class="c">${S.vendas.filter(v=>v.cid==c.id).length}</td><td class="c" style="white-space:nowrap"><button class="sm" data-cedit="${c.id}">Editar</button><button class="sm" data-cdel="${c.id}">Excluir</button></td></tr>`).join('')}</table></div>`:'<p class="hint">Nenhum cliente encontrado.</p>';
+  labelRT();
+}
 function openCL(mode,i,tc){
   if(mode==='edit'&&i!=null){
     const c=S.cli.find(x=>x.id==i);if(!c)return;
@@ -1066,25 +1121,34 @@ function openCL(mode,i,tc){
   }
   const isPJ=CL.tc==='pj';
   const m=document.getElementById('cmodal');
-  m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:520px;width:92vw"><button type="button" class="pfbox-x" id="ccx" title="Fechar">✕</button><h2 style="display:flex;align-items:center;gap:8px"><span style="color:var(--accent)">👤</span> ${mode==='edit'?'Editar cliente':'Novo cliente'}</h2>
-  <label style="display:flex;align-items:center;gap:8px;margin:8px 0 4px"><strong>Tipo de cliente</strong>
-    <label style="margin-left:8px;cursor:pointer"><input name="cl_tipo" type="radio" value="pf" ${CL.tc!=='pj'?'checked':''} onchange="clTipo(this.value)"> Pessoa Física</label>
-    <label style="margin-left:16px;cursor:pointer"><input name="cl_tipo" type="radio" value="pj" ${CL.tc==='pj'?'checked':''} onchange="clTipo(this.value)"> Pessoa Jurídica</label>
-  </label>
-  <div id="cl_pf_fields" style="${isPJ?'display:none':''}">
-    <label>Nome do Cliente *<input data-cl="n" value="${esc(CL.n)}" maxlength="120" placeholder="Nome completo" style="width:100%"></label>
-    <label>CPF<input data-cl="cpf" value="${esc(CL.cpf)}" maxlength="20" placeholder="000.000.000-00" style="width:100%"></label>
-  </div>
-  <div id="cl_pj_fields" style="${isPJ?'':'display:none'}">
-    <label>Nome da Empresa (Razão Social) *<input data-cl="rs" value="${esc(CL.rs)}" maxlength="120" placeholder="Razão social" style="width:100%"></label>
-    <label>CNPJ<input data-cl="cnpj" value="${esc(CL.cnpj)}" maxlength="20" placeholder="00.000.000/0000-00" style="width:100%"></label>
-  </div>
-  <label>Telefones<input data-cl="tel" value="${esc(CL.tel)}" maxlength="255" placeholder="(48) 99999-0000" style="width:100%"></label>
-  <label>E-mail<input data-cl="em" type="email" value="${esc(CL.em)}" maxlength="150" placeholder="cliente@exemplo.com" style="width:100%"></label>
-  <label>Endereço<input data-cl="end" value="${esc(CL.end)}" maxlength="255" placeholder="Rua, número, bairro, cidade" style="width:100%"></label>
-  <div class="pf-foot" style="margin-top:12px"><button class="g" id="cclcancel" style="padding:6px 14px">Cancelar</button><button class="b" id="csalvarcliente" style="padding:6px 16px">Salvar</button></div></div>`;
-  m.style.display='flex';
-  const inp=m.querySelector('input[data-cl="n"]');if(inp)inp.focus();
+  m.innerHTML=`<div class="cl-overlay" id="clOverlay"></div>
+  <div class="cl-modal" role="dialog" aria-modal="true" style="max-width:540px;width:92vw">
+    <button type="button" class="cl-close" id="ccx" title="Fechar">✕</button>
+    <h2 style="display:flex;align-items:center;gap:8px;margin:0 0 16px"><span style="color:var(--accent)">👤</span> ${mode==='edit'?'Editar cliente':'Novo cliente'}</h2>
+    <label style="display:flex;align-items:center;gap:8px;margin-bottom:14px"><strong style="font-size:12px">Tipo de cliente</strong>
+      <label style="margin-left:8px;cursor:pointer;font-size:13px"><input name="cl_tipo" type="radio" value="pf" ${CL.tc!=='pj'?'checked':''} onchange="clTipo(this.value)"> Pessoa Física</label>
+      <label style="margin-left:14px;cursor:pointer;font-size:13px"><input name="cl_tipo" type="radio" value="pj" ${CL.tc==='pj'?'checked':''} onchange="clTipo(this.value)"> Pessoa Jurídica</label>
+    </label>
+    <div id="cl_pf_fields" style="${isPJ?'display:none':''}">
+      <label style="font-size:12px;color:var(--muted);margin-bottom:4px;display:block">Nome do Cliente *</label>
+      <input data-cl="n" value="${esc(CL.n)}" maxlength="120" placeholder="Nome completo" style="width:100%"><label style="font-size:12px;color:var(--muted);margin-top:10px;margin-bottom:4px;display:block">CPF</label>
+      <input data-cl="cpf" value="${esc(CL.cpf)}" maxlength="14" placeholder="000.000.000-00" style="width:100%" oninput="applyMask(this,'cpf')">
+    </div>
+    <div id="cl_pj_fields" style="${isPJ?'':'display:none'}">
+      <label style="font-size:12px;color:var(--muted);margin-bottom:4px;display:block">Nome da Empresa (Razão Social) *</label>
+      <input data-cl="rs" value="${esc(CL.rs)}" maxlength="120" placeholder="Razão social" style="width:100%"><label style="font-size:12px;color:var(--muted);margin-top:10px;margin-bottom:4px;display:block">CNPJ</label>
+      <input data-cl="cnpj" value="${esc(CL.cnpj)}" maxlength="18" placeholder="00.000.000/0000-00" style="width:100%" oninput="applyMask(this,'cnpj')">
+    </div>
+    <label style="font-size:12px;color:var(--muted);margin-top:10px;margin-bottom:4px;display:block">Telefones</label>
+    <input data-cl="tel" value="${esc(CL.tel)}" maxlength="15" placeholder="(48) 99999-0000" style="width:100%" oninput="applyMask(this,'tel')"><label style="font-size:12px;color:var(--muted);margin-top:10px;margin-bottom:4px;display:block">E-mail</label>
+    <input data-cl="em" type="email" value="${esc(CL.em)}" maxlength="150" placeholder="cliente@exemplo.com" style="width:100%"><label style="font-size:12px;color:var(--muted);margin-top:10px;margin-bottom:4px;display:block">Endereço</label>
+    <input data-cl="end" value="${esc(CL.end)}" maxlength="255" placeholder="Rua, número, bairro, cidade" style="width:100%">
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:18px"><button class="g" id="cclcancel" style="padding:8px 16px">Cancelar</button><button class="b" id="csalvarcliente" style="padding:8px 18px">Salvar</button></div>
+  </div>`;
+  m.style.display='block';
+  const inp=m.querySelector('input[data-cl="'+(isPJ?'rs':'n')+'"]');if(inp){inp.focus();inp.select();}
+  // Fecha ao clicar no overlay
+  document.getElementById('clOverlay').onclick=closeCL;
 }
 function clTipo(v){openCL(CL.id>0?'edit':'new',CL.id,v);}
 function closeCL(){const m=document.getElementById('cmodal');m.style.display='none';m.innerHTML='';CL={id:0,n:'',tc:'pf',cpf:'',cnpj:'',rs:'',tel:'',em:'',end:''};}
@@ -1092,8 +1156,8 @@ async function saveCL(){
   const m=document.getElementById('cmodal');
   const get=(k)=>{const i=m.querySelector('input[data-cl="'+k+'"]');return i?i.value.trim():'';};
   const tipo=m.querySelector('input[name="cl_tipo"]:checked');CL.tc=tipo?tipo.value:'pf';
-  CL.n=get('n');CL.cpf=get('cpf');CL.cnpj=get('cnpj');CL.rs=get('rs');CL.tel=get('tel');CL.em=get('em');CL.end=get('end');
-  if(CL.tc==='pj'){if(CL.rs==='')return notify('A razão social é obrigatória para Pessoa Jurídica.');if(CL.cnpj==='')return notify('O CNPJ é obrigatório para Pessoa Jurídica.');CL.n=CL.rs;} // para PJ, o nome usado na lista é a razão social
+  CL.n=get('n');CL.cpf=apenasDigitos(get('cpf'));CL.cnpj=apenasDigitos(get('cnpj'));CL.rs=get('rs');CL.tel=apenasDigitos(get('tel'));CL.em=get('em');CL.end=get('end');
+  if(CL.tc==='pj'){if(CL.rs==='')return notify('A razão social é obrigatória para Pessoa Jurídica.');if(CL.cnpj==='')return notify('O CNPJ é obrigatório para Pessoa Jurídica.');CL.n=CL.rs;}
   else {if(CL.cpf==='')return notify('O CPF é obrigatório para Pessoa Física.');if(CL.n==='')return notify('O nome do cliente é obrigatório.');}
   if(CL.n==='')return notify('O nome do cliente é obrigatório.');
   try{
