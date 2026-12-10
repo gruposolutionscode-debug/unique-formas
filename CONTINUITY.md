@@ -26,19 +26,21 @@ ou página do cliente — apenas o teste de validação foi adicionado (na
 
 ## Branch atual de trabalho
 
-`feat/produto-ficha-tecnica` (a partir da `master`, nao mergeada).
-Último commit na branch:
+`master` (sem feature em andamento).
+
+Última publicação (commit `0585e7c`, push na `master` autorizado pelo usuario):
+
 | Commit | O que faz |
 |--------|-----------|
-| `7d76c25` | feat(produtos): ficha técnica de produção |
+| `0585e7c` | fix(produtos): ficha técnica centralizada no topo e clique no nome |
 
-Modal de ficha técnica aberto ao clicar em "Ficha" na linha de cada produto na aba Produtos:
-- Código, tipo, filamento principal, qtd/bandeja, tempo de impressão, preço de venda/un
-- Custo de fabricação: custo bandeja, custo/un, lucro/un, margem, lucro/hora, preço sugerido
-- Cores de filamento, arquivos anexos (3MF/STL com download), imagem de referência
-- Regra de calculo c.lh mantida intacta para painel e demais telas
+Correção na ficha técnica de produção:
+- Modal de ficha técnica vira overlay fixed centralizado no topo (mesmo do modal de cliente)
+- Remove botao 'Ficha'; ficha agora abre clicando no nome do produto na lista
+- data-ft movido para o td do nome do produto com cursor:pointer
+- Handler usa closest('[data-ft]') para pegar o indice do produto
 
-Nenhum commit direto na `master` pendente. Nada foi pushado. Aguarda "pode subir" do usuario.
+Nenhum commit direto na `master` pendente. Nada foi pushado pendente.
 
 Últimos commits no topo da `master`:
 
