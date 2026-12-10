@@ -102,7 +102,15 @@ if ($dbOk && $token !== '') {
                 'imagem_id' => $r['imagem_id'] ? (int) $r['imagem_id'] : null,
             ];
         }
-        $consignado = ['id' => (int) $c['id'], 'numero' => $c['numero'], 'cliente_nome' => $c['cliente_nome'], 'valor_total' => (float) $c['valor_total'], 'valor_vendido' => (float) $c['valor_vendido'], 'data_criacao' => substr((string) $c['data_criacao'], 0, 16), 'token' => $token, 'itens' => $itens];
+        $totalItensConsignados = 0;
+        $totalItensVendidos = 0;
+        $totalItensDevolvidos = 0;
+        foreach ($itens as $it) {
+            $totalItensConsignados += (int) $it['qtd_entregue'];
+            $totalItensVendidos += (int) $it['qtd_vendida'];
+            $totalItensDevolvidos += (int) $it['qtd_devolvida'];
+        }
+        $consignado = ['id' => (int) $c['id'], 'numero' => $c['numero'], 'cliente_nome' => $c['cliente_nome'], 'valor_total' => (float) $c['valor_total'], 'valor_vendido' => (float) $c['valor_vendido'], 'data_criacao' => substr((string) $c['data_criacao'], 0, 16), 'token' => $token, 'itens' => $itens, 'total_itens_consignados' => $totalItensConsignados, 'total_itens_vendidos' => $totalItensVendidos, 'total_itens_devolvidos' => $totalItensDevolvidos];
     }
 }
 ?>
@@ -389,6 +397,9 @@ if ($dbOk && $token !== '') {
   <div class="totals">
     <div class="total"><span class="label">Valor total do consignado:</span> <span class="value">R$ <?= number_format((float) $consignado['valor_total'], 2, ',', '.') ?></span></div>
     <div class="total"><span class="label">Valor já vendido:</span> <span class="value">R$ <?= number_format((float) $consignado['valor_vendido'], 2, ',', '.') ?></span></div>
+    <div class="total"><span class="label">Total de itens consignados:</span> <span class="value"><?= (int) $consignado['total_itens_consignados'] ?></span></div>
+    <div class="total"><span class="label">Total de itens Vendidos:</span> <span class="value"><?= (int) $consignado['total_itens_vendidos'] ?></span></div>
+    <div class="total"><span class="label">Total de itens Devolvidos:</span> <span class="value"><?= (int) $consignado['total_itens_devolvidos'] ?></span></div>
   </div>
   <p class="hint">Ao confirmar, o administrador será notificado da venda.</p>
   <p class="hint"><a class="link" href="javascript:history.back()">Voltar</a></p>
