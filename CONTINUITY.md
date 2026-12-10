@@ -26,22 +26,24 @@ ou página do cliente — apenas o teste de validação foi adicionado (na
 
 ## Branch atual de trabalho
 
-`feat/produto-ficha-sem-x` (a partir da `master`, nao mergeada).
+`feat/produto-filamento-cores-exclusivo` (a partir da `master`, nao mergeada).
 Últimos commits na branch:
 | Commit | O que faz |
 |--------|-----------|
+| `4a32edd` | feat(produto): filamento e cores mutuamente exclusivos |
 | `445f138` | fix(produto): botao Fechar fixo no rodape + ESC fecha modais |
 | `842659f` | fix(produto): botao Fechar fixo no cabeçalho da ficha técnica |
 | `eefa73b` | fix(produto): remove X de fechar da ficha tecnica, mantém botao Fechar |
 | `2dd8633` | chore(continuity): registra estado da ficha técnica sem X de fechar |
 
-Modal de ficha técnica de produção — alterações pendentes de publicacao:
-- Modal abre sobreposto e centralizado no topo (overlay fixo)
-- Clique no nome do produto na lista abre a ficha (sem botao "Ficha" separado)
-- Botao X removido; botao "Fechar" fixo no rodapé do modal (position sticky bottom)
-- Conteúdo rolável abaixo do cabeçalho; rolagem não move o botão Fechar
-- Tecla ESC fecha qualquer modal aberta (produto, cliente, consignado, ficha, alertas)
-- Regra de calculo c.lh mantida intacta para painel e demais telas
+No cadastro de produto — alterações pendentes de publicacao:
+- Campo Filamento inicia VAZIO no modo novo (nao preenchido com o primeiro filamento cadastrado)
+- Campo Filamento exibe placeholder "Selecione o filamento... (IMPRESSÃO COR ÚNICA)"
+- Botao '+ Adicionar cor' nasce DESTRAVADO no modo novo; trava so se selecionar um filamento
+- Se adicionar uma cor, o campo Filamento fica desabilitado (busca bloqueada)
+- Se o usuario apagar o campo Filamento (incluindo backspace), o botao '+ Adicionar cor' reativa automaticamente (oninput limpa PF.d.f, atualiza o input e chama atualizaEstadoExclusivo(), que le o valor direto do input)
+- Exclusão mútua entre filamento e cores via funcao atualizaEstadoExclusivo()
+- Modal de ficha técnica: abre sobreposto e centralizado no topo, clique no nome do produto na lista abre a ficha, botao "Fechar" fixo no rodapé, tecla ESC fecha qualquer modal
 
 Testes validados localmente: 7/7 (5 smoke + 2 ficha tecnica).
 Aguardando "pode subir" do usuario para merge na master e push.
