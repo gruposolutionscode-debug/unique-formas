@@ -30,6 +30,7 @@ ou página do cliente — apenas o teste de validação foi adicionado (na
 Últimos commits na branch:
 | Commit | O que faz |
 |--------|-----------|
+| `445f138` | fix(produto): botao Fechar fixo no rodape + ESC fecha modais |
 | `842659f` | fix(produto): botao Fechar fixo no cabeçalho da ficha técnica |
 | `eefa73b` | fix(produto): remove X de fechar da ficha tecnica, mantém botao Fechar |
 | `2dd8633` | chore(continuity): registra estado da ficha técnica sem X de fechar |
@@ -37,8 +38,9 @@ ou página do cliente — apenas o teste de validação foi adicionado (na
 Modal de ficha técnica de produção — alterações pendentes de publicacao:
 - Modal abre sobreposto e centralizado no topo (overlay fixo)
 - Clique no nome do produto na lista abre a ficha (sem botao "Ficha" separado)
-- Botao X removido; cabeçalho fixo com título e botao "Fechar" no topo (sticky, independente da rolagem)
-- Conteúdo rolável abaixo do cabeçalho
+- Botao X removido; botao "Fechar" fixo no rodapé do modal (position sticky bottom)
+- Conteúdo rolável abaixo do cabeçalho; rolagem não move o botão Fechar
+- Tecla ESC fecha qualquer modal aberta (produto, cliente, consignado, ficha, alertas)
 - Regra de calculo c.lh mantida intacta para painel e demais telas
 
 Testes validados localmente: 7/7 (5 smoke + 2 ficha tecnica).
