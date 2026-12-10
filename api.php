@@ -477,6 +477,59 @@ function requirePerm($db, $modulo, $operacao) {
         out(['erro' => 'Você não tem permissão para esta operação.'], 403);
     }
 }
+// ---- Handlers fatiados do switch (Etapa 4): corpos identicos aos cases originais ----
+function fnFp($db, $in) {
+    $op = $in['op'] ?? '';
+    if ($op === 'excluir') { requirePerm($db, 'configuracoes', 'excluir'); } else { requirePerm($db, 'configuracoes', 'editar'); }
+    if ($op === 'excluir') {
+        $id = (int) ($in['id'] ?? 0);
+        if ($id <= 0) out(['erro' => 'Informe o id da forma de pagamento.'], 422);
+        $db->prepare('DELETE FROM formas_pagamento WHERE id=?')->execute([$id]);
+        out(['ok' => 1]);
+    }
+    $id  = (int) ($in['id'] ?? 0);
+    $nm  = s($in['n'] ?? '', 60);
+    $at  = (int) ($in['a'] ?? 1);
+    if ($nm === '') out(['erro' => 'Informe o nome da forma de pagamento.'], 422);
+    if ($id > 0) {
+        $db->prepare('UPDATE formas_pagamento SET nome=?, ativo=? WHERE id=?')->execute([$nm, $at, $id]);
+        out(['ok' => 1, 'id' => $id]);
+    }
+    $db->prepare('INSERT INTO formas_pagamento (nome, ativo) VALUES (?,?)')->execute([$nm, $at]);
+    out(['ok' => 1, 'id' => (int) $db->lastInsertId()]);
+}
+function fnCliente($db, $in) {
+    $id = (int) ($in['id'] ?? 0);
+    requirePerm($db, 'clientes', $id > 0 ? 'editar' : 'criar');
+    $nm = s($in['n'] ?? '', 120); $tel = s($in['tel'] ?? '', 255); $em = s($in['em'] ?? '', 150); $end = s($in['end'] ?? '', 255);
+    if ($nm === '') out(['erro' => 'O nome do cliente é obrigatório.'], 422);
+    if ($em !== '' && !filter_var($em, FILTER_VALIDATE_EMAIL)) out(['erro' => 'E-mail inválido.'], 422);
+    $st = $db->prepare('SELECT id FROM clientes WHERE nome=? AND id<>?'); $st->execute([$nm, $id]);
+    if ($st->fetch()) out(['erro' => 'Já existe um cliente com este nome.'], 409);
+    if ($id > 0) {
+        $db->prepare('UPDATE clientes SET nome=?, telefones=?, email=?, endereco=? WHERE id=?')->execute([$nm, $tel, $em, $end, $id]);
+        $db->prepare('UPDATE vendas SET cliente=? WHERE cliente_id=?')->execute([$nm, $id]);
+        out(['id' => $id]);
+    }
+    $db->prepare('INSERT INTO clientes (nome, telefones, email, endereco) VALUES (?,?,?,?)')->execute([$nm, $tel, $em, $end]);
+    out(['id' => (int) $db->lastInsertId()]);
+}
+function fnClienteDel($db, $in) {
+    requirePerm($db, 'clientes', 'excluir');
+    $db->prepare('DELETE FROM clientes WHERE id=?')->execute([(int) ($in['id'] ?? 0)]); out(['ok' => 1]);
+}
+function fnAjuste($db, $in) {
+    requirePerm($db, 'estoque', 'criar');
+    $pid = (int) ($in['pid'] ?? 0); $q = (int) ($in['q'] ?? 0); $dt = dataOk($in['dt'] ?? ''); $m = s($in['m'] ?? '', 255);
+    if ($pid <= 0 || $q === 0 || abs($q) > 1000000 || !$dt) out(['erro' => 'Informe a data e uma quantidade diferente de zero.'], 422);
+    motivoObrigatorio($m, 'do ajuste');
+    $db->beginTransaction();
+    $info = loteInfo($db, $pid);
+    if (!$info) { $db->rollBack(); out(['erro' => 'Lote não encontrado.'], 422); }
+    if ($info['disp'] + $q < 0) { $db->rollBack(); out(['erro' => 'A saída é maior que o saldo do lote (disponível: ' . max(0, $info['disp']) . ').'], 409); }
+    estoqueAjuste($db, $pid, $q, $m, $dt);
+    $db->commit(); out(['ok' => 1]);
+}
 
 try {
     switch ($a) {
@@ -572,26 +625,7 @@ try {
         if (!empty($in['ren']) && count($in['ren']) == 2)
             $db->prepare('UPDATE produtos SET filamento=? WHERE filamento=?')->execute([s($in['ren'][1], 60), s($in['ren'][0], 60)]);
         $db->commit(); out(['ok' => 1]);
-    case 'fp': // gerenciar formas de pagamento: salvar (criar/editar) e excluir
-        $op = $in['op'] ?? '';
-        if ($op === 'excluir') { requirePerm($db, 'configuracoes', 'excluir'); } else { requirePerm($db, 'configuracoes', 'editar'); }
-        if ($op === 'excluir') {
-            $id = (int) ($in['id'] ?? 0);
-            if ($id <= 0) out(['erro' => 'Informe o id da forma de pagamento.'], 422);
-            $db->prepare('DELETE FROM formas_pagamento WHERE id=?')->execute([$id]);
-            out(['ok' => 1]);
-        }
-        // salvar: criar ou editar
-        $id  = (int) ($in['id'] ?? 0);
-        $nm  = s($in['n'] ?? '', 60);
-        $at  = (int) ($in['a'] ?? 1);
-        if ($nm === '') out(['erro' => 'Informe o nome da forma de pagamento.'], 422);
-        if ($id > 0) {
-            $db->prepare('UPDATE formas_pagamento SET nome=?, ativo=? WHERE id=?')->execute([$nm, $at, $id]);
-            out(['ok' => 1, 'id' => $id]);
-        }
-        $db->prepare('INSERT INTO formas_pagamento (nome, ativo) VALUES (?,?)')->execute([$nm, $at]);
-        out(['ok' => 1, 'id' => (int) $db->lastInsertId()]);
+    case 'fp': fnFp($db, $in); break; // gerenciar formas de pagamento: salvar (criar/editar) e excluir
     case 'prod':
         $v = prodVals($in); $id = (int) ($in['id'] ?? 0);
         requirePerm($db, 'produtos', $id > 0 ? 'editar' : 'criar');
@@ -709,24 +743,8 @@ try {
             out(['ok' => 1, 'arq' => ['id' => (int) $db->lastInsertId(), 'tipo' => $tipo, 'nome_original' => s($f['name'] ?? '', 255), 'tamanho' => (int) $f['size'], 'mime' => $mime]]);
         }
         out(['erro' => 'Operação inválida.'], 422);
-    case 'cliente': // cadastro de cliente: so o nome e obrigatorio
-        $id = (int) ($in['id'] ?? 0);
-        requirePerm($db, 'clientes', $id > 0 ? 'editar' : 'criar');
-        $nm = s($in['n'] ?? '', 120); $tel = s($in['tel'] ?? '', 255); $em = s($in['em'] ?? '', 150); $end = s($in['end'] ?? '', 255);
-        if ($nm === '') out(['erro' => 'O nome do cliente é obrigatório.'], 422);
-        if ($em !== '' && !filter_var($em, FILTER_VALIDATE_EMAIL)) out(['erro' => 'E-mail inválido.'], 422);
-        $st = $db->prepare('SELECT id FROM clientes WHERE nome=? AND id<>?'); $st->execute([$nm, $id]);
-        if ($st->fetch()) out(['erro' => 'Já existe um cliente com este nome.'], 409);
-        if ($id > 0) {
-            $db->prepare('UPDATE clientes SET nome=?, telefones=?, email=?, endereco=? WHERE id=?')->execute([$nm, $tel, $em, $end, $id]);
-            $db->prepare('UPDATE vendas SET cliente=? WHERE cliente_id=?')->execute([$nm, $id]);
-            out(['id' => $id]);
-        }
-        $db->prepare('INSERT INTO clientes (nome, telefones, email, endereco) VALUES (?,?,?,?)')->execute([$nm, $tel, $em, $end]);
-        out(['id' => (int) $db->lastInsertId()]);
-    case 'cliente_del': // as vendas antigas mantem o nome do cliente
-        requirePerm($db, 'clientes', 'excluir');
-        $db->prepare('DELETE FROM clientes WHERE id=?')->execute([(int) ($in['id'] ?? 0)]); out(['ok' => 1]);
+    case 'cliente': fnCliente($db, $in); break; // cadastro de cliente: so o nome e obrigatorio
+    case 'cliente_del': fnClienteDel($db, $in); break; // as vendas antigas mantem o nome do cliente
     case 'venda': // registra venda/consignacao/pedido/brinde e da baixa no estoque (qtd - saidas)
         requirePerm($db, 'pedidos', !empty($in['id']) ? 'editar' : 'criar');
         error_log('VENDA DEBUG: id='.($in['id'] ?? 'nova').' t='.($in['t'] ?? '').' it='.json_encode($in['it'] ?? []));
@@ -851,17 +869,7 @@ try {
             error_log('VENDA DEBUG: ERROR '.$e->getMessage());
             out(['erro' => 'Erro ao gravar venda: ' . $e->getMessage()], 500);
         }
-    case 'ajuste': // ajuste de estoque de um lote: data, quantidade (+/-) e motivo obrigatorios
-        requirePerm($db, 'estoque', 'criar');
-        $pid = (int) ($in['pid'] ?? 0); $q = (int) ($in['q'] ?? 0); $dt = dataOk($in['dt'] ?? ''); $m = s($in['m'] ?? '', 255);
-        if ($pid <= 0 || $q === 0 || abs($q) > 1000000 || !$dt) out(['erro' => 'Informe a data e uma quantidade diferente de zero.'], 422);
-        motivoObrigatorio($m, 'do ajuste');
-        $db->beginTransaction();
-        $info = loteInfo($db, $pid);
-        if (!$info) { $db->rollBack(); out(['erro' => 'Lote não encontrado.'], 422); }
-        if ($info['disp'] + $q < 0) { $db->rollBack(); out(['erro' => 'A saída é maior que o saldo do lote (disponível: ' . max(0, $info['disp']) . ').'], 409); }
-        estoqueAjuste($db, $pid, $q, $m, $dt);
-        $db->commit(); out(['ok' => 1]);
+    case 'ajuste': fnAjuste($db, $in); break; // ajuste de estoque de um lote: data, quantidade (+/-) e motivo obrigatorios
     case 'montar': // montagem de produto composto: baixa componentes, adiciona estoque do composto
         requirePerm($db, 'producao', 'criar');
         $pid = (int) ($in['pid'] ?? 0); $q = (int) n($in['q'] ?? 0, 1000000);
