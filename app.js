@@ -369,11 +369,12 @@ function buscaPFil(v){
 const PF_CORES_MAX=4;
 function pfCoresTotal(){return PF.cores.reduce((a,c)=>a+(NUM(c.gramas)||0),0);}
 function atualizaEstadoExclusivo(){
-  const temFilamento = !!(PF.d.f||'').trim();
-  const temCores = PF.cores.length > 0;
   const inpFil = document.getElementById('pffil');
   const btnAddCor = document.getElementById('pfaddcor');
   const secCores = document.getElementById('pfcoresec');
+  // Le valor diretamente do input para garantir que backspace/apagar funcione
+  const temFilamento = !!(inpFil && inpFil.value||'').trim();
+  const temCores = PF.cores.length > 0;
   // Se há filamento selecionado, desabilita adicionar/editar cores
   if(btnAddCor){
     if(temFilamento){
