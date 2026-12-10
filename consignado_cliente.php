@@ -3,73 +3,107 @@
 // Sem autenticação de admin: valida apenas o token conectando diretamente ao banco.
 header('Content-Type: text/html; charset=utf-8');
 require __DIR__ . '/config.php';
+session_start(); // usado para padrão Post/Redirect/Get (evita reenvio de venda ao dar F5)
 $token = $_GET['token'] ?? ($_POST['token'] ?? '');
 $consignado = null;
 $erro = '';
 $sucessoVenda = false;
 $erroVenda = '';
+
+// Padrão Post/Redirect/Get: processa venda no POST, salva resultado na sessão
+// e redireciona para GET. Assim, dar F5 não reenvia o POST e não duplica a venda.
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['acao'] ?? '') === 'vender' && $token !== '') {
+    $itensVenda = [];
+    foreach (($_POST['itens'] ?? []) as $itemIdStr => $arr) {
+        $qq = isset($arr['qtd']) ? (int) $arr['qtd'] : 0;
+        if ((int) $itemIdStr > 0 && $qq > 0) $itensVenda[] = ['id' => (int) $itemIdStr, 'q' => $qq];
+    }
+    require_once __DIR__ . '/consignado_core.php';
+    try {
+        $db = new PDO('mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4', DB_USER, DB_PASS, [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_EMULATE_PREPARES => false,
+        ]);
+        $r = consignadoVenderCliente($db, $token, $itensVenda, $_SERVER['REMOTE_ADDR'] ?? '');
+    } catch (PDOException $e) {
+        $r = ['ok' => false, 'erro' => 'Erro ao conectar ao banco.'];
+    }
+    if ($r['ok']) {
+        $_SESSION['consignado_venda_ok'] = true;
+        $_SESSION['consignado_venda_valor'] = (float) $r['valor'];
+        $_SESSION['consignado_venda_qtd'] = (int) $r['qtd'];
+    } else {
+        $_SESSION['consignado_venda_erro'] = $r['erro'];
+    }
+    header('Location: consignado_cliente.php?token=' . urlencode($token));
+    exit;
+}
+
+// Lê resultado da sessão (definido após redirect do POST) e limpa para não reexibir no próximo F5
+if (!empty($_SESSION['consignado_venda_ok'])) {
+    $sucessoVenda = true;
+    unset($_SESSION['consignado_venda_ok']);
+    unset($_SESSION['consignado_venda_valor']);
+    unset($_SESSION['consignado_venda_qtd']);
+}
+if (!empty($_SESSION['consignado_venda_erro'])) {
+    $erroVenda = $_SESSION['consignado_venda_erro'];
+    unset($_SESSION['consignado_venda_erro']);
+}
+
+// Consulta ao banco (somente para exibição da página)
 try {
     $db = new PDO('mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4', DB_USER, DB_PASS, [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         PDO::ATTR_EMULATE_PREPARES => false,
     ]);
-    // Schema garantido por ensureSchema() no api.php (load) — sem DDL por request aqui.
-    // Banco criado so pelos .sql tambem recebe qtd_devolvida (ver sql/consignados.sql).
-    // Venda pela implementacao unica (consignado_core.php), que desconta devolvidos.
-    require_once __DIR__ . '/consignado_core.php';
-    if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['acao'] ?? '') === 'vender' && $token !== '') {
-        $itensVenda = [];
-        foreach (($_POST['itens'] ?? []) as $itemIdStr => $arr) {
-            $qq = isset($arr['qtd']) ? (int) $arr['qtd'] : 0;
-            if ((int) $itemIdStr > 0 && $qq > 0) $itensVenda[] = ['id' => (int) $itemIdStr, 'q' => $qq];
-        }
-        $r = consignadoVenderCliente($db, $token, $itensVenda, $_SERVER['REMOTE_ADDR'] ?? '');
-        if ($r['ok']) { $sucessoVenda = true; } else { $erroVenda = $r['erro']; }
-    }
-    $concluido = null;
-    if ($token !== '') {
-        $st = $db->prepare('SELECT id, numero, cliente_nome, valor_total, valor_vendido, data_criacao FROM consignados WHERE token=? AND status="ativo"');
-        $st->execute([$token]);
-        $c = $st->fetch();
-        if (!$c) {
-            // Verificar se está concluído
-            $st2 = $db->prepare('SELECT id, numero, cliente_nome, valor_total, valor_vendido, data_criacao FROM consignados WHERE token=? AND status="concluido"');
-            $st2->execute([$token]);
-            $c2 = $st2->fetch();
-            if ($c2) {
-                // Buscar data da última venda
-                $st3 = $db->prepare('SELECT MAX(data_hora) as ultima_venda FROM consignado_vendas WHERE consignado_id=?');
-                $st3->execute([(int) $c2['id']]);
-                $ultima = $st3->fetch();
-                $concluido = ['id' => (int) $c2['id'], 'numero' => $c2['numero'], 'cliente_nome' => $c2['cliente_nome'], 'valor_total' => (float) $c2['valor_total'], 'valor_vendido' => (float) $c2['valor_vendido'], 'data_criacao' => substr((string) $c2['data_criacao'], 0, 16), 'ultima_venda' => $ultima['ultima_venda'] ? substr((string) $ultima['ultima_venda'], 0, 16) : '', 'token' => $token];
-            } else {
-                $erro = 'Consignado não encontrado.';
-            }
-        } else {
-            $st = $db->prepare('SELECT ci.id, ci.produto_nome, ci.qtd_entregue, ci.qtd_vendida, ci.qtd_devolvida, ci.preco_unit, ci.subtotal,
-               (SELECT pa.id FROM produto_arquivos pa WHERE pa.produto_id = ci.produto_id AND pa.tipo=\'imagem\' ORDER BY pa.id DESC LIMIT 1) as imagem_id
-            FROM consignado_itens ci WHERE ci.consignado_id=? ORDER BY ci.id');
-            $st->execute([(int) $c['id']]);
-            $itens = [];
-            foreach ($st->fetchAll() as $r) {
-                $itens[] = [
-                    'id' => (int) $r['id'],
-                    'produto_nome' => $r['produto_nome'],
-                    'qtd_entregue' => (int) $r['qtd_entregue'],
-                    'qtd_vendida' => (int) $r['qtd_vendida'],
-                    'qtd_devolvida' => (int) ($r['qtd_devolvida'] ?? 0),
-                    'preco_unit' => (float) $r['preco_unit'],
-                    'subtotal' => (float) $r['subtotal'],
-                    'qtd_restante' => (int) $r['qtd_entregue'] - (int) $r['qtd_vendida'] - (int) ($r['qtd_devolvida'] ?? 0),
-                    'imagem_id' => $r['imagem_id'] ? (int) $r['imagem_id'] : null,
-                ];
-            }
-            $consignado = ['id' => (int) $c['id'], 'numero' => $c['numero'], 'cliente_nome' => $c['cliente_nome'], 'valor_total' => (float) $c['valor_total'], 'valor_vendido' => (float) $c['valor_vendido'], 'data_criacao' => substr((string) $c['data_criacao'], 0, 16), 'token' => $token, 'itens' => $itens];
-        }
-    }
+    $dbOk = true;
 } catch (PDOException $e) {
-    $erro = 'Erro ao consultar o banco de dados.';
+    $dbOk = false;
+    $erro = 'Erro ao conectar ao banco de dados.';
+}
+
+if ($dbOk && $token !== '') {
+    $st = $db->prepare('SELECT id, numero, cliente_nome, valor_total, valor_vendido, data_criacao FROM consignados WHERE token=? AND status="ativo"');
+    $st->execute([$token]);
+    $c = $st->fetch();
+    if (!$c) {
+        // Verificar se está concluído
+        $st2 = $db->prepare('SELECT id, numero, cliente_nome, valor_total, valor_vendido, data_criacao FROM consignados WHERE token=? AND status="concluido"');
+        $st2->execute([$token]);
+        $c2 = $st2->fetch();
+        if ($c2) {
+            // Buscar data da última venda
+            $st3 = $db->prepare('SELECT MAX(data_hora) as ultima_venda FROM consignado_vendas WHERE consignado_id=?');
+            $st3->execute([(int) $c2['id']]);
+            $ultima = $st3->fetch();
+            $concluido = ['id' => (int) $c2['id'], 'numero' => $c2['numero'], 'cliente_nome' => $c2['cliente_nome'], 'valor_total' => (float) $c2['valor_total'], 'valor_vendido' => (float) $c2['valor_vendido'], 'data_criacao' => substr((string) $c2['data_criacao'], 0, 16), 'ultima_venda' => $ultima['ultima_venda'] ? substr((string) $ultima['ultima_venda'], 0, 16) : '', 'token' => $token];
+        } else {
+            $erro = 'Consignado não encontrado.';
+        }
+    } else {
+        $st = $db->prepare('SELECT ci.id, ci.produto_nome, ci.qtd_entregue, ci.qtd_vendida, ci.qtd_devolvida, ci.preco_unit, ci.subtotal,
+           (SELECT pa.id FROM produto_arquivos pa WHERE pa.produto_id = ci.produto_id AND pa.tipo=\'imagem\' ORDER BY pa.id DESC LIMIT 1) as imagem_id
+        FROM consignado_itens ci WHERE ci.consignado_id=? ORDER BY ci.id');
+        $st->execute([(int) $c['id']]);
+        $itens = [];
+        foreach ($st->fetchAll() as $r) {
+            $itens[] = [
+                'id' => (int) $r['id'],
+                'produto_nome' => $r['produto_nome'],
+                'qtd_entregue' => (int) $r['qtd_entregue'],
+                'qtd_vendida' => (int) $r['qtd_vendida'],
+                'qtd_devolvida' => (int) ($r['qtd_devolvida'] ?? 0),
+                'preco_unit' => (float) $r['preco_unit'],
+                'subtotal' => (float) $r['subtotal'],
+                'qtd_restante' => (int) $r['qtd_entregue'] - (int) $r['qtd_vendida'] - (int) ($r['qtd_devolvida'] ?? 0),
+                'imagem_id' => $r['imagem_id'] ? (int) $r['imagem_id'] : null,
+            ];
+        }
+        $consignado = ['id' => (int) $c['id'], 'numero' => $c['numero'], 'cliente_nome' => $c['cliente_nome'], 'valor_total' => (float) $c['valor_total'], 'valor_vendido' => (float) $c['valor_vendido'], 'data_criacao' => substr((string) $c['data_criacao'], 0, 16), 'token' => $token, 'itens' => $itens];
+    }
 }
 ?>
 <!DOCTYPE html>
@@ -95,7 +129,7 @@ try {
   *{box-sizing:border-box}
   html{-webkit-text-size-adjust:100%}
   body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;margin:0;background:var(--bg);color:var(--ink);line-height:1.5;-webkit-font-smoothing:antialiased}
-  .card{max-width:480px;margin:16px auto;background:var(--surface);border-radius:var(--radius);padding:24px;box-shadow:var(--shadow);border:1px solid var(--border)}
+  .card{max-width:480px;margin:16px auto;background:var(--surface);border-radius:var(--radius);padding:10px 12px;box-shadow:0 2px 8px rgba(0,0,0,0.04)}
   h1{font-size:22px;margin:0 0 8px;color:var(--brand);font-weight:800;letter-spacing:-0.4px}
   .sub{font-size:14px;color:var(--muted);margin:0 0 16px}
   .info{font-size:14px;margin:0 0 16px;padding:12px 16px;background:#fff8e1;border-radius:10px;border-left:4px solid var(--brand);color:#5a3a00}
@@ -124,6 +158,27 @@ try {
     font-size:11.5px;
     color:var(--muted);
     margin-left:6px;
+  }
+  .prod-header{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    margin-bottom:6px;
+  }
+  .prod-img{
+    width:36px;
+    height:36px;
+    object-fit:cover;
+    border-radius:6px;
+    border:1px solid var(--border);
+    flex:none;
+  }
+  .prod-name{
+    font-size:15px;
+    font-weight:700;
+    color:var(--ink);
+    margin:0;
+    word-break:break-word;
   }
   .prod-info{
     display:flex;
@@ -215,33 +270,6 @@ try {
   .btn-qty:active{
     transform:translateY(1px);
   }
-  /* Produto card com imagem 1:1 */
-  .prod-header{
-    display:flex;
-    align-items:center;
-    gap:8px;
-    margin-bottom:6px;
-  }
-  .prod-img{
-    width:36px;
-    height:36px;
-    object-fit:cover;
-    border-radius:6px;
-    border:1px solid var(--border);
-    flex:none;
-  }
-  .prod-name{
-    font-size:15px;
-    font-weight:700;
-    color:var(--ink);
-    margin:0;
-    word-break:break-word;
-  }
-  .prod-id{
-    font-size:11.5px;
-    color:var(--muted);
-    margin-left:6px;
-  }
   .btn{
     background:var(--brand);
     color:#fff;
@@ -304,13 +332,6 @@ try {
     input.qty{max-width:120px}
     .btn-qty{width:36px;height:36px;font-size:16px}
     .total{font-size:13px}
-    .total{font-size:13px}
-  }
-  @media (min-width: 761px){
-    .prod-info{gap:16px}
-    .prod-col{min-width:140px}
-    .prod-col .val{font-size:15px}
-    input.qty{width:90px;padding:10px;font-size:15px}
   }
 </style>
 </head>
