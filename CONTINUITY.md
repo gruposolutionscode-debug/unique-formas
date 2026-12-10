@@ -37,12 +37,14 @@ ou página do cliente — apenas o teste de validação foi adicionado (na
 | `2dd8633` | chore(continuity): registra estado da ficha técnica sem X de fechar |
 
 No cadastro de produto — alterações pendentes de publicacao:
-- Campo Filamento agora exibe placeholder "Selecione o filamento... (IMPRESSÃO COR ÚNICA)"
-- Exclusão mútua entre filamento e cores: se selecionar um filamento, o botao '+ Adicionar cor' fica desabilitado; se adicionar uma cor, o campo Filamento fica desabilitado (busca bloqueada)
-- Função atualizaEstadoExclusivo() gerencia o estado de exclusão mútua
+- Campo Filamento inicia VAZIO no modo novo (nao preenchido com o primeiro filamento cadastrado)
+- Campo Filamento exibe placeholder "Selecione o filamento... (IMPRESSÃO COR ÚNICA)"
+- Botao '+ Adicionar cor' nasce DESTRAVADO no modo novo; trava so se selecionar um filamento
+- Se adicionar uma cor, o campo Filamento fica desabilitado (busca bloqueada)
+- Exclusão mútua entre filamento e cores via funcao atualizaEstadoExclusivo()
 - Modal de ficha técnica: abre sobreposto e centralizado no topo, clique no nome do produto na lista abre a ficha, botao "Fechar" fixo no rodapé, tecla ESC fecha qualquer modal
 
-Testes validados localmente: 7/7 (5 smoke + 2 ficha tecnica) antes das alteracoes de filamento/cores.
+Testes validados localmente: 7/7 (5 smoke + 2 ficha tecnica).
 Aguardando "pode subir" do usuario para merge na master e push.
 
 Últimos commits no topo da `master`:
