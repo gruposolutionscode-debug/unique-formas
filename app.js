@@ -272,10 +272,10 @@ function produtos(){
   <td style="white-space:nowrap"><button class="sm" title="Nova produção (lote) deste mesmo produto, mantendo o código" data-clone="${i}">+ Novo lote</button></td>
   <td class="c"><b>${esc(p.cod)}</b></td>
   <td class="c"><span class="st ${p.tipo==='composto'?'ATENÇÃO':'OK'}">${p.tipo==='composto'?'Composto':'Simples'}</span></td>
-  <td class="l" data-full="${esc(p.n)}"><b class="pn">${esc(p.n)||'(sem nome)'}</b></td>
+  <td class="l" data-full="${esc(p.n)}" data-ft="${i}" style="cursor:pointer"><b class="pn">${esc(p.n)||'(sem nome)'}</b></td>
   <td class="calc">${brl(c.tot)}</td><td class="calc"><b>${brl(c.un)}</b></td><td class="calc"><b style="color:${c.lu<0?'#b71c1c':'inherit'}">${brl(c.lu)}</b></td>
   <td class="calc">${pc(c.mg)}</td><td class="calc">${brl(p.v)}</td><td class="calc">${brl(c.sug)}</td><td class="calc" style="font-weight:700;color:${dispVal<=0?'#b71c1c':'inherit'}">${dispVal}</td><td class="calc c">${st(c.st)}</td>
-  <td class="c" style="white-space:nowrap"><button class="sm" title="Alterar os dados deste lote" data-edit="${i}">Alterar</button> <button class="del" title="Excluir este lote" data-del="${i}">Excluir</button>${p.tipo==='composto'?' <button class="sm" title="Montar este produto composto" data-montar="'+i+'">Montar</button>':''}<button class="sm" title="Ficha técnica de produção" data-ft="${i}">Ficha</button></td></tr>`}).join('')}
+  <td class="c" style="white-space:nowrap"><button class="sm" title="Alterar os dados deste lote" data-edit="${i}">Alterar</button> <button class="del" title="Excluir este lote" data-del="${i}">Excluir</button>${p.tipo==='composto'?' <button class="sm" title="Montar este produto composto" data-montar="'+i+'">Montar</button>':''}</td></tr>`}).join('')}
   </table></div></div></div>
   <div id="ftmodal" style="display:none"></div>`;
 }
@@ -289,6 +289,13 @@ function openFT(i){
   const imgHtml=p.imagem?`<img src="${API}?a=prod_arq&op=ver&id=${p.imagem.id}" alt="Refer\u00eancia" style="max-width:100%;max-height:200px;border:1px solid var(--border);border-radius:6px"><div style="font-size:12px;color:var(--muted);margin-top:4px">${esc(p.imagem.nome||'Imagem de refer\u00eancia')}</div>`:'<p style="font-size:12px;color:var(--muted)">Nenhuma imagem de refer\u00eancia.</p>';
   m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true"><button type="button" class="pfbox-x" id="ftx" title="Fechar">\u2715</button><h2 style="margin:0 0 12px;display:flex;align-items:center;gap:8px"><span style="color:var(--accent)">\ud83d\udccb</span> Ficha T\u00e9cnica \u2014 ${esc(p.n)}</h2><div style="display:flex;gap:16px"><div style="flex:1"><h3 style="font-size:13px;color:var(--muted);margin:0 0 8px">Identifica\u00e7\u00e3o</h3><table style="width:100%;font-size:13px"><tr><td style="padding:4px 0;color:var(--muted)">C\u00f3digo</td><td class="l"><b>${esc(p.cod)}</b></td></tr><tr><td style="padding:4px 0;color:var(--muted)">Tipo</td><td class="l">${p.tipo==='composto'?'Composto':'Simples'}</td></tr><tr><td style="padding:4px 0;color:var(--muted)">Filamento principal</td><td class="l">${esc(p.f||'-')}</td></tr><tr><td style="padding:4px 0;color:var(--muted)">Quantidade/bandeja</td><td class="c">${p.q}</td></tr><tr><td style="padding:4px 0;color:var(--muted)">Tempo de impress\u00e3o</td><td class="c">${p.h?p.h+' h':'-'}</td></tr><tr><td style="padding:4px 0;color:var(--muted)">Pre\u00e7o de venda/un</td><td class="c">${brl(p.v)}</td></tr></table></div><div style="flex:1"><h3 style="font-size:13px;color:var(--muted);margin:0 0 8px">Custo de fabrica\u00e7\u00e3o</h3><table style="width:100%;font-size:13px"><tr><td style="padding:4px 0;color:var(--muted)">Custo da bandeja</td><td class="c">${brl(c.tot)}</td></tr><tr><td style="padding:4px 0;color:var(--muted)">Custo/unidade</td><td class="c"><b>${brl(c.un)}</b></td></tr><tr><td style="padding:4px 0;color:var(--muted)">Lucro/unidade</td><td class="c">${brl(c.lu)}</td></tr><tr><td style="padding:4px 0;color:var(--muted)">Margem</td><td class="c">${pc(c.mg)}</td></tr><tr><td style="padding:4px 0;color:var(--muted)">Lucro/hora</td><td class="c">${brl(c.lh)}</td></tr><tr><td style="padding:4px 0;color:var(--muted)">Pre\u00e7o sugerido</td><td class="c">${brl(c.sug)}</td></tr></table></div></div><h3 style="font-size:13px;color:var(--muted);margin:16px 0 8px">\ud83c\udfa8 Cores de filamento</h3><div style="border:1px solid var(--border);border-radius:6px;padding:10px">${coresHtml}</div><h3 style="font-size:13px;color:var(--muted);margin:16px 0 8px">\ud83d\udcc1 Arquivos (3MF / STL)</h3><div style="border:1px solid var(--border);border-radius:6px;padding:10px">${arqsHtml}</div><h3 style="font-size:13px;color:var(--muted);margin:16px 0 8px">\ud83d\uddbc\ufe0f Imagem de refer\u00eancia</h3><div style="border:1px solid var(--border);border-radius:6px;padding:10px;text-align:center">${imgHtml}</div><div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px"><button class="b" id="ftclose">Fechar</button></div></div>`;
   m.style.display='flex';
+  m.style.position='fixed';
+  m.style.inset='0';
+  m.style.zIndex='1000';
+  m.style.background='rgba(0,0,0,0.35)';
+  m.style.alignItems='center';
+  m.style.justifyContent='center';
+  m.style.padding='16px';
   document.getElementById('ftclose').onclick=()=>{m.style.display='none';m.innerHTML=''};
   document.getElementById('ftx').onclick=()=>{m.style.display='none';m.innerHTML=''};
 }
@@ -1849,7 +1856,7 @@ document.addEventListener('click',async e=>{
     catch(x){if(x.message!='login')notify(x.message)}return}
   if(d.clone!==undefined){openPF('lot',+d.clone);return}
   if(d.edit!==undefined){openPF('edit',+d.edit);return}
-  if(d.ft!==undefined){openFT(+d.ft);return}
+  const ftt=t.closest&&t.closest('[data-ft]');if(ftt){openFT(+ftt.dataset.ft);return}
   if(d.montar!==undefined){openMontarModal(+d.montar);return}
   if(t.closest('#pfcancel')){closePF();return}
   if(t.closest('#pfsave')){await savePF();return}

@@ -792,6 +792,17 @@ table.rt tr:focus-within td select {
   box-shadow: 0 12px 40px rgba(0,0,0,.25);
 }
 
+/* Modal de ficha técnica: .mbox sobreposto, centralizado na frente da lista */
+#ftmodal .mbox {
+  position: relative;
+  width: 92vw;
+  max-width: 640px;
+  max-height: 90vh;
+  overflow-y: auto;
+  margin: 0;
+  box-shadow: 0 12px 40px rgba(0,0,0,.25);
+}
+
 .pf-scroll {
   overflow-y: auto;
   overflow-x: hidden;
