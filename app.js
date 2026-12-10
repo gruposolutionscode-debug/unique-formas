@@ -1037,28 +1037,71 @@ function estoque(){
 }
 function labelRT(){document.querySelectorAll('table.rt').forEach(t=>{const h=[...t.rows[0].cells].map(c=>c.textContent);[...t.rows].slice(1).forEach(r=>[...r.cells].forEach((c,i)=>c.dataset.l=h[i]||''))})}
 let C={id:0,n:'',tel:'',em:'',end:'',q:''};
-const C0=()=>({id:0,n:'',tel:'',em:'',end:'',q:C.q});
+const C0=()=>({id:0,n:'',tc:'pf',cpf:'',cnpj:'',rs:'',tel:'',em:'',end:'',q:C.q});
 function clientes(){
   const ed=C.id>0;
-  return `<div class="card"><h2>${ed?'Editar cliente':'Cadastro de clientes'}</h2>
-  <div class="fbar"><div class="fq"><label>Nome do cliente * (obrigatório)<input data-c="n" id="cn" value="${esc(C.n)}" maxlength="120" placeholder="Nome ou razão social" autocomplete="off"></label></div>
-  <div class="fq"><label>Telefones<input data-c="tel" value="${esc(C.tel)}" maxlength="255" placeholder="Ex.: (48) 99999-0000 / (48) 3333-0000" autocomplete="off"></label></div></div>
-  <div class="fbar"><div class="fq"><label>E-mail<input data-c="em" type="email" value="${esc(C.em)}" maxlength="150" placeholder="cliente@exemplo.com" autocomplete="off"></label></div>
-  <div class="fq"><label>Endereço<input data-c="end" value="${esc(C.end)}" maxlength="255" placeholder="Rua, número, bairro, cidade" autocomplete="off"></label></div></div>
-  <button class="b" id="csave">${ed?'Salvar alterações':'Salvar'}</button>${ed?' <button class="g" id="ccancel">Cancelar edição</button>':''}</div>
-  <div class="card"><h2>Clientes cadastrados</h2>
+  return `<div class="card"><h2>Cadastro de clientes</h2>
+  <p><button class="b" id="clienteNovo">+ Cadastrar Cliente</button></p>
   <div class="fbar"><div class="fq"><label>Buscar<input id="cq" type="search" value="${esc(C.q)}" placeholder="Nome, telefone, e-mail ou endereço" autocomplete="off"></label></div></div>
-  <p class="hint" id="csum"></p><div id="cwrap"></div></div>`;
+  <p class="hint" id="csum"></p><div id="cwrap"></div></div>
+  <div id="cmodal" style="display:none"></div>`;
 }
 function renderCli(){
   const w=document.getElementById('cwrap');if(!w)return;
   const terms=norm(C.q).split(/\s+/).filter(Boolean);
-  const L=S.cli.filter(c=>terms.every(t=>norm(c.n+' '+c.tel+' '+c.em+' '+c.end).includes(t)));
+  const L=S.cli.filter(c=>terms.every(t=>norm(c.n+' '+c.tel+' '+c.em+' '+c.end+' '+c.cpf+' '+c.cnpj+' '+c.rs).includes(t)));
   document.getElementById('csum').textContent=`${L.length} de ${S.cli.length} cliente(s)`;
-  w.innerHTML=L.length?`<div class="wrap"><table class="rt"><tr><th>Nome</th><th>Telefones</th><th>E-mail</th><th>Endereço</th><th>Registros de venda</th><th></th></tr>
-  ${L.map(c=>`<tr><td class="l"><b>${esc(c.n)}</b></td><td class="l" style="white-space:normal">${esc(c.tel)||'-'}</td><td class="l">${esc(c.em)||'-'}</td><td class="l" style="white-space:normal;min-width:200px">${esc(c.end)||'-'}</td><td class="c">${S.vendas.filter(v=>v.cid==c.id).length}</td><td class="c" style="white-space:nowrap"><button class="sm" data-cedit="${c.id}">Editar</button><button class="sm" data-cdel="${c.id}">Excluir</button></td></tr>`).join('')}</table></div>`:'<p class="hint">Nenhum cliente encontrado.</p>';
+  w.innerHTML=L.length?`<div class="wrap"><table class="rt"><tr><th>Nome</th><th class="c">Tipo</th><th class="c">CPF / CNPJ</th><th>Razão Social</th><th>Telefones</th><th>E-mail</th><th class="c">Cadastro</th><th class="c">Vendas</th><th></th></tr>
+  ${L.map(c=>`<tr><td class="l"><b>${esc(c.n)}</b></td><td class="c">${c.tc==='pj'?'PJ':'PF'}</td><td class="c">${c.tc==='pj'?(esc(c.cnpj)||'-'):(esc(c.cpf)||'-')}</td><td class="l" style="white-space:normal">${esc(c.rs)||'-'}</td><td class="l" style="white-space:normal">${esc(c.tel)||'-'}</td><td class="l">${esc(c.em)||'-'}</td><td class="c">${c.cr||'-'}</td><td class="c">${S.vendas.filter(v=>v.cid==c.id).length}</td><td class="c" style="white-space:nowrap"><button class="sm" data-cedit="${c.id}">Editar</button><button class="sm" data-cdel="${c.id}">Excluir</button></td></tr>`).join('')}</table></div>`:'<p class="hint">Nenhum cliente encontrado.</p>';
   labelRT();
 }
+// ===== Cadastro de cliente via modal =====
+let CL={id:0,n:'',tc:'pf',cpf:'',cnpj:'',rs:'',tel:'',em:'',end:''};
+function openCL(mode,i,tc){
+  if(mode==='edit'&&i!=null){
+    const c=S.cli.find(x=>x.id==i);if(!c)return;
+    CL={id:c.id,n:c.n,tc:c.tc||'pf',cpf:c.cpf||'',cnpj:c.cnpj||'',rs:c.rs||'',tel:c.tel||'',em:c.em||'',end:c.end||''};
+  } else {
+    CL={id:0,n:'',tc:tc||'pf',cpf:'',cnpj:'',rs:'',tel:'',em:'',end:''};
+  }
+  const isPJ=CL.tc==='pj';
+  const m=document.getElementById('cmodal');
+  m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:520px;width:92vw"><button type="button" class="pfbox-x" id="ccx" title="Fechar">✕</button><h2 style="display:flex;align-items:center;gap:8px"><span style="color:var(--accent)">👤</span> ${mode==='edit'?'Editar cliente':'Novo cliente'}</h2>
+  <label style="display:flex;align-items:center;gap:8px;margin:8px 0 4px"><strong>Tipo de cliente</strong>
+    <label style="margin-left:8px;cursor:pointer"><input name="cl_tipo" type="radio" value="pf" ${CL.tc!=='pj'?'checked':''} onchange="clTipo(this.value)"> Pessoa Física</label>
+    <label style="margin-left:16px;cursor:pointer"><input name="cl_tipo" type="radio" value="pj" ${CL.tc==='pj'?'checked':''} onchange="clTipo(this.value)"> Pessoa Jurídica</label>
+  </label>
+  <div id="cl_pf_fields" style="${isPJ?'display:none':''}">
+    <label>Nome do Cliente *<input data-cl="n" value="${esc(CL.n)}" maxlength="120" placeholder="Nome completo" style="width:100%"></label>
+    <label>CPF<input data-cl="cpf" value="${esc(CL.cpf)}" maxlength="20" placeholder="000.000.000-00" style="width:100%"></label>
+  </div>
+  <div id="cl_pj_fields" style="${isPJ?'':'display:none'}">
+    <label>Nome da Empresa (Razão Social) *<input data-cl="rs" value="${esc(CL.rs)}" maxlength="120" placeholder="Razão social" style="width:100%"></label>
+    <label>CNPJ<input data-cl="cnpj" value="${esc(CL.cnpj)}" maxlength="20" placeholder="00.000.000/0000-00" style="width:100%"></label>
+  </div>
+  <label>Telefones<input data-cl="tel" value="${esc(CL.tel)}" maxlength="255" placeholder="(48) 99999-0000" style="width:100%"></label>
+  <label>E-mail<input data-cl="em" type="email" value="${esc(CL.em)}" maxlength="150" placeholder="cliente@exemplo.com" style="width:100%"></label>
+  <label>Endereço<input data-cl="end" value="${esc(CL.end)}" maxlength="255" placeholder="Rua, número, bairro, cidade" style="width:100%"></label>
+  <div class="pf-foot" style="margin-top:12px"><button class="g" id="cclcancel" style="padding:6px 14px">Cancelar</button><button class="b" id="csalvarcliente" style="padding:6px 16px">Salvar</button></div></div>`;
+  m.style.display='flex';
+  const inp=m.querySelector('input[data-cl="n"]');if(inp)inp.focus();
+}
+function clTipo(v){openCL(CL.id>0?'edit':'new',CL.id,v);}
+function closeCL(){const m=document.getElementById('cmodal');m.style.display='none';m.innerHTML='';CL={id:0,n:'',tc:'pf',cpf:'',cnpj:'',rs:'',tel:'',em:'',end:''};}
+async function saveCL(){
+  const m=document.getElementById('cmodal');
+  const get=(k)=>{const i=m.querySelector('input[data-cl="'+k+'"]');return i?i.value.trim():'';};
+  const tipo=m.querySelector('input[name="cl_tipo"]:checked');CL.tc=tipo?tipo.value:'pf';
+  CL.n=get('n');CL.cpf=get('cpf');CL.cnpj=get('cnpj');CL.rs=get('rs');CL.tel=get('tel');CL.em=get('em');CL.end=get('end');
+  if(CL.tc==='pj'){if(CL.rs==='')return notify('A razão social é obrigatória para Pessoa Jurídica.');if(CL.cnpj==='')return notify('O CNPJ é obrigatório para Pessoa Jurídica.');CL.n=CL.rs;} // para PJ, o nome usado na lista é a razão social
+  else {if(CL.cpf==='')return notify('O CPF é obrigatório para Pessoa Física.');if(CL.n==='')return notify('O nome do cliente é obrigatório.');}
+  if(CL.n==='')return notify('O nome do cliente é obrigatório.');
+  try{
+    await api('cliente',{id:CL.id,n:CL.n,tipo_cliente:CL.tc,cpf:CL.cpf,cnpj:CL.cnpj,razao_social:CL.rs,tel:CL.tel,em:CL.em,end:CL.end});
+    closeCL();await carregar();notify(modeEdit?'Cliente alterado.':'Cliente cadastrado.','sucesso');
+  }catch(x){if(x.message!=='login')notify(x.message);}
+}
+let modeEdit=false;
 let usuSubTab='listar',usuPagina=1,usuQ='',usuNivel=0,usuAtivo='';
 let usuEditId=0,nivEditId=0;
 function usuarios(){
@@ -1509,6 +1552,10 @@ document.addEventListener('click',async e=>{
   if(d.cid){openConsignadoModal(+d.cid);return}
   if(d.cnread){try{await api('consignado',{op:'marcar_lida',id:+d.cnread});await carregarConsignados();render()}catch(x){notify(x.message)}return}
   if(t.id=='cnovo'){openConsignadoModal();return}
+  if(t.id=='clienteNovo'){modeEdit=false;openCL('new');return}
+  if(t.id=='ccx'){closeCL();return}
+  if(t.id=='cclcancel'){closeCL();return}
+  if(t.id=='csalvarcliente'){modeEdit=CL.id>0;await saveCL();return}
   if(t.id=='climpar'){
     CONS.filtro={q:'',status:'',dataDe:'',dataAte:'',periodo:''};
     const bEl=document.getElementById('cbusca'); if(bEl)bEl.value='';
@@ -1700,7 +1747,7 @@ document.addEventListener('click',async e=>{
   if(pn){try{const r=await api('cliente',{n:V.cl.trim()});await carregar();const c=S.cli.find(x=>x.id==r.id);if(c){V.cid=c.id;V.cl=c.n}render();notify('Cliente cadastrado. Complete os dados na aba Clientes.','sucesso');const f=document.getElementById('vpq');if(f)f.focus()}catch(x){if(x.message!='login')notify(x.message)}return}
   if(pp){const p=S.prod.find(x=>x.id==+pp.dataset.vpp);if(p){V.pid=p.id;V.pn=p.n;document.getElementById('vpq').value=p.n;document.getElementById('vresp').innerHTML='';const q=document.querySelector('[data-v=q]');q.focus();q.select()}return}
   if(pk){S.sel=+pk.dataset.pick;S.sp='';S.sq=0;render();return}
-  if(d.cedit){const c=S.cli.find(x=>x.id==+d.cedit);if(c){C={id:c.id,n:c.n,tel:c.tel,em:c.em,end:c.end,q:C.q};render();window.scrollTo(0,0);const f=document.getElementById('cn');if(f)f.focus()}return}
+  if(d.cedit){modeEdit=true;openCL('edit',+d.cedit);return}
   if(d.cdel){const c=S.cli.find(x=>x.id==+d.cdel);
     if(c&&confirm(`Excluir o cliente "${c.n}"? As vendas já registradas continuam com o nome dele.`)){
       try{await api('cliente_del',{id:c.id});if(C.id==c.id)C=C0();await carregar()}catch(x){if(x.message!='login')notify(x.message)}}return}
