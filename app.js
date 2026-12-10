@@ -553,9 +553,9 @@ let E={mode:'lotes',q:'',st:'',a:'',b:'',adj:null};
 const ajSum=pid=>S.aj.reduce((a,x)=>x.pid==pid?a+x.q:a,0);
 const outs=(pid,t)=>S.vendas.reduce((a,v)=>(v.st=='devolvida'||v.t!=t)?a:a+v.it.filter(i=>i.pid==pid).reduce((b,i)=>b+i.q,0),0);
 // Consignados do modulo novo (consignado_itens): entregue/vendido/restante por lote
-const consNovo=pid=>{const l=(S.consItens||[]).filter(x=>x.pid==pid);return {q:l.reduce((a,x)=>a+x.q,0),v:l.reduce((a,x)=>a+x.v,0),r:l.reduce((a,x)=>a+(x.q-x.v),0)};};
+const consNovo=pid=>{const l=(S.consItens||[]).filter(x=>x.pid==pid);return {q:l.reduce((a,x)=>a+x.q,0),v:l.reduce((a,x)=>a+x.v,0),d:l.reduce((a,x)=>a+(x.d||0),0),r:l.reduce((a,x)=>a+(x.q-x.v-(x.d||0)),0)};};
 // Vendido do consignado novo vira baixa no estoque (ajuste "Venda consignado ..."); por isso sai do Ajustes e vai para Vendido
-const ajustesExclCons=pid=>(S.aj||[]).reduce((a,x)=>x.pid==pid&&/^venda consignado/i.test(x.m||'')?a+x.q:a,0);
+const ajustesExclCons=pid=>(S.aj||[]).reduce((a,x)=>x.pid==pid&&/^(venda consignado|consignado |devolução consignado)/i.test(x.m||'')?a+x.q:a,0);
 const saidas=pid=>outs(pid,'venda')+outs(pid,'consignacao');
 const disp=p=>p.q+ajSum(p.id)-saidas(p.id);
 const lcode=p=>'L'+String(p.id).padStart(4,'0');

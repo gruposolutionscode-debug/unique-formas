@@ -606,8 +606,8 @@ try {
         $consItens = [];
         try {
             foreach (CONSIGNADOS_DDL as $q) { try { $db->exec($q); } catch (PDOException $e) {} }
-            foreach ($db->query('SELECT ci.produto_id, ci.qtd_entregue, ci.qtd_vendida, c.numero, c.status FROM consignado_itens ci JOIN consignados c ON c.id=ci.consignado_id WHERE ci.produto_id IS NOT NULL')->fetchAll() as $r)
-                $consItens[] = ['pid' => (int) $r['produto_id'], 'q' => (int) $r['qtd_entregue'], 'v' => (int) $r['qtd_vendida'], 'numero' => $r['numero'], 'status' => $r['status']];
+            foreach ($db->query('SELECT ci.produto_id, ci.qtd_entregue, ci.qtd_vendida, ci.qtd_devolvida, c.numero, c.status FROM consignado_itens ci JOIN consignados c ON c.id=ci.consignado_id WHERE ci.produto_id IS NOT NULL')->fetchAll() as $r)
+                $consItens[] = ['pid' => (int) $r['produto_id'], 'q' => (int) $r['qtd_entregue'], 'v' => (int) $r['qtd_vendida'], 'd' => (int) ($r['qtd_devolvida'] ?? 0), 'numero' => $r['numero'], 'status' => $r['status']];
         } catch (PDOException $e) { $consItens = []; }
 
         out(['cfg' => ['ed' => (float) $c['energia_dia'], 'dd' => (float) $c['deprec_dia'], 'tx' => (float) $c['taxa_venda'], 'ma' => (float) $c['margem_alvo'], 'mm' => (float) $c['margem_min'], 'em' => (float) ($c['energia_mensal'] ?? 0)],
@@ -1363,6 +1363,8 @@ try {
                 $subtotal = (float) $q * $pu;
                 $valorTotal += $subtotal;
                 $stIt->execute([$consId, $pid, $pn, $q, $pu, $subtotal]);
+                // Sai do estoque fisico ao consignar (volta na devolucao / vira baixa na venda)
+                estoqueAjuste($db, $pid, -$q, 'Consignado ' . $numero);
             }
             $db->prepare('UPDATE consignados SET valor_total=? WHERE id=?')->execute([$valorTotal, $consId]);
             $db->commit();
