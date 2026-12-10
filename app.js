@@ -331,7 +331,7 @@ const NUM=x=>parseFloat(String(x).replace(',','.'))||0;
 function openPF(mode,i){
   const b=mode=='new'?null:S.prod[i];if(mode!='new'&&!b)return;
   PF={mode,id:mode=='edit'?b.id:0,cod:b?b.cod:'',lot:mode=='edit'?lcode(b):'',comp:b&&b.tipo==='composto'?(b.comp||[]).map(c=>({cod:c.cod,q:c.q})):[],cores:mode=='edit'&&b.cores?b.cores.map(c=>({cor:c.cor,nome_cor:c.nome_cor,gramas:c.gramas})):[],anexos:mode=='edit'&&b.arquivos?b.arquivos.map(a=>({id:a.id,nome:a.nome_original,tamanho:a.tamanho})):[] ,imgPend:null,imgAtual:mode=='edit'&&b.imagem?{id:b.imagem.id,nome:b.imagem.nome_original}:null,d:{
-    n:b?b.n:'',dt:mode=='edit'?(b.dt||''):hoje(),f:b?b.f:(mode=='new'?'':((S.fil[0]||{}).n||'')),q:b?b.q:1,
+    n:b?b.n:'',dt:mode=='edit'?(b.dt||''):hoje(),f:b?b.f:(mode=='new'?'':((S.fil[0]||{}).n||'')),q:mode=='new'?'':b?b.q:1,
     g:b?b.g:'',h:b?b.h:'',o:b&&b.o?b.o:'',v:b?b.v:'',obs:mode=='edit'?(b.obs||''):'',
     tipo:b?b.tipo:'simples',ca:b&&b.ca?b.ca:0,tb:b?b.tb:'kit_virtual'}};
   const d=PF.d,lock=mode=='lot',tit={new:'Novo produto',lot:'Novo lote do produto',edit:'Alterar lote'}[mode];
@@ -345,9 +345,9 @@ function openPF(mode,i){
   <div class="pf-scroll">
   <div class="pfg">${f('n','Produto * (sempre em maiúsculas)',`maxlength="150" style="text-transform:uppercase${lock?';background:#eee':''}" ${lock?'readonly':''}`,'wide')}
   <div style="grid-column:1/-1;display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap"><div style="display:flex;align-items:center;gap:10px"><span style="display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:3px">Tipo do produto<span style="display:flex;align-items:center;gap:14px;height:34px"><span style="display:flex;align-items:center;gap:4px"><input name="pf_tipo" data-pf="tipo" type="radio" value="simples" ${d.tipo!=='composto'?'checked':''}> Simples</span><span style="display:flex;align-items:center;gap:4px"><input name="pf_tipo" data-pf="tipo" type="radio" value="composto" ${d.tipo==='composto'?'checked':''} ${lock?'disabled':''}> Composto</span></span></span></div><label style="margin-left:auto;font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:3px">Data de impressão<input data-pf="dt" type="date" value="${esc(d.dt||'')}" style="height:34px;box-sizing:border-box;padding:0 10px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text);font-size:13px"></label></div>
-  <label>Filamento<span class="sbar" style="display:block;margin:0"><input data-pff="f" id="pffil" value="${fselTxt}" placeholder="Selecione o filamento... (IMPRESSÃO COR ÚNICA)" autocomplete="off" style="height:34px;box-sizing:border-box;width:100%!important" oninput="PF.d.f=this.value.trim();const hi=document.querySelector('[data-pf=f]');if(hi)hi.value=this.value.trim();atualizaEstadoExclusivo();"><div id="pffilres" class="sres"></div></span><input type="hidden" data-pf="f" value="${esc(d.f)}"></label>
-  ${lock?'':`<div id="pfcomp" style="display:${d.tipo==='composto'?'block':'none'};margin:4px 0;padding:5px 7px;border:1px dashed #f57c00;border-radius:4px;background:#fff3e0"><div style="font-size:11px;color:#555;display:block;margin-bottom:2px">Componentes (selecione produtos já cadastrados)</div><div id="pfcomplist"></div><div class="fbar" style="margin-top:3px;gap:5px"><div class="fq" style="flex:1 1 200px;position:relative"><label style="font-size:11px">Componente<input data-pfc="n" type="search" placeholder="Buscar..." autocomplete="off" style="font-size:12px"></label><div id="pfcompres" class="sres"></div></div><label style="font-size:11px">Qtd<input data-pfc="q" type="number" min="1" step="1" value="1" style="width:60px;font-size:12px"></label><button class="b" id="pfaddcomp" style="padding:4px 9px;font-size:12px">+ Adicionar</button></div><div style="font-size:11px;color:#555;display:block;margin-top:4px">Custo adicional de montagem/acabamento (R$)<input data-pf="ca" type="number" step="any" min="0" value="${esc(d.ca||0)}" placeholder="0" style="width:90px;font-size:12px"></div><div style="font-size:11px;color:#555;display:block;margin-top:4px">Tipo de baixa ao vender<span style="font-weight:normal;margin-left:6px;display:flex;flex-direction:column;gap:6px"><span style="display:flex;align-items:center;gap:6px"><input name="pf_tb" data-pf="tb" type="radio" value="kit_virtual" ${d.tb!=='montagem'?'checked':''}> Kit virtual</span><span style="display:flex;align-items:center;gap:6px"><input name="pf_tb" data-pf="tb" type="radio" value="montagem" ${d.tb==='montagem'?'checked':''}> Com montagem</span></span></div></div>`}${f('q','Qtd por bandeja *','type="number" step="1" min="1"')}
-  <div class="pf-sec" id="pfcoresec"><p class="pf-sec-tit">🎨 Cores de filamento utilizadas <span class="pf-badge">Até 4 cores</span></p><div class="pf-cores" id="pfcores"></div><div class="pf-cor-foot"><button class="g" type="button" id="pfaddcor" style="padding:6px 12px;font-size:12.5px">+ Adicionar cor</button><span class="pf-cor-total">Total de filamento: <b id="pfcortot">0 g</b></span></div></div>
+  <label>Filamento<span class="sbar" style="display:block;margin:0"><input data-pff="f" id="pffil" value="${fselTxt}" placeholder="Selecione o filamento... (IMPRESSÃO COR ÚNICA)" autocomplete="off" style="height:34px;box-sizing:border-box;width:100%!important" oninput="PF.d.f=this.value.trim();const hi=document.querySelector('[data-pf=f]');if(hi)hi.value=this.value.trim();atualizaEstadoExclusivo();" onkeyup="atualizaEstadoExclusivo();" onblur="atualizaEstadoExclusivo();" onchange="atualizaEstadoExclusivo();"><div id="pffilres" class="sres"></div></span><input type="hidden" data-pf="f" value="${esc(d.f)}"></label>
+  ${lock?'':`<div id="pfcomp" style="display:${d.tipo==='composto'?'block':'none'};margin:4px 0;padding:5px 7px;border:1px dashed #f57c00;border-radius:4px;background:#fff3e0"><div style="font-size:11px;color:#555;display:block;margin-bottom:2px">Componentes (selecione produtos já cadastrados)</div><div id="pfcomplist"></div><div class="fbar" style="margin-top:3px;gap:5px"><div class="fq" style="flex:1 1 200px;position:relative"><label style="font-size:11px">Componente<input data-pfc="n" type="search" placeholder="Buscar..." autocomplete="off" style="font-size:12px"></label><div id="pfcompres" class="sres"></div></div><label style="font-size:11px">Qtd<input data-pfc="q" type="number" min="1" step="1" value="1" style="width:60px;font-size:12px"></label><button class="b" id="pfaddcomp" style="padding:4px 9px;font-size:12px">+ Adicionar</button></div><div style="font-size:11px;color:#555;display:block;margin-top:4px">Custo adicional de montagem/acabamento (R$)<input data-pf="ca" type="number" step="any" min="0" value="${esc(d.ca||0)}" placeholder="0" style="width:90px;font-size:12px"></div><div style="font-size:11px;color:#555;display:block;margin-top:4px">Tipo de baixa ao vender<span style="font-weight:normal;margin-left:6px;display:flex;flex-direction:column;gap:6px"><span style="display:flex;align-items:center;gap:6px"><input name="pf_tb" data-pf="tb" type="radio" value="kit_virtual" ${d.tb!=='montagem'?'checked':''}> Kit virtual</span><span style="display:flex;align-items:center;gap:6px"><input name="pf_tb" data-pf="tb" type="radio" value="montagem" ${d.tb==='montagem'?'checked':''}> Com montagem</span></span></div></div>`}${f('q','Qtd por bandeja *','type="number" step="1" min="1" value=""')}
+  <div class="pf-sec" id="pfcoresec"><h3 style="font-size:13px;color:var(--muted);margin:16px 0 8px">🎨 Cores de filamento utilizadas <span class="pf-badge">Até 4 cores</span> <span style="font-size:12px;color:#b71c1c;">(IMPRESSÃO COR ÚNICA)</span></h3></p><div class="pf-cores" id="pfcores"></div><div class="pf-cor-foot"><button class="g" type="button" id="pfaddcor" style="padding:6px 12px;font-size:12.5px">+ Adicionar cor</button><span class="pf-cor-total">Total de filamento: <b id="pfcortot">0 g</b></span></div></div>
   <div class="pf-num-row">${f('g','Gramas gastas (bandeja)',nx)}${f('h','Tempo (horas)',nx)}${f('o','Outros custos/un (R$)',nx)}${f('v','Preço de venda/un (R$)',nx)}</div>
   <div class="pf-duas-col">
     <div class="pf-sec" style="margin-top:0"><p class="pf-sec-tit">📄 Arquivos de impressão <span class="pf-badge pf-badge-verde">3MF / STL</span></p><div class="pf-drop" id="pfdropmod"><div class="pf-drop-ico">☁️⬆️</div><b>Arraste o arquivo ou clique para selecionar</b>Formatos aceitos: .3MF e .STL<br>Tamanho máximo: 10MB</div><input type="file" id="pfmodinput" accept=".3mf,.stl" multiple hidden><div id="pfmodlist"></div><p id="pfmodprog" style="font-size:12px;color:var(--muted);min-height:14px;margin:6px 0 0"></p></div>
@@ -358,6 +358,39 @@ function openPF(mode,i){
   </div>
   <div class="pf-foot"><button class="g" id="pfcancel" onclick="closePF();return false;">Cancelar</button><button class="b" id="pfsave">Salvar</button></div></div>`;
   m.style.display='flex';updPF();setupPFComp();atualizaEstadoExclusivo();
+  // Listener de input no campo filamento para reativar botao adicionar cor
+  // quando o usuario apagar o valor (incluindo backspace)
+  const filInput=document.getElementById('pffil');
+  if(filInput){
+    filInput.addEventListener('input',()=>{
+      PF.d.f=filInput.value.trim();
+      const hi=document.querySelector('[data-pf=f]');
+      if(hi)hi.value=filInput.value.trim();
+      atualizaEstadoExclusivo();
+    });
+    filInput.addEventListener('keyup',()=>{
+      PF.d.f=filInput.value.trim();
+      const hi=document.querySelector('[data-pf=f]');
+      if(hi)hi.value=filInput.value.trim();
+      atualizaEstadoExclusivo();
+    });
+    filInput.addEventListener('keydown',(e)=>{
+      if(e.key==='Backspace'||e.key==='Delete'){
+        setTimeout(()=>{
+          PF.d.f=filInput.value.trim();
+          const hi=document.querySelector('[data-pf=f]');
+          if(hi)hi.value=filInput.value.trim();
+          atualizaEstadoExclusivo();
+        },0);
+      }
+    });
+    filInput.addEventListener('blur',()=>{
+      PF.d.f=filInput.value.trim();
+      const hi=document.querySelector('[data-pf=f]');
+      if(hi)hi.value=filInput.value.trim();
+      atualizaEstadoExclusivo();
+    });
+  }
   const xBtn=document.getElementById('pfx');if(xBtn)xBtn.onclick=()=>closePF();
   const fi=m.querySelector(lock?'[data-pf=dt]':'[data-pf=n]');if(fi)fi.focus();
 }
@@ -375,6 +408,7 @@ function atualizaEstadoExclusivo(){
   // Le valor diretamente do input para garantir que backspace/apagar funcione
   const temFilamento = !!(inpFil && inpFil.value||'').trim();
   const temCores = PF.cores.length > 0;
+  console.log('atualizaEstadoExclusivo: inpFil.value=', JSON.stringify(inpFil?inpFil.value:'N/A'), 'temFilamento=', temFilamento, 'temCores=', temCores);
   // Se há filamento selecionado, desabilita adicionar/editar cores
   if(btnAddCor){
     if(temFilamento){
@@ -456,7 +490,7 @@ function renderPFCores(){
   el.querySelectorAll('[data-pfcorpick]').forEach(i=>{i.oninput=function(){const k=+this.dataset.pfcorpick;PF.cores[k].cor=this.value;const dot=el.querySelector(`[data-pfcordot="${k}"]`);if(dot)dot.style.background=this.value;updPF();};});
   el.querySelectorAll('[data-pfcornome]').forEach(i=>{i.oninput=function(){PF.cores[+this.dataset.pfcornome].nome_cor=this.value;};});
   el.querySelectorAll('[data-pfcorg]').forEach(i=>{i.oninput=function(){PF.cores[+this.dataset.pfcorg].gramas=this.value;const t=document.getElementById('pfcortot');if(t)t.textContent=(Math.round(pfCoresTotal()*100)/100)+' g';updPF();};});
-  el.querySelectorAll('[data-pfcordel]').forEach(b=>{b.onclick=function(){PF.cores.splice(+this.dataset.pfcordel,1);renderPFCores();updPF();};});
+  el.querySelectorAll('[data-pfcordel]').forEach(b=>{b.onclick=function(){PF.cores.splice(+this.dataset.pfcordel,1);renderPFCores();updPF();atualizaEstadoExclusivo();};});
 }
 function pfArqItemHTML(a,idx){
   const nome=a.file?a.file.name:a.nome;
