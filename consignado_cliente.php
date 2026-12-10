@@ -116,8 +116,8 @@ try {
     background:var(--surface);
     border:1px solid var(--border);
     border-radius:var(--radius);
-    padding:14px 16px;
-    margin:0 0 14px 0;
+    padding:10px 12px;
+    margin:0 0 10px 0;
     box-shadow:0 2px 8px rgba(0,0,0,0.04);
   }
   .prod-id{
@@ -127,28 +127,28 @@ try {
   }
   .prod-info{
     display:flex;
-    flex-wrap:wrap;
-    gap:8px;
-    margin:0 0 10px 0;
-    padding:0 0 10px 0;
+    flex-wrap:nowrap;
+    gap:12px;
+    margin:0 0 6px 0;
+    padding:0 0 6px 0;
     border-bottom:1px solid #f2f2f2;
   }
   .prod-col{
     flex:1;
-    min-width:110px;
+    min-width:0;
     display:flex;
     flex-direction:column;
-    gap:3px;
+    gap:2px;
   }
   .prod-col label{
-    font-size:11px;
+    font-size:10px;
     color:var(--muted);
     text-transform:uppercase;
-    letter-spacing:0.4px;
+    letter-spacing:0.3px;
     font-weight:700;
   }
   .prod-col .val{
-    font-size:14px;
+    font-size:13px;
     font-weight:700;
     color:var(--ink);
   }
@@ -165,7 +165,7 @@ try {
     display:flex;
     align-items:center;
     gap:8px;
-    margin-top:6px;
+    margin-top:4px;
   }
   .prod-qty label{
     font-size:11px;
@@ -176,15 +176,15 @@ try {
     margin-bottom:0;
   }
   input.qty{
-    width:70px;
-    padding:10px 10px;
-    font-size:16px;
+    width:60px;
+    padding:8px 8px;
+    font-size:14px;
     border:1px solid var(--border);
     border-radius:8px;
     text-align:center;
     background:#fff;
     color:var(--ink);
-    min-height:48px;
+    min-height:36px;
   }
   input.qty:focus{
     outline:none;
@@ -192,21 +192,21 @@ try {
     box-shadow:0 0 0 3px rgba(245,124,0,0.15);
   }
   .btn-qty{
-    width:44px;
-    height:44px;
+    width:36px;
+    height:36px;
     border:none;
     border-radius:10px;
     background:var(--brand);
     color:#fff;
-    font-size:18px;
+    font-size:16px;
     font-weight:700;
     cursor:pointer;
     display:flex;
     align-items:center;
     justify-content:center;
     line-height:1;
-    min-height:44px;
-    min-width:44px;
+    min-height:36px;
+    min-width:36px;
     transition:background .2s;
   }
   .btn-qty:hover{
@@ -219,19 +219,19 @@ try {
   .prod-header{
     display:flex;
     align-items:center;
-    gap:10px;
-    margin-bottom:10px;
+    gap:8px;
+    margin-bottom:6px;
   }
   .prod-img{
-    width:44px;
-    height:44px;
+    width:36px;
+    height:36px;
     object-fit:cover;
     border-radius:6px;
     border:1px solid var(--border);
     flex:none;
   }
   .prod-name{
-    font-size:16px;
+    font-size:15px;
     font-weight:700;
     color:var(--ink);
     margin:0;
@@ -276,32 +276,34 @@ try {
 
   /* ====== Mobile-first breakpoints ====== */
   @media (max-width: 760px){
-    .card{margin:10px;padding:18px;border-radius:16px}
+    .card{margin:10px;padding:14px;border-radius:16px}
     h1{font-size:20px}
     .sub{font-size:13.5px;margin:0 0 14px}
     .info{font-size:13px;padding:10px 14px;margin:0 0 14px}
-    .prod-card{padding:14px;margin:0 0 12px 0}
-    .prod-name{font-size:15px;margin:0 0 10px 0}
-    .prod-info{gap:10px;margin:0 0 10px 0;padding:0 0 10px 0}
-    .prod-col{min-width:90px}
-    .prod-col .val{font-size:13px}
-    input.qty{width:100%;max-width:140px;padding:10px 12px;font-size:16px;min-height:48px}
-    .btn-qty{width:44px;height:44px;font-size:18px}
-    .btn{padding:16px 24px;font-size:17px;min-height:52px;margin-top:6px}
-    .totals{margin-top:18px}
-    .total{font-size:14px;margin:7px 0}
+    .prod-card{padding:10px 12px;margin:0 0 10px 0}
+    .prod-name{font-size:14.5px;margin:0 0 8px 0}
+    .prod-info{gap:10px;margin:0 0 6px 0;padding:0 0 6px 0}
+    .prod-col{min-width:0}
+    .prod-col .val{font-size:12.5px}
+    input.qty{width:100%;max-width:120px;padding:8px 10px;font-size:15px;min-height:40px}
+    .btn-qty{width:38px;height:38px;font-size:17px}
+    .btn{padding:14px 20px;font-size:16px;min-height:48px;margin-top:6px}
+    .totals{margin-top:16px}
+    .total{font-size:14px;margin:6px 0}
     .hint{font-size:12.5px}
     a.link{font-size:13.5px}
   }
   @media (max-width: 480px){
-    .card{margin:8px;padding:16px}
+    .card{margin:8px;padding:12px}
     h1{font-size:18px}
     .info{font-size:12.5px;padding:9px 12px}
-    .prod-card{padding:12px 14px}
-    .prod-name{font-size:14.5px}
-    .prod-col{min-width:80px}
-    .prod-col .val{font-size:12.5px}
+    .prod-card{padding:10px 12px}
+    .prod-name{font-size:14px}
+    .prod-col{min-width:0}
+    .prod-col .val{font-size:12px}
     input.qty{max-width:120px}
+    .btn-qty{width:36px;height:36px;font-size:16px}
+    .total{font-size:13px}
     .total{font-size:13px}
   }
   @media (min-width: 761px){
