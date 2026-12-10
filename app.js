@@ -1350,9 +1350,15 @@ async function _pollConsignados(){
   const n=novas[novas.length-1];
   tocarAlertaConsignado();
   mostrarBannerConsignado(n,novas.length);
-  await carregarConsignados();
-  if(tab==='consignados'&&!document.getElementById('modal')?.innerHTML)render();
-  else if(tab==='consignados')renderConsignadosLeve();
+  // Venda pelo link do cliente altera estoque (ajustes) e consignados:
+  // recarrega o load completo para Estoque/Painel refletirem sem F5.
+  // Em Consignados com modal aberto, preserva a edicao em andamento.
+  if(tab==='consignados'&&document.getElementById('modal')?.innerHTML){
+    await carregarConsignados();
+    renderConsignadosLeve();
+  }else{
+    await carregar();
+  }
 }
 function renderConsignadosLeve(){
   // Atualiza apenas lista/notificacoes (os filtros nunca sao recriados, logo o
@@ -1618,7 +1624,16 @@ async function render(){
   document.getElementById('nav').innerHTML=tabsFiltrados.map(([k,[n]])=>`<button class="${k==tab?'on':''}" data-tab="${k}">${n}</button>`).join('')+'<button id="temaBtn" style="margin-left:24px" title="Alternar tema">'+(tema==='dark'?'☀️':'🌙')+'</button><button data-logout="1" style="margin-left:24px">Sair</button>';
   document.getElementById('app').innerHTML=TABS[tab][1]();
   labelRT();
-  if(tab=='estoque')renderEst();
+  if(tab=='estoque'){
+    // Garante estoque atual ao abrir a aba (venda/devolucao externa via link do cliente)
+    try{
+      const dn=await api('consignado',{op:'notificacoes'});
+      const mx=(dn.notificacoes||[]).reduce((m2,x)=>Math.max(m2,+x.id||0),0);
+      if(mx>CONS.lastNotifId){CONS.lastNotifId=mx;CONS.notificacoes=dn.notificacoes||[];
+        const ld=await api('load');S.aj=ld.aj||[];S.consItens=ld.consItens||[];S.vendas=ld.vendas||[];S.prod=ld.prod.sort((a,b)=>b.id-a.id);await carregarConsignados();}
+    }catch(e){}
+    renderEst();
+  }
   if(tab=='clientes')renderCli();
   if(tab=='usuarios'){await carregarUsuarios();await carregarNiveis();usuarios();}
   if(tab=='config')renderFp();
