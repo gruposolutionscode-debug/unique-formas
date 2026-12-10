@@ -1142,6 +1142,13 @@ function openCL(mode,i,tc){
   <input data-cl="end" value="${esc(CL.end)}" maxlength="255" placeholder="Rua, número, bairro, cidade" style="width:100%">
   <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px"><button class="g" id="cclcancel" style="padding:6px 14px">Cancelar</button><button class="b" id="csalvarcliente" style="padding:6px 16px">Salvar</button></div></div>`;
   m.style.display='flex';
+  m.style.position='fixed';
+  m.style.inset='0';
+  m.style.zIndex='1000';
+  m.style.background='rgba(0,0,0,0.35)';
+  m.style.alignItems='center';
+  m.style.justifyContent='center';
+  m.style.padding='16px';
   const inp=m.querySelector('input[data-cl="'+(isPJ?'rs':'n')+'"]');if(inp){inp.focus();inp.select();}
   document.getElementById('ccx').onclick=closeCL;
 }

@@ -780,6 +780,18 @@ table.rt tr:focus-within td select {
   padding: 12px 20px 10px;
 }
 .pfbox h2 { font-size: 17px; margin: 0 0 10px; }
+
+/* Modal de cliente: .mbox sobreposto, centralizado na frente da lista */
+#cmodal .mbox {
+  position: relative;
+  width: 92vw;
+  max-width: 540px;
+  max-height: 90vh;
+  overflow-y: auto;
+  margin: 0;
+  box-shadow: 0 12px 40px rgba(0,0,0,.25);
+}
+
 .pf-scroll {
   overflow-y: auto;
   overflow-x: hidden;
