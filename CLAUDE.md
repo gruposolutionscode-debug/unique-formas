@@ -100,7 +100,17 @@ consignado` (+ gestão de sessão/CSRF).
 5. **Não sobrescrever funcionalidade existente sem necessidade.** Mudanças
    devem ser mínimas e cirúrgicas; preserve padrões e nomenclatura.
 6. **Não considerar concluído sem verificar a implementação** no código.
-7. **Atualizar `CONTINUITY.md`** ao concluir cada tarefa relevante e antes
+7. **VALIDAÇÃO OBRIGATÓRIA ANTES DE PUBLICAR:** antes de recomendar
+   qualquer publicação, executar `npm test` (suíte smoke Playwright, 5
+   testes) contra o **localhost:8080** (nunca contra produção). Todos os
+   5 devem **passar** — teste ignorado/não executado/inconclusivo **não**
+   conta como aprovado. Se algum falhar: diagnosticar, corrigir e repetir
+   até passar; **não** autorizar a publicação. Apresentar o resultado
+   real da execução. Com tudo verde, informar exatamente:
+   `PODE SUBIR — 5/5 Smoke Tests aprovados no localhost.`
+   Com falhas: `NÃO PODE SUBIR — existem testes pendentes ou reprovados.`
+   Não alterar/ignorar testes para obter aprovação.
+8. **Atualizar `CONTINUITY.md`** ao concluir cada tarefa relevante e antes
    de encerrar a sessão (última atividade, arquivos, testes, próxima tarefa).
 
 ## 7. Padrões de código
