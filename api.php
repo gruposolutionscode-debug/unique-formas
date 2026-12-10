@@ -165,7 +165,7 @@ function ensureAuthSchema($db) {
     }
 }
 
-const CLIENTES_DDL = "CREATE TABLE IF NOT EXISTS clientes (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, nome VARCHAR(120) NOT NULL, telefones VARCHAR(255) NOT NULL DEFAULT '', email VARCHAR(150) NOT NULL DEFAULT '', endereco VARCHAR(255) NOT NULL DEFAULT '', criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY uq_cliente_nome (nome)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
+const CLIENTES_DDL = "CREATE TABLE IF NOT EXISTS clientes (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, nome VARCHAR(120) NOT NULL, tipo_cliente ENUM('pf','pj') NOT NULL DEFAULT 'pf', cpf VARCHAR(20) NOT NULL DEFAULT '', cnpj VARCHAR(20) NOT NULL DEFAULT '', razao_social VARCHAR(120) NOT NULL DEFAULT '', telefones VARCHAR(255) NOT NULL DEFAULT '', email VARCHAR(150) NOT NULL DEFAULT '', endereco VARCHAR(255) NOT NULL DEFAULT '', criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY uq_cliente_nome (nome)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
 const VENDAS_DDL = [
     "CREATE TABLE IF NOT EXISTS vendas (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, tipo ENUM('venda','consignacao','pedido','brinde') NOT NULL DEFAULT 'venda', status ENUM('ativa','devolvida','finalizado') NOT NULL DEFAULT 'ativa', cliente_id INT UNSIGNED NULL, cliente VARCHAR(120) NOT NULL, data_operacao DATE NOT NULL, obs VARCHAR(255) NOT NULL DEFAULT '', forma_pagamento VARCHAR(60) NOT NULL DEFAULT '', data_entrega DATETIME NULL, criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, KEY idx_vcliente (cliente), KEY idx_vdata (data_operacao), KEY idx_vcid (cliente_id), KEY idx_vtipo (tipo), CONSTRAINT fk_v_cli FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE SET NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
     "CREATE TABLE IF NOT EXISTS venda_itens (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, venda_id INT UNSIGNED NOT NULL, produto_id INT UNSIGNED NULL, produto_nome VARCHAR(150) NOT NULL DEFAULT '', qtd INT UNSIGNED NOT NULL DEFAULT 1, preco_unit DECIMAL(10,2) NOT NULL DEFAULT 0.00, KEY idx_vi_prod (produto_id), CONSTRAINT fk_vi_venda FOREIGN KEY (venda_id) REFERENCES vendas(id) ON DELETE CASCADE, CONSTRAINT fk_vi_prod FOREIGN KEY (produto_id) REFERENCES produtos(id) ON DELETE SET NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
@@ -209,6 +209,9 @@ function ensureSchema($db) {
     try {
         $novoCli = !$db->query("SHOW TABLES LIKE 'clientes'")->fetch();
         $db->exec(CLIENTES_DDL);
+        // Migracao: adiciona colunas de tipo/pessoa/documento em bancos existentes
+        if (!$db->query("SHOW COLUMNS FROM clientes LIKE 'tipo_cliente'")->fetch())
+            $db->exec("ALTER TABLE clientes ADD COLUMN tipo_cliente ENUM('pf','pj') NOT NULL DEFAULT 'pf' AFTER nome, ADD COLUMN cpf VARCHAR(20) NOT NULL DEFAULT '' AFTER tipo_cliente, ADD COLUMN cnpj VARCHAR(20) NOT NULL DEFAULT '' AFTER cpf, ADD COLUMN razao_social VARCHAR(120) NOT NULL DEFAULT '' AFTER cnpj");
         foreach (VENDAS_DDL as $q) $db->exec($q);
         if (!$db->query("SHOW COLUMNS FROM vendas LIKE 'cliente_id'")->fetch())
             $db->exec("ALTER TABLE vendas ADD COLUMN cliente_id INT UNSIGNED NULL AFTER status, ADD KEY idx_vcid (cliente_id), ADD CONSTRAINT fk_v_cli FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE SET NULL");
@@ -502,17 +505,23 @@ function fnFp($db, $in) {
 function fnCliente($db, $in) {
     $id = (int) ($in['id'] ?? 0);
     requirePerm($db, 'clientes', $id > 0 ? 'editar' : 'criar');
-    $nm = s($in['n'] ?? '', 120); $tel = s($in['tel'] ?? '', 255); $em = s($in['em'] ?? '', 150); $end = s($in['end'] ?? '', 255);
+    $nm = s($in['n'] ?? '', 120);
+    $tipo = s($in['tipo_cliente'] ?? 'pf', 10);
+    $cpf = s($in['cpf'] ?? '', 20);
+    $cnpj = s($in['cnpj'] ?? '', 20);
+    $razao = s($in['razao_social'] ?? '', 120);
+    $tel = s($in['tel'] ?? '', 255); $em = s($in['em'] ?? '', 150); $end = s($in['end'] ?? '', 255);
     if ($nm === '') out(['erro' => 'O nome do cliente é obrigatório.'], 422);
     if ($em !== '' && !filter_var($em, FILTER_VALIDATE_EMAIL)) out(['erro' => 'E-mail inválido.'], 422);
+    if ($tipo !== 'pf' && $tipo !== 'pj') $tipo = 'pf';
     $st = $db->prepare('SELECT id FROM clientes WHERE nome=? AND id<>?'); $st->execute([$nm, $id]);
     if ($st->fetch()) out(['erro' => 'Já existe um cliente com este nome.'], 409);
     if ($id > 0) {
-        $db->prepare('UPDATE clientes SET nome=?, telefones=?, email=?, endereco=? WHERE id=?')->execute([$nm, $tel, $em, $end, $id]);
+        $db->prepare('UPDATE clientes SET nome=?, tipo_cliente=?, cpf=?, cnpj=?, razao_social=?, telefones=?, email=?, endereco=? WHERE id=?')->execute([$nm, $tipo, $cpf, $cnpj, $razao, $tel, $em, $end, $id]);
         $db->prepare('UPDATE vendas SET cliente=? WHERE cliente_id=?')->execute([$nm, $id]);
         out(['id' => $id]);
     }
-    $db->prepare('INSERT INTO clientes (nome, telefones, email, endereco) VALUES (?,?,?,?)')->execute([$nm, $tel, $em, $end]);
+    $db->prepare('INSERT INTO clientes (nome, tipo_cliente, cpf, cnpj, razao_social, telefones, email, endereco) VALUES (?,?,?,?,?,?,?,?)')->execute([$nm, $tipo, $cpf, $cnpj, $razao, $tel, $em, $end]);
     out(['id' => (int) $db->lastInsertId()]);
 }
 function fnClienteDel($db, $in) {
@@ -539,7 +548,7 @@ try {
         $vok0 = ensureSchema($db);
         [$vendas, $vok] = loadVendas($db); $vok = $vok && $vok0;
         try { $aj = array_map(fn($r) => ['id' => (int) $r['id'], 'pid' => (int) $r['produto_id'], 'dt' => $r['data_ajuste'], 'q' => (int) $r['qtd'], 'm' => $r['motivo']], $db->query('SELECT * FROM estoque_ajustes ORDER BY data_ajuste DESC, id DESC')->fetchAll()); } catch (PDOException $e) { $aj = []; }
-        try { $cli = array_map(fn($r) => ['id' => (int) $r['id'], 'n' => $r['nome'], 'tel' => $r['telefones'], 'em' => $r['email'], 'end' => $r['endereco']], $db->query('SELECT * FROM clientes ORDER BY nome')->fetchAll()); } catch (PDOException $e) { $cli = []; }
+        try { $cli = array_map(fn($r) => ['id' => (int) $r['id'], 'n' => $r['nome'], 'tc' => $r['tipo_cliente'], 'cpf' => $r['cpf'], 'cnpj' => $r['cnpj'], 'rs' => $r['razao_social'], 'tel' => $r['telefones'], 'em' => $r['email'], 'end' => $r['endereco'], 'cr' => substr((string) $r['criado_em'], 0, 16)], $db->query('SELECT * FROM clientes ORDER BY nome')->fetchAll()); } catch (PDOException $e) { $cli = []; }
         try { $ex = array_map(fn($r) => ['id' => (int) $r['id'], 'cod' => $r['codigo'], 'n' => $r['nome'], 'q' => (int) $r['qtd'], 'dt' => $r['data_impressao'] ?? '', 'v' => (int) $r['vendas_qtd'], 'm' => $r['motivo'], 'at' => substr((string) $r['excluido_em'], 0, 10)], $db->query('SELECT * FROM exclusoes ORDER BY id DESC LIMIT 200')->fetchAll()); } catch (PDOException $e) { $ex = []; }
         try { $hev = array_map(fn($r) => ['id' => (int) $r['id'], 'vid' => (int) $r['venda_id'], 't' => $r['tipo'], 'cl' => $r['cliente'], 'dt' => $r['data_operacao'] ?? '', 'it' => json_decode($r['itens_json'] ?? '[]', true) ?? [], 'm' => $r['motivo'], 'at' => substr((string) $r['excluido_em'], 0, 10)], $db->query('SELECT * FROM historico_exclusoes_vendas ORDER BY id DESC LIMIT 200')->fetchAll()); } catch (PDOException $e) { $hev = []; }
         try { $kpi = array_map(fn($r) => ['data' => $r['data'], 'valor' => (float) $r['valor_vendas'], 'qtd' => (int) $r['qtd_vendas']], $db->query('SELECT * FROM kpi_vendas_dia WHERE data >= DATE_SUB(CURDATE(), INTERVAL 30 DAY) ORDER BY data')->fetchAll()); } catch (PDOException $e) { $kpi = []; }
