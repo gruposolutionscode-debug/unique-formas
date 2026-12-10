@@ -1490,6 +1490,74 @@ try {
             if (!$r['ok']) out(['erro' => $r['erro']], $r['status'] ?? 422);
             out(['ok' => 1, 'valor_total_vendido' => $r['valor'], 'qtd_total_vendida' => $r['qtd']]);
         }
+        if ($op === 'adicionar_itens') {
+            // Adicionar itens a um consignado existente (somente se status ativo)
+            requirePerm($db, 'consignados', 'editar');
+            $consId = (int) ($in['id'] ?? 0);
+            $itens = $in['itens'] ?? [];
+            if ($consId <= 0) out(['erro' => 'Consignado invalido.'], 422);
+            if (!is_array($itens) || count($itens) === 0) out(['erro' => 'Informe ao menos um item.'], 422);
+            // Verifica se consignado existe e esta ativo
+            $st = $db->prepare('SELECT id, numero, cliente_id, cliente_nome, status, valor_total, valor_vendido FROM consignados WHERE id=?');
+            $st->execute([$consId]);
+            $c = $st->fetch();
+            if (!$c) out(['erro' => 'Consignado nao encontrado.'], 404);
+            if ($c['status'] !== 'ativo') out(['erro' => 'Consignado ja encerrado (status: ' . $c['status'] . ').'], 409);
+            $db->beginTransaction();
+            $totalAdicionado = 0.0;
+            $totalQtdAdicionada = 0;
+            $stIt = $db->prepare('SELECT id, produto_id, produto_nome, qtd_entregue, qtd_vendida, qtd_devolvida, preco_unit FROM consignado_itens WHERE id=? AND consignado_id=? FOR UPDATE');
+            $stUpdQtd = $db->prepare('UPDATE consignado_itens SET qtd_entregue=qtd_entregue+?, subtotal=qtd_entregue*preco_unit WHERE id=?');
+            $stIns = $db->prepare('INSERT INTO consignado_itens (consignado_id, produto_id, produto_nome, qtd_entregue, qtd_vendida, qtd_devolvida, preco_unit, subtotal) VALUES (?,?,?,0,0,?,?)');
+            $stUpdCons = $db->prepare('UPDATE consignados SET valor_total=valor_total+? WHERE id=?');
+            foreach ($itens as $it) {
+                $itemId = (int) ($it['id'] ?? 0);
+                $q = (int) n($it['qtd_entregue'] ?? 0, 1000000);
+                $pn = s($it['produto_nome'] ?? '', 150);
+                $pu = (float) n($it['preco_unit'] ?? 0);
+                if ($q <= 0) out(['erro' => 'Quantidade invalida para o item ' . $it['id'] . '.'], 422);
+                if ($pn === '') out(['erro' => 'Informe o nome do produto.'], 422);
+                // Se nao informou produto_id, busca pelo nome
+                if ($pid <= 0) {
+                    $stp = $db->prepare('SELECT id FROM produtos WHERE nome=? LIMIT 1');
+                    $stp->execute([$pn]);
+                    $rPid = $stp->fetchColumn();
+                    $pid = (int) $rPid;
+                    if ($pid <= 0) out(['erro' => 'Produto nao encontrado: ' . esc($pn)], 422);
+                }
+                // Verifica se ja existe item neste consignado para este produto
+                if ($itemId > 0) {
+                    $stIt->execute([$itemId, $consId]);
+                    $row = $stIt->fetch();
+                    if (!$row) { $db->rollBack(); out(['erro' => 'Item #' . $itemId . ' nao pertence a este consignado.'], 409); }
+                    $qtdAtual = (int) $row['qtd_entregue'];
+                    $qtdVendida = (int) $row['qtd_vendida'];
+                    $qtdDevolvida = (int) ($row['qtd_devolvida'] ?? 0);
+                    $qtdRestante = $qtdAtual - $qtdVendida - $qtdDevolvida;
+                    // Se ja existe, somente adiciona quantidade
+                    $stUpdQtd->execute([$q, $itemId]);
+                    $valorAdd = (float) $q * (float) $row['preco_unit'];
+                    $totalAdicionado += $valorAdd;
+                    $totalQtdAdicionada += $q;
+                } else {
+                    // Novo item: verifica estoque disponivel
+                    $stk = $db->prepare('SELECT COALESCE(SUM(qtd),0) as saldo FROM estoque_ajustes WHERE produto_id=?');
+                    $stk->execute([$pid]);
+                    $saldo = (int) $stk->fetchColumn()['saldo'];
+                    if ($saldo < $q) { $db->rollBack(); out(['erro' => 'Estoque insuficiente para ' . esc($pn) . ' (disponivel: ' . $saldo . ').'], 409); }
+                    $stIns->execute([$consId, $pid, $pn, $q, $pu, $q * $pu]);
+                    $totalAdicionado += $q * $pu;
+                    $totalQtdAdicionada += $q;
+                    // Baixa estoque fisico
+                    estoqueAjuste($db, $pid, -$q, 'Consignado ' . $c['numero'] . ' - adicionar itens');
+                }
+            }
+            $db->prepare('UPDATE consignados SET valor_total = valor_total + ? WHERE id=?')->execute([$totalAdicionado, $consId]);
+            $db->prepare('INSERT INTO consignado_notificacoes (consignado_id, tipo, lida) VALUES (?, \'nova_venda\', 0)')->execute([$consId]);
+            $db->commit();
+            registrarLog($db, $_SESSION['usuario_id'] ?? null, 'consignado_adicionar_itens', 'Adicionou itens ao consignado ' . $c['numero']);
+            out(['ok' => 1, 'valor_adicionado' => $totalAdicionado, 'qtd_adicionada' => $totalQtdAdicionada]);
+        }
         if ($op === 'notificacoes') {
             requirePerm($db, 'consignados', 'ver');
             $st = $db->prepare('SELECT n.id, n.consignado_id, c.numero, n.tipo, n.lida, n.data_criacao FROM consignado_notificacoes n JOIN consignados c ON c.id=n.consignado_id ORDER BY n.data_criacao DESC, n.id DESC');

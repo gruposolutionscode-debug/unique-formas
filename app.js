@@ -1631,7 +1631,7 @@ function consFiltrados(){
 }
 function consRowsHTML(){
   const lista=consFiltrados();
-  return lista.map(c=>`<tr><td class="l"><b>${esc(c.numero)}</b><br><small style="color:#666">${esc(c.cliente_nome||'-')}</small></td><td class="c">${consStatusTag(c.status)}</td><td class="c">${fmtDH(c.data_criacao)}</td><td class="c">${(c.qtd_total_itens!=null?c.qtd_total_itens:0)}</td><td class="n">${brl(c.valor_total)}</td><td class="n">${brl(c.valor_vendido)}</td><td class="n">${brl((c.valor_total||0)-(c.valor_vendido||0))}</td><td class="c" style="white-space:normal"><button class="sm" data-cpdf="${c.id}">PDF</button><button class="sm" data-cqr="${c.id}">QR</button><button class="sm" data-cdet="${c.id}">Detalhes</button>${c.status==='ativo'?`<button class="sm" data-cdev="${c.id}">Devolver</button>`:''}</td></tr>`).join('')||'<tr><td colspan="8" class="c">Nenhum consignado cadastrado.</td></tr>';
+  return lista.map(c=>`<tr><td class="l"><b>${esc(c.numero)}</b><br><small style="color:#666">${esc(c.cliente_nome||'-')}</small></td><td class="c">${consStatusTag(c.status)}</td><td class="c">${fmtDH(c.data_criacao)}</td><td class="c">${(c.qtd_total_itens!=null?c.qtd_total_itens:0)}</td><td class="n">${brl(c.valor_total)}</td><td class="n">${brl(c.valor_vendido)}</td><td class="n">${brl((c.valor_total||0)-(c.valor_vendido||0))}</td><td class="c" style="white-space:normal"><button class="sm" data-cpdf="${c.id}">PDF</button><button class="sm" data-cqr="${c.id}">QR</button><button class="sm" data-cdet="${c.id}">Detalhes</button>${c.status==='ativo'?`<button class="sm" data-cdev="${c.id}">Devolver</button><button class="sm" data-cadd="${c.id}" style="background:#1a5e20;color:#fff;border:none;border-radius:4px;padding:2px 8px;font-size:12px">+ Adicionar</button>`:''}</td></tr>`).join('')||'<tr><td colspan="8" class="c">Nenhum consignado cadastrado.</td></tr>';
 }
 function consNotifsHTML(){
   return CONS.notificacoes.map(n=>`<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #eee;font-size:12px"><div style="flex:1"><b style="color:#f57c00">Nova venda</b> - consignado <b>${esc(n.numero)}</b><small style="color:#666"> · ${fmtD2(n.data_criacao)}</small></div><span class="${n.lida?'':'on'}" style="font-size:10px">${n.lida?'lida':'nova'}</span> <button class="sm" style="padding:2px 6px;font-size:11px" data-cnread="${n.id}">${n.lida?'OK':'Marcar lida'}</button></div>`).join('')||'<div style="font-size:12px;color:#666;padding:8px">Sem notificações.</div>';
@@ -1670,6 +1670,73 @@ async function openConsignadoModal(id=0){
     renderConsignadoModal(m,'Novo consignado');
   }
   m.style.display='flex';
+}
+async function openConsignadoAdicionarItens(id){
+  const c=CONS.consignados.find(x=>x.id==id);if(!c)return notify('Consignado não encontrado.');
+  CONS.modal={id:c.id,itens:[],cli:c.cliente_id||0,cln:c.cliente_nome,obs:c.observacao||''};
+  try{
+    const d=await api('consignado',{op:'detalhar',id:c.id});
+    CONS.modal.itens=(d.consignado&&d.consignado.itens||[]).map(i=>({id:i.id,pid:i.produto_id,n:i.produto_nome,q:i.qtd_entregue,v:i.qtd_vendida,p:i.preco_unit,qtd_adicionar:0}));
+  }catch(e){notify(e.message);return}
+  const m=document.getElementById('modal');
+  m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:720px;width:94vw;padding:14px"><h2 style="margin:0 0 10px 0;font-size:15px">Adicionar Itens - Consignado ${esc(c.numero)}</h2><div style="font-size:12px;color:var(--muted);margin-bottom:10px">Cliente: <b>${esc(c.cliente_nome)}</b> | Número: <b>${esc(c.numero)}</b> | Token: <b>${esc(c.token||'')}</b></div><div class="fbar" style="margin-bottom:10px"><div class="fq sbar" style="flex:1"><label>Produto<input id="cprod" placeholder="Digite o produto..."></label><div id="cres" class="sres"></div></div><label>Qtd<input id="cqtd" type="number" min="1" value="1" style="width:80px"></label><label>Preço un.<input id="cpu" type="number" step="any" value="0" style="width:100px"></label><button class="b" id="cadd">+ Adicionar</button></div>${CONS.modal.itens.length?`<table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:10px"><thead><tr style="border-bottom:2px solid #f57c00"><th style="text-align:left;padding:4px 8px">Produto</th><th class="c" style="padding:4px 8px">Preço un.</th><th class="c" style="padding:4px 8px">Entregue</th><th class="c" style="padding:4px 8px">Vendido</th><th class="c" style="padding:4px 8px">Devolvida</th><th class="c" style="padding:4px 8px">Qtd a Adicionar</th><th class="c" style="padding:4px 8px">Subtotal Adicional</th><th class="c" style="padding:4px 8px">Ação</th></tr></thead><tbody>${CONS.modal.itens.map((it,k)=>`<tr style="font-size:12px"><td class="l" style="padding:4px 8px">${esc(it.n)}</td><td class="c" style="padding:4px 8px">${brl(it.p)}</td><td class="c" style="padding:4px 8px">${it.q}</td><td class="c" style="padding:4px 8px">${it.v}</td><td class="c" style="padding:4px 8px">${it.qtd_devolvida||0}</td><td class="c" style="padding:4px 8px"><input type="number" id="cqadd_${k}" type="number" min="0" step="1" value="0" style="width:70px;font-size:12px"></td><td class="c" style="padding:4px 8px" id="cqsub_${k}">R$ 0,00</td><td class="c" style="padding:4px 8px"><button class="x" data-cidel="${k}" style="padding:2px 6px;font-size:13px">✕</button></td></tr>`).join('')}</tbody></table>`:'<p class="hint">Nenhum item no consignado. Adicione produtos abaixo.</p>'}<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="g" id="ccancel" style="padding:6px 14px">Cancelar</button><button class="b" id="csave" style="padding:6px 16px">Salvar Adições</button></div></div>`;
+  m.style.display='flex';
+  const pinput=document.getElementById('cprod');
+  pinput.oninput=()=>buscaProdCons(pinput.value);
+  pinput.onfocus=()=>buscaProdCons(pinput.value);
+  document.getElementById('cadd').onclick=()=>{
+    const p=S.prod.find(x=>x.n.toLowerCase().includes(pinput.value.toLowerCase())||x.cod.toLowerCase().includes(pinput.value.toLowerCase()));
+    if(!p)return notify('Produto não encontrado.');
+    const q=Math.floor(+document.getElementById('cqtd').value||0),pu=parseFloat(document.getElementById('cpu').value||0);
+    if(!q||!pu)return notify('Informe qtd e preço.');
+    CONS.modal.itens.push({id:Date.now(),pid:p.id,n:p.n,q,qtd_vendida:0,qtd_devolvida:0,p:pu,qtd_adicionar:q});
+    pinput.value='';document.getElementById('cqtd').value='1';document.getElementById('cpu').value='0';
+    document.getElementById('cres').innerHTML='';
+    renderConsignadoAdicionarItens(m,c.numero);
+  };
+  m.querySelectorAll('[data-cidel]').forEach(b=>{b.onclick=function(){const k=+this.dataset.cidel;CONS.modal.itens.splice(k,1);renderConsignadoAdicionarItens(m,c.numero);};});
+  document.getElementById('cadd').onclick=()=>{
+    const p=S.prod.find(x=>x.n.toLowerCase().includes(pinput.value.toLowerCase())||x.cod.toLowerCase().includes(pinput.value.toLowerCase()));
+    if(!p)return notify('Produto não encontrado.');
+    const q=Math.floor(+document.getElementById('cqtd').value||0),pu=parseFloat(document.getElementById('cpu').value||0);
+    if(!q||!pu)return notify('Informe qtd e preço.');
+    CONS.modal.itens.push({id:Date.now(),pid:p.id,n:p.n,q,qtd_vendida:0,qtd_devolvida:0,p:pu,qtd_adicionar:q});
+    pinput.value='';document.getElementById('cqtd').value='1';document.getElementById('cpu').value='0';
+    document.getElementById('cres').innerHTML='';
+    renderConsignadoAdicionarItens(m,c.numero);
+  };
+  document.getElementById('csave').onclick=async()=>{
+    const itens=CONS.modal.itens.filter(i=>i.qtd_adicionar>0);
+    if(!itens.length)return notify('Adicione ao menos um produto com quantidade.');
+    try{await api('consignado',{op:'adicionar_itens',id:CONS.modal.id,itens:itens.map(i=>({produto_id:i.pid,produto_nome:i.n,qtd_entregue:i.qtd_adicionar,preco_unit:i.p}))});m.style.display='none';m.innerHTML='';CONS.modal={id:0,itens:[],cli:0,cln:'',obs:''};await carregar();notify('Itens adicionados ao consignado com sucesso.','sucesso')}catch(x){if(x.message!='login')notify(x.message)}
+  };
+  document.getElementById('ccancel').onclick=()=>{m.style.display='none';m.innerHTML='';CONS.modal={id:0,itens:[],cli:0,cln:'',obs:''};render();};
+}
+function renderConsignadoAdicionarItens(m,titulo){
+  const rows=CONS.modal.itens.map((it,k)=>`<tr style="font-size:12px"><td class="l" style="padding:4px 8px">${esc(it.n)}</td><td class="c" style="padding:4px 8px">${brl(it.p)}</td><td class="c" style="padding:4px 8px">${it.q}</td><td class="c" style="padding:4px 8px">${it.v}</td><td class="c" style="padding:4px 8px">${it.qtd_devolvida||0}</td><td class="c" style="padding:4px 8px"><input type="number" id="cqadd_${k}" min="0" step="1" value="${it.qtd_adicionar}" style="width:70px;font-size:12px" onchange="atualizaQtdAdicionar(${k},this.value)"></td><td class="c" style="padding:4px 8px" id="cqsub_${k}">${brl(it.qtd_adicionar*it.p)}</td><td class="c" style="padding:4px 8px"><button class="x" data-cidel="${k}" style="padding:2px 6px;font-size:13px">✕</button></td></tr>`).join('');
+  m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:720px;width:94vw;padding:14px"><h2 style="margin:0 0 10px 0;font-size:15px">Adicionar Itens - Consignado ${esc(CONS.modal.cln||CONS.modal.cln||'')}</h2><div style="font-size:12px;color:var(--muted);margin-bottom:10px">Cliente: <b>${esc(CONS.modal.cln)}</b> | Número: <b>${esc(CONS.modal.cln||'')}</b></div><div class="fbar" style="margin-bottom:10px"><div class="fq sbar" style="flex:1"><label>Produto<input id="cprod" placeholder="Digite o produto..."></label><div id="cres" class="sres"></div></div><label>Qtd<input id="cqtd" type="number" min="1" value="1" style="width:80px"></label><label>Preço un.<input id="cpu" type="number" step="any" value="0" style="width:100px"></label><button class="b" id="cadd">+ Adicionar</button></div>${CONS.modal.itens.length?`<table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:10px"><thead><tr style="border-bottom:2px solid #f57c00"><th style="text-align:left;padding:4px 8px">Produto</th><th class="c" style="padding:4px 8px">Preço un.</th><th class="c" style="padding:4px 8px">Qtd Entregue</th><th class="c" style="padding:4px 8px">Qtd Vendido</th><th class="c" style="padding:4px 8px">Qtd Devolvida</th><th class="c" style="padding:4px 8px">Qtd a Adicionar</th><th class="c" style="padding:4px 8px">Subtotal Adicional</th><th class="c" style="padding:4px 8px">Ação</th></tr></thead><tbody>${rows}</tbody></table>`:'<p class="hint">Nenhum item adicionado. Adicione produtos abaixo.</p>'}<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="g" id="ccancel" style="padding:6px 14px">Cancelar</button><button class="b" id="csave" style="padding:6px 16px">Salvar Adições</button></div></div>`;
+  document.getElementById('cadd').onclick=()=>{
+    const p=S.prod.find(x=>x.n.toLowerCase().includes(document.getElementById('cprod').value.toLowerCase())||x.cod.toLowerCase().includes(document.getElementById('cprod').value.toLowerCase()));
+    if(!p)return notify('Produto não encontrado.');
+    const q=Math.floor(+document.getElementById('cqtd').value||0),pu=parseFloat(document.getElementById('cpu').value||0);
+    if(!q||!pu)return notify('Informe qtd e preço.');
+    CONS.modal.itens.push({id:Date.now(),pid:p.id,n:p.n,q,qtd_vendida:0,qtd_devolvida:0,p:pu,qtd_adicionar:q});
+    pinput.value='';document.getElementById('cqtd').value='1';document.getElementById('cpu').value='0';
+    document.getElementById('cres').innerHTML='';
+    renderConsignadoAdicionarItens(m,CONS.modal.cln);
+  };
+  m.querySelectorAll('[data-cidel]').forEach(b=>{b.onclick=function(){const k=+this.dataset.cidel;CONS.modal.itens.splice(k,1);renderConsignadoAdicionarItens(m,CONS.modal.cln);};});
+  document.getElementById('csave').onclick=async()=>{
+    const itens=CONS.modal.itens.filter(i=>i.qtd_adicionar>0);
+    if(!itens.length)return notify('Adicione ao menos um produto com quantidade.');
+    try{await api('consignado',{op:'adicionar_itens',id:CONS.modal.id,itens:itens.map(i=>({produto_id:i.pid,produto_nome:i.n,qtd_entregue:i.qtd_adicionar,preco_unit:i.p}))});m.style.display='none';m.innerHTML='';CONS.modal={id:0,itens:[],cli:0,cln:'',obs:''};await carregar();notify('Itens adicionados ao consignado com sucesso.','sucesso')}catch(x){if(x.message!='login')notify(x.message)}
+  };
+  document.getElementById('ccancel').onclick=()=>{m.style.display='none';m.innerHTML='';CONS.modal={id:0,itens:[],cli:0,cln:'',obs:''};render();};
+}
+function atualizaQtdAdicionar(k,q){
+  const qtd=Math.floor(q||0);
+  const it=CONS.modal.itens[k];
+  if(it){it.qtd_adicionar=qtd;const el=document.getElementById('cqsub_'+k);if(el)el.textContent=brl(qtd*it.p);}
 }
 function renderConsignadoModal(m,titulo){
   const rows=CONS.modal.itens.map((it,k)=>`<tr style="font-size:12px"><td class="l" style="padding:4px 8px">${esc(it.n)}<br><small style="color:#777">qtd vendida: ${it.q}</small></td><td class="c" style="padding:4px 8px">${it.p}</td><td class="c" style="padding:4px 8px">${it.q}</td><td class="c" style="padding:4px 8px"><button class="x" data-cidel="${k}" style="padding:2px 6px;font-size:13px">✕</button></td></tr>`).join('');
@@ -1722,6 +1789,7 @@ document.addEventListener('click',async e=>{
   if(ccl){const c=S.cli.find(x=>x.id==+ccl.dataset.ccl);if(c){document.getElementById('ccli').value=c.n;CONS.modal.cli=c.id;CONS.modal.cln=c.n;document.getElementById('ccli_res').innerHTML='';}return}
   if(d.cdet){const c=CONS.consignados.find(x=>x.id==+d.cdet);if(c){try{const dd=await api('consignado',{op:'detalhar',id:c.id});openConsignadoModalDetalhe(dd.consignado)}catch(x){notify(x.message)}}return}
   if(d.cdev){const c=CONS.consignados.find(x=>x.id==+d.cdev);if(c){try{const dd=await api('consignado',{op:'detalhar',id:c.id});openConsignadoModalDevolver(dd.consignado)}catch(x){notify(x.message)}}return}
+  if(d.cadd){const c=CONS.consignados.find(x=>x.id==+d.cadd);if(c){openConsignadoAdicionarItens(c.id);}return}
   if(d.cpdf){const cc=CONS.consignados.find(x=>x.id==+d.cpdf);if(cc){try{const dd=await api('consignado',{op:'detalhar',id:cc.id});pdfConsignado(dd.consignado||cc)}catch(x){pdfConsignado(cc)}}return}
   if(d.cqr){const c=CONS.consignados.find(x=>x.id==+d.cqr);if(c)openQrModal(c.numero,c.token);return}
   if(d.cid){openConsignadoModal(+d.cid);return}
