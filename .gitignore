@@ -16,3 +16,9 @@ uploads/*
 node_modules/
 test-results/
 playwright-report/
+playwright.config.ts
+package.json
+package-lock.json
+
+# Suite de testes LOCAL (fora do GitHub/deploy; mantem-se nesta maquina)
+local-tests/
