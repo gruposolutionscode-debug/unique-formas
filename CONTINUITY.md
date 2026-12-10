@@ -26,13 +26,17 @@ ou página do cliente — apenas o teste de validação foi adicionado (na
 
 ## Branch atual de trabalho
 
-`feat/produtos-coluna-preco-venda` (a partir da `master`, nao mergeada).
+`feat/produto-ficha-tecnica` (a partir da `master`, nao mergeada).
 Último commit na branch:
 | Commit | O que faz |
 |--------|-----------|
-| `7e4abdb` | feat(produtos): substitui coluna Lucro/Hora por Preço de Venda na página de produtos |
+| `7d76c25` | feat(produtos): ficha técnica de produção |
 
-A regra de cálculo `c.lh` (lucro por hora) permanece intacta no painel KPI, top de produtos e demais telas — apenas a exibição da aba Produtos foi alterada.
+Modal de ficha técnica aberto ao clicar em "Ficha" na linha de cada produto na aba Produtos:
+- Código, tipo, filamento principal, qtd/bandeja, tempo de impressão, preço de venda/un
+- Custo de fabricação: custo bandeja, custo/un, lucro/un, margem, lucro/hora, preço sugerido
+- Cores de filamento, arquivos anexos (3MF/STL com download), imagem de referência
+- Regra de calculo c.lh mantida intacta para painel e demais telas
 
 Nenhum commit direto na `master` pendente. Nada foi pushado. Aguarda "pode subir" do usuario.
 

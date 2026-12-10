@@ -275,8 +275,22 @@ function produtos(){
   <td class="l" data-full="${esc(p.n)}"><b class="pn">${esc(p.n)||'(sem nome)'}</b></td>
   <td class="calc">${brl(c.tot)}</td><td class="calc"><b>${brl(c.un)}</b></td><td class="calc"><b style="color:${c.lu<0?'#b71c1c':'inherit'}">${brl(c.lu)}</b></td>
   <td class="calc">${pc(c.mg)}</td><td class="calc">${brl(p.v)}</td><td class="calc">${brl(c.sug)}</td><td class="calc" style="font-weight:700;color:${dispVal<=0?'#b71c1c':'inherit'}">${dispVal}</td><td class="calc c">${st(c.st)}</td>
-  <td class="c" style="white-space:nowrap"><button class="sm" title="Alterar os dados deste lote" data-edit="${i}">Alterar</button> <button class="del" title="Excluir este lote" data-del="${i}">Excluir</button>${p.tipo==='composto'?' <button class="sm" title="Montar este produto composto" data-montar="'+i+'">Montar</button>':''}</td></tr>`}).join('')}
-  </table></div></div></div>`;
+  <td class="c" style="white-space:nowrap"><button class="sm" title="Alterar os dados deste lote" data-edit="${i}">Alterar</button> <button class="del" title="Excluir este lote" data-del="${i}">Excluir</button>${p.tipo==='composto'?' <button class="sm" title="Montar este produto composto" data-montar="'+i+'">Montar</button>':''}<button class="sm" title="Ficha técnica de produção" data-ft="${i}">Ficha</button></td></tr>`}).join('')}
+  </table></div></div></div>
+  <div id="ftmodal" style="display:none"></div>`;
+}
+// ===== Ficha t\u00e9cnica de produ\u00e7\u00e3o =====
+function openFT(i){
+  const p=S.prod[i];if(!p)return;
+  const c=calc(p);
+  const m=document.getElementById('ftmodal');
+  const coresHtml=(p.cores||[]).map(cor=>`<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><span style="display:inline-block;width:16px;height:16px;border-radius:3px;border:1px solid #999;background:${esc(cor.cor||'#f57c00')}"></span><span style="flex:1">${esc(cor.nome_cor||cor.filNome||'Filamento')}</span><span style="color:var(--muted);font-size:12px">${esc(cor.filNome||'')}</span><span class="c">${cor.gramas?cor.gramas+'g':'-'}</span></div>`).join('')||'<p style="font-size:12px;color:var(--muted)">Nenhuma cor de filamento informada.</p>';
+  const arqsHtml=(p.arquivos||[]).map(arq=>`<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><span style="color:var(--accent)">\ud83d\udcc4</span><span style="flex:1">${esc(arq.nome)}</span><a href="${API}?a=prod_arq&op=download&id=${arq.id}" class="b" style="padding:2px 8px;font-size:11px">Baixar</a></div>`).join('')||'<p style="font-size:12px;color:var(--muted)">Nenhum arquivo anexado.</p>';
+  const imgHtml=p.imagem?`<img src="${API}?a=prod_arq&op=ver&id=${p.imagem.id}" alt="Refer\u00eancia" style="max-width:100%;max-height:200px;border:1px solid var(--border);border-radius:6px"><div style="font-size:12px;color:var(--muted);margin-top:4px">${esc(p.imagem.nome||'Imagem de refer\u00eancia')}</div>`:'<p style="font-size:12px;color:var(--muted)">Nenhuma imagem de refer\u00eancia.</p>';
+  m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true"><button type="button" class="pfbox-x" id="ftx" title="Fechar">\u2715</button><h2 style="margin:0 0 12px;display:flex;align-items:center;gap:8px"><span style="color:var(--accent)">\ud83d\udccb</span> Ficha T\u00e9cnica \u2014 ${esc(p.n)}</h2><div style="display:flex;gap:16px"><div style="flex:1"><h3 style="font-size:13px;color:var(--muted);margin:0 0 8px">Identifica\u00e7\u00e3o</h3><table style="width:100%;font-size:13px"><tr><td style="padding:4px 0;color:var(--muted)">C\u00f3digo</td><td class="l"><b>${esc(p.cod)}</b></td></tr><tr><td style="padding:4px 0;color:var(--muted)">Tipo</td><td class="l">${p.tipo==='composto'?'Composto':'Simples'}</td></tr><tr><td style="padding:4px 0;color:var(--muted)">Filamento principal</td><td class="l">${esc(p.f||'-')}</td></tr><tr><td style="padding:4px 0;color:var(--muted)">Quantidade/bandeja</td><td class="c">${p.q}</td></tr><tr><td style="padding:4px 0;color:var(--muted)">Tempo de impress\u00e3o</td><td class="c">${p.h?p.h+' h':'-'}</td></tr><tr><td style="padding:4px 0;color:var(--muted)">Pre\u00e7o de venda/un</td><td class="c">${brl(p.v)}</td></tr></table></div><div style="flex:1"><h3 style="font-size:13px;color:var(--muted);margin:0 0 8px">Custo de fabrica\u00e7\u00e3o</h3><table style="width:100%;font-size:13px"><tr><td style="padding:4px 0;color:var(--muted)">Custo da bandeja</td><td class="c">${brl(c.tot)}</td></tr><tr><td style="padding:4px 0;color:var(--muted)">Custo/unidade</td><td class="c"><b>${brl(c.un)}</b></td></tr><tr><td style="padding:4px 0;color:var(--muted)">Lucro/unidade</td><td class="c">${brl(c.lu)}</td></tr><tr><td style="padding:4px 0;color:var(--muted)">Margem</td><td class="c">${pc(c.mg)}</td></tr><tr><td style="padding:4px 0;color:var(--muted)">Lucro/hora</td><td class="c">${brl(c.lh)}</td></tr><tr><td style="padding:4px 0;color:var(--muted)">Pre\u00e7o sugerido</td><td class="c">${brl(c.sug)}</td></tr></table></div></div><h3 style="font-size:13px;color:var(--muted);margin:16px 0 8px">\ud83c\udfa8 Cores de filamento</h3><div style="border:1px solid var(--border);border-radius:6px;padding:10px">${coresHtml}</div><h3 style="font-size:13px;color:var(--muted);margin:16px 0 8px">\ud83d\udcc1 Arquivos (3MF / STL)</h3><div style="border:1px solid var(--border);border-radius:6px;padding:10px">${arqsHtml}</div><h3 style="font-size:13px;color:var(--muted);margin:16px 0 8px">\ud83d\uddbc\ufe0f Imagem de refer\u00eancia</h3><div style="border:1px solid var(--border);border-radius:6px;padding:10px;text-align:center">${imgHtml}</div><div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px"><button class="b" id="ftclose">Fechar</button></div></div>`;
+  m.style.display='flex';
+  document.getElementById('ftclose').onclick=()=>{m.style.display='none';m.innerHTML=''};
+  document.getElementById('ftx').onclick=()=>{m.style.display='none';m.innerHTML=''};
 }
 
 const norm=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -1835,6 +1849,7 @@ document.addEventListener('click',async e=>{
     catch(x){if(x.message!='login')notify(x.message)}return}
   if(d.clone!==undefined){openPF('lot',+d.clone);return}
   if(d.edit!==undefined){openPF('edit',+d.edit);return}
+  if(d.ft!==undefined){openFT(+d.ft);return}
   if(d.montar!==undefined){openMontarModal(+d.montar);return}
   if(t.closest('#pfcancel')){closePF();return}
   if(t.closest('#pfsave')){await savePF();return}
