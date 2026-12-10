@@ -26,7 +26,25 @@ ou página do cliente — apenas o teste de validação foi adicionado (na
 
 ## Branch atual de trabalho
 
-`master` (sem feature em andamento).
+`master` (sem feature em andamento — `feat/cadastro-clientes-modal` foi mergeada e publicada).
+
+Última publicação (commit `32f8bbf`, push na `master` autorizado pelo usuario):
+
+| Commit | O que faz |
+|--------|-----------|
+| `32f8bbf` | merge(feat): cadastro de clientes via modal PF/PJ |
+
+O que foi publicado:
+- Modal de cadastro/edicao de cliente sobreposto e centralizado (estrutura `.mbox` do produto)
+- Tipo PF/PJ com campos condicionais (Nome+CPF ou Razao Social+CNPJ)
+- Apenas o nome e obrigatorio; CPF/CNPJ opcionais
+- Mascaras de entrada: CPF, CNPJ, Telefone
+- Botao X de fechar removido (apenas botao Cancelar)
+- Backend: novas colunas tipo_cliente, cpf, cnpj, razao_social (DDL + migracao em ensureSchema)
+
+Testes validados antes da publicacao: **9/9 aprovados** no localhost (5 smoke + 4 cadastro cliente).
+
+Nenhum commit direto na `master` pendente. Nada foi pushado pendente.
 
 Últimos commits no topo da `master`:
 
