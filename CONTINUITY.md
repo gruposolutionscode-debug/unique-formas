@@ -27,19 +27,21 @@ ou página do cliente — apenas o teste de validação foi adicionado (na
 ## Branch atual de trabalho
 
 `feat/produto-ficha-sem-x` (a partir da `master`, nao mergeada).
-Último commit na branch:
+Últimos commits na branch:
 | Commit | O que faz |
 |--------|-----------|
+| `842659f` | fix(produto): botao Fechar fixo no cabeçalho da ficha técnica |
 | `eefa73b` | fix(produto): remove X de fechar da ficha tecnica, mantém botao Fechar |
+| `2dd8633` | chore(continuity): registra estado da ficha técnica sem X de fechar |
 
 Modal de ficha técnica de produção — alterações pendentes de publicacao:
 - Modal abre sobreposto e centralizado no topo (overlay fixo)
 - Clique no nome do produto na lista abre a ficha (sem botao "Ficha" separado)
-- Botao X de fechar removido do canto superior esquerdo; apenas botao "Fechar"
-  fixo no rodapé do modal
+- Botao X removido; cabeçalho fixo com título e botao "Fechar" no topo (sticky, independente da rolagem)
+- Conteúdo rolável abaixo do cabeçalho
 - Regra de calculo c.lh mantida intacta para painel e demais telas
 
-Testes validados localmente: 2/2 (abertura da ficha, exibicao de custo/preco).
+Testes validados localmente: 7/7 (5 smoke + 2 ficha tecnica).
 Aguardando "pode subir" do usuario para merge na master e push.
 
 Últimos commits no topo da `master`:
