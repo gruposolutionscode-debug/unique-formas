@@ -1508,7 +1508,7 @@ try {
             $totalQtdAdicionada = 0;
             $stIt = $db->prepare('SELECT id, produto_id, produto_nome, qtd_entregue, qtd_vendida, qtd_devolvida, preco_unit FROM consignado_itens WHERE id=? AND consignado_id=? FOR UPDATE');
             $stUpdQtd = $db->prepare('UPDATE consignado_itens SET qtd_entregue=qtd_entregue+?, subtotal=qtd_entregue*preco_unit WHERE id=?');
-            $stIns = $db->prepare('INSERT INTO consignado_itens (consignado_id, produto_id, produto_nome, qtd_entregue, qtd_vendida, qtd_devolvida, preco_unit, subtotal) VALUES (?,?,?,0,0,?,?)');
+            $stIns = $db->prepare('INSERT INTO consignado_itens (consignado_id, produto_id, produto_nome, qtd_entregue, qtd_vendida, qtd_devolvida, preco_unit, subtotal) VALUES (?,?,?,?,0,0,?,?)');
             $stUpdCons = $db->prepare('UPDATE consignados SET valor_total=valor_total+? WHERE id=?');
             foreach ($itens as $it) {
                 $itemId = (int) ($it['id'] ?? 0);
@@ -1554,7 +1554,7 @@ try {
                     $info = loteInfo($db, $pid);
                     if (!$info) { $db->rollBack(); out(['erro' => 'Produto não encontrado.'], 404); }
                     if ($info['disp'] < $q) { $db->rollBack(); out(['erro' => 'Estoque insuficiente para ' . s($pn, 150) . ' (disponível: ' . max(0, $info['disp']) . ').'], 409); }
-                    $stIns->execute([$consId, $pid, $pn, $pu, $q * $pu]);
+                    $stIns->execute([$consId, $pid, $pn, $q, $pu, $q * $pu]);
                     $totalAdicionado += $q * $pu;
                     $totalQtdAdicionada += $q;
                     // Baixa estoque fisico
