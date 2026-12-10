@@ -168,7 +168,21 @@ Pendências conhecidas restantes (ver `ROADMAP.md`):
 
 ## Ponto exato onde o desenvolvimento foi interrompido
 
-Após o deploy do job `01a25b3e-b6eb-732b-b248-cf212b41868b` (status
-`succeeded`) na Hostinger, em 2026-12-09, com o site completo restaurado
-após incidente 403. Desenvolvimento parado aguardando o reteste do usuário
-do QR Code no Android.
+Após o merge da branch `feat/produto-cores-arquivos` na `master` (commit
+`d4fab66`) e o `push origin master` com deploy automático na Hostinger
+(`uniqueformas.com.br` verificado no ar, `uploads/.htaccess` retornando
+403), em 2026-12-09. A branch trouxe: cores de filamento por busca no
+cadastro (nova cor vazia, foco pula para gramas, custo por cor respeitando
+preço/kg do cadastro de cada cor), arquivos 3MF/STL e imagem de referência
+com upload autenticado, modal de produto compacto fiel ao layout de
+referência (sem rolagem em desktop) e filtro Período exato em Consignados.
+
+**Fluxo obrigatório daqui em diante (hooks ativos, `jq` no PATH):**
+branch `feat/<nome>` → desenvolve e commita **local** → usuário testa em
+localhost:8080 → **só com "pode subir" explícito** publica (merge + push na
+`master`, que dispara o deploy automático). Hook `PreToolUse` bloqueia
+fisicamente `git push origin master` sem essa autorização.
+
+Próxima ação ao retomar: aguardar a próxima demanda do usuário, pelo fluxo
+acima. Pendência antiga de reteste do QR Code no Android segue aberta (ver
+"Próxima tarefa").
