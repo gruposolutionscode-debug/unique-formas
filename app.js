@@ -334,10 +334,7 @@ function openPF(mode,i){
 }
 function buscaPFil(v){
   const el=document.getElementById('pffilres');if(!el)return;
-  const terms=norm(v).split(/\s+/).filter(Boolean);
-  if(!terms.length){el.innerHTML='';return}
-  const L=S.fil.filter(f=>terms.every(t=>norm(f.n+' '+(f.cn||'')).includes(t)));
-  el.innerHTML=L.length?L.map(f=>`<button class="sit" data-pffil="${esc(f.n)}"><span><b>${esc(f.n)}</b><small>${f.cn?esc(f.cn):'sem nome de cor'} · R$ ${f.p}/kg</small></span></button>`).join(''):'<div class="sno">Nenhum filamento encontrado</div>';
+  buscaSugerida(el,v,S.fil,f=>f.n+' '+(f.cn||''),f=>`<button class="sit" data-pffil="${esc(f.n)}"><span><b>${esc(f.n)}</b><small>${f.cn?esc(f.cn):'sem nome de cor'} · R$ ${f.p}/kg</small></span></button>`,'Nenhum filamento encontrado');
   el.querySelectorAll('[data-pffil]').forEach(b=>{b.onclick=function(){const nm=this.dataset.pffil,f=S.fil.find(x=>x.n===nm);PF.d.f=nm;const hi=document.querySelector('[data-pf=f]');if(hi)hi.value=nm;const ti=document.getElementById('pffil');if(ti&&f)ti.value=f.n+(f.cn?' · '+f.cn:'');el.innerHTML='';updPF();};});
 }
 const PF_CORES_MAX=4;
@@ -346,9 +343,8 @@ function buscaPFCor(k,v){
   const res=document.querySelector(`[data-pfcorres="${k}"]`);if(!res)return;
   const terms=norm(v).split(/\s+/).filter(Boolean);
   if(!terms.length){res.innerHTML='';return}
-  const L=S.fil.filter(f=>terms.every(t=>norm(f.n+' '+(f.cn||'')).includes(t)));
-  res.innerHTML=(L.length?L.map(f=>`<button type="button" class="sit" data-pfcorfil="${esc(f.n)}" data-k="${k}"><span><b>${esc(f.cn||f.n)}</b><small>${esc(f.n)} · R$ ${f.p}/kg</small></span><span class="r"><i style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${esc(f.c||'#f57c00')};border:1px solid var(--border);vertical-align:middle"></i></span></button>`).join(''):'<div class="sno">Nenhuma cor do cadastro encontrada</div>')
-    +`<button type="button" class="sit" data-pfcorfil="__custom__" data-k="${k}"><span><b>Personalizada</b><small>escolher cor e nome manualmente</small></span></button>`;
+  const L=buscaSugerida(res,v,S.fil,f=>f.n+' '+(f.cn||''),f=>`<button type="button" class="sit" data-pfcorfil="${esc(f.n)}" data-k="${k}"><span><b>${esc(f.cn||f.n)}</b><small>${esc(f.n)} · R$ ${f.p}/kg</small></span><span class="r"><i style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${esc(f.c||'#f57c00')};border:1px solid var(--border);vertical-align:middle"></i></span></button>`,'Nenhuma cor do cadastro encontrada');
+  res.innerHTML+=`<button type="button" class="sit" data-pfcorfil="__custom__" data-k="${k}"><span><b>Personalizada</b><small>escolher cor e nome manualmente</small></span></button>`;
   res.querySelectorAll('[data-pfcorfil]').forEach(b=>{b.onclick=function(){
     const kk=+this.dataset.k;
     if(this.dataset.pfcorfil==='__custom__'){
@@ -488,9 +484,7 @@ function renderPFComp(){
 function buscaPFComp(v){
   const el=document.getElementById('pfcompres');if(!el)return;
   const m=document.getElementById('pmodal');
-  const terms=norm(v).split(/\s+/).filter(Boolean);if(!terms.length){el.innerHTML='';return}
-  const L=S.prod.filter(p=>terms.every(t=>norm(p.n+' '+p.cod).includes(t))).slice(0,8);
-  el.innerHTML=L.length?L.map(p=>`<button class="sit" data-pfcp="${p.cod}"><span><b>${esc(p.n)}</b><small>${esc(p.cod)} · disp: ${disp(p)}</small></span></button>`).join(''):'<div class="sno">Nenhum produto encontrado</div>';
+  buscaSugerida(el,v,S.prod,p=>p.n+' '+p.cod,p=>`<button class="sit" data-pfcp="${p.cod}"><span><b>${esc(p.n)}</b><small>${esc(p.cod)} · disp: ${disp(p)}</small></span></button>`,'Nenhum produto encontrado');
   el.querySelectorAll('[data-pfcp]').forEach(b=>{b.onclick=function(){const cod=this.dataset.pfcp;const p=S.prod.find(x=>x.cod===cod);if(PF.comp.find(c=>c.cod===p.cod))return mqerr('Este componente já foi adicionado.');const dp=disp(p);if(dp<1)return notify(`Sem saldo de "${esc(p.n)}" para montagem (disponível: ${dp}).`,'erro');PF.comp.push({cod:p.cod,q:1});m.querySelector('[data-pfc=n]').value='';document.getElementById('pfcompres').innerHTML='';renderPFComp();}});
 }
 function mqerr(msg){const e=document.getElementById('pferr');if(e){e.textContent=msg;e.style.display='block';e.style.visibility='visible';e.scrollIntoView({block:'nearest'});}else{notify(msg);}setTimeout(()=>{if(e)e.style.display='none';},5000);}
@@ -607,20 +601,16 @@ function vendas(){
 }
 function buscaVC(v){
   const el=document.getElementById('vrescl');if(!el)return;
-  const terms=norm(v).split(/\s+/).filter(Boolean),nv=norm(v).trim();
-  const L=S.cli.filter(c=>terms.every(t=>norm(c.n+' '+c.tel+' '+c.em).includes(t))).slice(0,8);
+  const nv=norm(v).trim();
+  const L=buscaSugerida(el,v,S.cli,c=>c.n+' '+c.tel+' '+c.em,(c,k)=>`<button class="sit ${k?'':'on'}" data-vpc="${c.id}"><span><b>${esc(c.n)}</b><small>${esc(c.tel)||'sem telefone'}${c.em?' · '+esc(c.em):''}</small></span><span class="r">${S.vendas.filter(x=>x.cid==c.id).length} registro(s)<small>de vendas</small></span></button>`,'');
   const exact=nv&&S.cli.some(c=>norm(c.n).trim()==nv);
-  let h=L.map((c,k)=>`<button class="sit ${k?'':'on'}" data-vpc="${c.id}"><span><b>${esc(c.n)}</b><small>${esc(c.tel)||'sem telefone'}${c.em?' · '+esc(c.em):''}</small></span><span class="r">${S.vendas.filter(x=>x.cid==c.id).length} registro(s)<small>de vendas</small></span></button>`).join('');
-  if(nv&&!exact)h+=`<button class="sit ${L.length?'':'on'}" data-vpn="1"><span><b>+ Cadastrar “${esc(v.trim())}” como novo cliente</b><small>Só o nome é obrigatório; complete os dados na aba Clientes</small></span></button>`;
-  if(!h)h='<div class="sno" style="color:#555">Nenhum cliente cadastrado ainda. Digite o nome para cadastrar.</div>';
-  el.innerHTML=h;
+  if(nv&&!exact)el.innerHTML+=`<button class="sit ${L.length?'':'on'}" data-vpn="1"><span><b>+ Cadastrar “${esc(v.trim())}” como novo cliente</b><small>Só o nome é obrigatório; complete os dados na aba Clientes</small></span></button>`;
+  if(!el.innerHTML)el.innerHTML='<div class="sno" style="color:#555">Nenhum cliente cadastrado ainda. Digite o nome para cadastrar.</div>';
 }
 function buscaVP(v){
   const el=document.getElementById('vresp');if(!el)return;
-  const terms=norm(v).split(/\s+/).filter(Boolean);
-  if(!terms.length){el.innerHTML='';return}
-  const m=S.prod.filter(p=>p.n&&dispV(p)>0&&terms.every(t=>norm(p.n+' '+p.cod).includes(t))).sort((a,b)=>dtl(a).localeCompare(dtl(b))||a.id-b.id).slice(0,8);
-  el.innerHTML=m.length?m.map((p,k)=>`<button class="sit ${k?'':'on'}" data-vpp="${p.id}"><span><b>${esc(p.n)}</b><small>${esc(p.cod)} · ${lcode(p)} · lote de ${fmtD(dtl(p))}</small></span><span class="r">${brl(p.v)}<small>disponível: ${dispV(p)}</small></span></button>`).join(''):'<div class="sno">Nenhum lote com saldo encontrado</div>';
+  const pool=S.prod.filter(p=>p.n&&dispV(p)>0).sort((a,b)=>dtl(a).localeCompare(dtl(b))||a.id-b.id);
+  buscaSugerida(el,v,pool,p=>p.n+' '+p.cod,(p,k)=>`<button class="sit ${k?'':'on'}" data-vpp="${p.id}"><span><b>${esc(p.n)}</b><small>${esc(p.cod)} · ${lcode(p)} · lote de ${fmtD(dtl(p))}</small></span><span class="r">${brl(p.v)}<small>disponível: ${dispV(p)}</small></span></button>`,'Nenhum lote com saldo encontrado');
 }
 function applyVFilter(){
   const tb=document.getElementById('vtab');if(!tb)return;
@@ -722,13 +712,19 @@ function pdfConsignado(c){
   pdfDoc(pages,'consignado_'+c.numero+'_'+clienteSlug+'.pdf',pe);
 }
 const fmtD=d=>d?d.split('-').reverse().join('/'):'';
+// Helper unico de sugestoes (.sres): termo -> filtra itens por textoDe -> renderItem
+function buscaSugerida(el,v,itens,textoDe,renderItem,msgVazio){
+  if(!el)return [];
+  const terms=norm(v).split(/\s+/).filter(Boolean);
+  if(!terms.length){el.innerHTML='';return []}
+  const L=itens.filter(it=>terms.every(t=>norm(textoDe(it)).includes(t))).slice(0,8);
+  el.innerHTML=L.length?L.map((it,k)=>renderItem(it,k)).join(''):('<div class="sno">'+msgVazio+'</div>');
+  return L;
+}
 function buscaSim(v){
-  const el=document.getElementById('sres'),terms=norm(v).split(/\s+/).filter(Boolean);
-  if(!el)return;
-  if(!terms.length){el.innerHTML='';return}
-  const m=S.prod.map((p,i)=>({p,i})).filter(({p})=>terms.every(t=>norm(p.n+' '+p.cod).includes(t))).slice(0,8);
-  el.innerHTML=m.length?m.map(({p,i},k)=>{const c=calc(p);
-    return `<button class="sit ${k?'':'on'}" data-pick="${i}"><span><b>${esc(p.n)||'(sem nome)'}</b><small>${esc(p.cod)}${p.dt?' · '+fmtD(p.dt):''}</small></span><span class="r">${brl(p.v)}<small>lucro ${brl(c.lu)} · ${pc(c.mg)}</small></span></button>`}).join(''):'<div class="sno">Nenhum produto encontrado</div>';
+  const el=document.getElementById('sres');if(!el)return;
+  buscaSugerida(el,v,S.prod.map((p,i)=>({p,i})),({p})=>p.n+' '+p.cod,({p,i},k)=>{const c=calc(p);
+    return `<button class="sit ${k?'':'on'}" data-pick="${i}"><span><b>${esc(p.n)||'(sem nome)'}</b><small>${esc(p.cod)}${p.dt?' · '+fmtD(p.dt):''}</small></span><span class="r">${brl(p.v)}<small>lucro ${brl(c.lu)} · ${pc(c.mg)}</small></span></button>`},'Nenhum produto encontrado');
 }
 function simulador(){
   if(!S.prod.length)return '<div class="card">Cadastre um produto primeiro.</div>';
@@ -1488,15 +1484,11 @@ function renderConsignadoModal(m,titulo){
 }
 function buscaProdCons(q){
   const el=document.getElementById('cres');if(!el)return;
-  const terms=q.toLowerCase().split(/\s+/).filter(Boolean);if(!terms.length){el.innerHTML='';return}
-  const m=S.prod.filter(p=>p.n&&terms.every(t=>norm(p.n+' '+p.cod).includes(t))).slice(0,8);
-  el.innerHTML=m.length?m.map((p,k)=>`<button class="sit" data-cpp="${p.id}"><span><b>${esc(p.n)}</b><small>${esc(p.cod)} · disp ${disp(p)}</small></span><span class="r">${brl(p.v)}</span></button>`).join(''):'<div class="sno">Nenhum produto</div>';
+  buscaSugerida(el,q,S.prod.filter(p=>p.n),p=>p.n+' '+p.cod,(p,k)=>`<button class="sit" data-cpp="${p.id}"><span><b>${esc(p.n)}</b><small>${esc(p.cod)} · disp ${disp(p)}</small></span><span class="r">${brl(p.v)}</span></button>`,'Nenhum produto');
 }
 function buscaCliCons(q){
   const el=document.getElementById('ccli_res');if(!el)return;
-  const terms=q.toLowerCase().split(/\s+/).filter(Boolean);if(!terms.length){el.innerHTML='';return}
-  const m=S.cli.filter(c=>c.n&&terms.every(t=>norm(c.n+' '+(c.tel||'')).includes(t))).slice(0,8);
-  el.innerHTML=m.length?m.map((c,k)=>`<button class="sit" data-ccl="${c.id}"><span><b>${esc(c.n)}</b><small>${esc(c.tel||'')}</small></span></button>`).join(''):'<div class="sno">Nenhum cliente</div>';
+  buscaSugerida(el,q,S.cli.filter(c=>c.n),c=>c.n+' '+(c.tel||''),(c,k)=>`<button class="sit" data-ccl="${c.id}"><span><b>${esc(c.n)}</b><small>${esc(c.tel||'')}</small></span></button>`,'Nenhum cliente');
 }
 document.addEventListener('click',async e=>{
   const t=e.target,d=t.dataset;
