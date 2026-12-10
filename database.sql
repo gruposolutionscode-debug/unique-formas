@@ -56,6 +56,33 @@ CREATE TABLE IF NOT EXISTS produtos (
   KEY idx_tipo (tipo)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS produto_cores (
+  id            INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  produto_id    INT UNSIGNED NOT NULL,
+  ordem         INT UNSIGNED NOT NULL DEFAULT 1,
+  cor           VARCHAR(7) NOT NULL DEFAULT '#f57c00',
+  nome_cor      VARCHAR(60) NOT NULL DEFAULT '',
+  gramas        DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+  criado_em     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  atualizado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_prod_cor (produto_id, ordem),
+  KEY idx_pc_produto (produto_id),
+  CONSTRAINT fk_pc_produto FOREIGN KEY (produto_id) REFERENCES produtos(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS produto_arquivos (
+  id            INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  produto_id    INT UNSIGNED NOT NULL,
+  tipo          ENUM('modelo','imagem') NOT NULL DEFAULT 'modelo',
+  nome_original VARCHAR(255) NOT NULL DEFAULT '',
+  caminho       VARCHAR(255) NOT NULL DEFAULT '',
+  mime          VARCHAR(120) NOT NULL DEFAULT '',
+  tamanho       INT UNSIGNED NOT NULL DEFAULT 0,
+  criado_em     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_pa_produto (produto_id),
+  CONSTRAINT fk_pa_produto FOREIGN KEY (produto_id) REFERENCES produtos(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS vendas (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   tipo ENUM('venda','consignacao','pedido','brinde') NOT NULL DEFAULT 'venda',

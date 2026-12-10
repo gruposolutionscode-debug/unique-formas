@@ -6,3 +6,8 @@ backup_hostinger.sql
 
 # Backups antigos de arquivos (historico, nao afetam o funcionamento) - NAO commitar
 old_files/
+
+# Anexos de produtos (uploads gerados em runtime) - versionar apenas a protecao da pasta
+uploads/*
+!uploads/.htaccess
+!uploads/.gitkeep

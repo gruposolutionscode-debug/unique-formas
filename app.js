@@ -26,6 +26,26 @@ async function api(a,body){
   return d;
 }
 function notify(t,tipo='erro'){const e=document.getElementById('toast');e.textContent=t;e.className='notify-'+tipo;e.style.display='block';clearTimeout(notify.t);notify.t=setTimeout(()=>e.style.display='none',5000)}
+const fmtTam=b=>{b=+b||0;if(b<1024)return b+' B';if(b<1048576)return (b/1024).toFixed(1).replace('.',',')+' KB';return (b/1048576).toFixed(1).replace('.',',')+' MB';};
+// Upload de anexo de produto (modelo/imagem) com progresso via XMLHttpRequest
+function pfUploadArq(produtoId,tipo,file,onProg){
+  return new Promise((resolve,reject)=>{
+    const fd=new FormData();
+    fd.append('produto_id',produtoId);fd.append('tipo',tipo);fd.append('arq',file);
+    const xhr=new XMLHttpRequest();
+    xhr.open('POST',API+'?a=prod_arq&op=upload');
+    xhr.setRequestHeader('X-Requested-With','fetch');
+    xhr.withCredentials=true;
+    if(csrfToken)xhr.setRequestHeader('X-CSRF-Token',csrfToken);
+    xhr.upload.onprogress=e=>{if(e.lengthComputable&&onProg)onProg(Math.round(e.loaded/e.total*100));};
+    xhr.onload=()=>{let d={};try{d=JSON.parse(xhr.responseText);}catch(err){}if(xhr.status>=200&&xhr.status<300&&d.ok)resolve(d.arq);else reject(new Error(d.erro||('Erro '+xhr.status)));};
+    xhr.onerror=()=>reject(new Error('Falha de conexão no upload.'));
+    xhr.send(fd);
+  });
+}
+async function pfRemoverArq(id){
+  return api('prod_arq',{op:'remover',id});
+}
 const fail=e=>{if(e.message!='login')notify('Não foi possível salvar: '+e.message)};
 
 function aplicarTema(){document.documentElement.setAttribute('data-theme',tema);}
@@ -110,7 +130,15 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 
 function calc(p){
   const C=S.cfg,kg=(S.fil.find(x=>x.n===p.f)||{}).p||0,c={kg};
-  c.fil=p.g*kg/1000;c.en=p.h*C.ed/24;c.dep=p.h*C.dd/24;c.out=(p.o||0)*p.q;
+  // Custo de filamento por cor: cada grama usa o preco/kg do filamento daquela cor
+  // (fallback: filamento principal p.f quando a cor/filamento nao resolve).
+  if(Array.isArray(p.cores)&&p.cores.length){
+    c.fil=p.cores.reduce((a,co)=>{
+      const preco=(S.fil.find(x=>x.n===(co.filNome||p.f))||{}).p||kg||0;
+      return a+(+co.gramas||0)*preco/1000;
+    },0);
+  }else c.fil=p.g*kg/1000;
+  c.en=p.h*C.ed/24;c.dep=p.h*C.dd/24;c.out=(p.o||0)*p.q;
   c.tot=c.fil+c.en+c.dep+c.out;c.un=p.q>0?c.tot/p.q:0;c.tx=p.v*C.tx/100;
   c.lu=p.v-c.un-c.tx;c.mg=p.v>0?c.lu/p.v:0;c.lb=c.lu*p.q;c.lh=p.h>0?c.lb/p.h:0;
   const d=1-C.tx/100-C.ma/100;c.sug=d>0?c.un/d:0;
@@ -274,7 +302,7 @@ let PF=null;
 const NUM=x=>parseFloat(String(x).replace(',','.'))||0;
 function openPF(mode,i){
   const b=mode=='new'?null:S.prod[i];if(mode!='new'&&!b)return;
-  PF={mode,id:mode=='edit'?b.id:0,cod:b?b.cod:'',lot:mode=='edit'?lcode(b):'',comp:b&&b.tipo==='composto'?(b.comp||[]).map(c=>({cod:c.cod,q:c.q})):[],d:{
+  PF={mode,id:mode=='edit'?b.id:0,cod:b?b.cod:'',lot:mode=='edit'?lcode(b):'',comp:b&&b.tipo==='composto'?(b.comp||[]).map(c=>({cod:c.cod,q:c.q})):[],cores:mode=='edit'&&b.cores?b.cores.map(c=>({cor:c.cor,nome_cor:c.nome_cor,gramas:c.gramas})):[],anexos:mode=='edit'&&b.arquivos?b.arquivos.map(a=>({id:a.id,nome:a.nome_original,tamanho:a.tamanho})):[] ,imgPend:null,imgAtual:mode=='edit'&&b.imagem?{id:b.imagem.id,nome:b.imagem.nome_original}:null,d:{
     n:b?b.n:'',dt:mode=='edit'?(b.dt||''):hoje(),f:b?b.f:((S.fil[0]||{}).n||''),q:b?b.q:1,
     g:b?b.g:'',h:b?b.h:'',o:b&&b.o?b.o:'',v:b?b.v:'',obs:mode=='edit'?(b.obs||''):'',
     tipo:b?b.tipo:'simples',ca:b&&b.ca?b.ca:0,tb:b?b.tb:'kit_virtual'}};
@@ -284,18 +312,25 @@ function openPF(mode,i){
   const f=(k,l,ex='',w='')=>`<label class="${w}">${l}<input data-pf="${k}" value="${esc(d[k])}" ${ex} autocomplete="off"></label>`;
   const nx='type="number" step="any" min="0" placeholder="0"';
   const m=document.getElementById('pmodal');
-  m.innerHTML=`<div class="mbox pfbox" role="dialog" aria-modal="true" style="border-top-color:#f57c00"><h2>${tit}</h2>
+  m.innerHTML=`<div class="mbox pfbox" role="dialog" aria-modal="true" style="border-top-color:#f57c00;position:relative"><button type="button" class="pfbox-x" id="pfx" title="Fechar">✕</button><h2 style="display:flex;align-items:center;gap:8px"><span style="color:var(--accent)">📦</span> ${tit}</h2>
   <p class="hint" style="margin:-4px 0 10px">${PF.cod?`Código <b>${esc(PF.cod)}</b>${PF.lot?` · Lote <b>${PF.lot}</b>`:''}${mode=='lot'?' · será criado um novo lote deste produto':''}${mode=='edit'?' · alterar o nome renomeia todos os lotes deste código':''}`:'O código do produto é gerado automaticamente ao salvar.'}</p>
+  <div class="pf-scroll">
   <div class="pfg">${f('n','Produto * (sempre em maiúsculas)',`maxlength="150" style="text-transform:uppercase${lock?';background:#eee':''}" ${lock?'readonly':''}`,'wide')}
-  <div style="grid-column:1/-1;font-size:12px;color:#555;display:flex;align-items:center;gap:10px;margin:6px 0 4px 0"><span style="width:70px;display:block;font-weight:600">Tipo do produto</span><span style="display:flex;align-items:center;gap:4px"><input name="pf_tipo" data-pf="tipo" type="radio" value="simples" ${d.tipo!=='composto'?'checked':''}> Simples</span><span style="display:flex;align-items:center;gap:4px;margin-left:14px"><input name="pf_tipo" data-pf="tipo" type="radio" value="composto" ${d.tipo==='composto'?'checked':''} ${lock?'disabled':''}> Composto</span><span style="display:flex;align-items:center;gap:6px;margin-left:auto"><label style="font-size:12px;margin:0">Data de impressão</label><input data-pf="dt" type="date" value="${esc(d.dt||'')}" style="font-size:12px;padding:2px 4px"></span></div>
-  <label>Filamento<span class="sbar" style="display:block;margin:0"><input data-pff="f" id="pffil" value="${fselTxt}" placeholder="Digite o filamento..." autocomplete="off"><div id="pffilres" class="sres"></div></span><input type="hidden" data-pf="f" value="${esc(d.f)}"></label>
-  ${lock?'':`<div id="pfcomp" style="display:${d.tipo==='composto'?'block':'none'};margin:4px 0;padding:5px 7px;border:1px dashed #f57c00;border-radius:4px;background:#fff3e0"><div style="font-size:11px;color:#555;display:block;margin-bottom:2px">Componentes (selecione produtos já cadastrados)</div><div id="pfcomplist"></div><div class="fbar" style="margin-top:3px;gap:5px"><div class="fq" style="flex:1 1 200px;position:relative"><label style="font-size:11px">Componente<input data-pfc="n" type="search" placeholder="Buscar..." autocomplete="off" style="font-size:12px"></label><div id="pfcompres" class="sres"></div></div><label style="font-size:11px">Qtd<input data-pfc="q" type="number" min="1" step="1" value="1" style="width:60px;font-size:12px"></label><button class="b" id="pfaddcomp" style="padding:4px 9px;font-size:12px">+ Adicionar</button></div><div style="font-size:11px;color:#555;display:block;margin-top:4px">Custo adicional de montagem/acabamento (R$)<input data-pf="ca" type="number" step="any" min="0" value="${esc(d.ca||0)}" placeholder="0" style="width:90px;font-size:12px"></div><div style="font-size:11px;color:#555;display:block;margin-top:4px">Tipo de baixa ao vender<span style="font-weight:normal;margin-left:6px;display:flex;flex-direction:column;gap:6px"><span style="display:flex;align-items:center;gap:6px"><input name="pf_tb" data-pf="tb" type="radio" value="kit_virtual" ${d.tb!=='montagem'?'checked':''}> Kit virtual</span><span style="display:flex;align-items:center;gap:6px"><input name="pf_tb" data-pf="tb" type="radio" value="montagem" ${d.tb==='montagem'?'checked':''}> Com montagem</span></span></div></div>`}${f('q','Qtd por bandeja *','type="number" step="1" min="1"')}${f('g','Gramas gastas (bandeja)',nx)}
-  ${f('h','Tempo (horas)',nx)}${f('o','Outros custos/un (R$)',nx)}
-  ${f('v','Preço de venda/un (R$)',nx)}<span></span>
+  <div style="grid-column:1/-1;display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap"><div style="display:flex;align-items:center;gap:10px"><span style="display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:3px">Tipo do produto<span style="display:flex;align-items:center;gap:14px;height:34px"><span style="display:flex;align-items:center;gap:4px"><input name="pf_tipo" data-pf="tipo" type="radio" value="simples" ${d.tipo!=='composto'?'checked':''}> Simples</span><span style="display:flex;align-items:center;gap:4px"><input name="pf_tipo" data-pf="tipo" type="radio" value="composto" ${d.tipo==='composto'?'checked':''} ${lock?'disabled':''}> Composto</span></span></span></div><label style="margin-left:auto;font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:3px">Data de impressão<input data-pf="dt" type="date" value="${esc(d.dt||'')}" style="height:34px;box-sizing:border-box;padding:0 10px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text);font-size:13px"></label></div>
+  <label>Filamento<span class="sbar" style="display:block;margin:0"><input data-pff="f" id="pffil" value="${fselTxt}" placeholder="Selecione o filamento..." autocomplete="off" style="height:34px;box-sizing:border-box;width:100%!important"><div id="pffilres" class="sres"></div></span><input type="hidden" data-pf="f" value="${esc(d.f)}"></label>
+  ${lock?'':`<div id="pfcomp" style="display:${d.tipo==='composto'?'block':'none'};margin:4px 0;padding:5px 7px;border:1px dashed #f57c00;border-radius:4px;background:#fff3e0"><div style="font-size:11px;color:#555;display:block;margin-bottom:2px">Componentes (selecione produtos já cadastrados)</div><div id="pfcomplist"></div><div class="fbar" style="margin-top:3px;gap:5px"><div class="fq" style="flex:1 1 200px;position:relative"><label style="font-size:11px">Componente<input data-pfc="n" type="search" placeholder="Buscar..." autocomplete="off" style="font-size:12px"></label><div id="pfcompres" class="sres"></div></div><label style="font-size:11px">Qtd<input data-pfc="q" type="number" min="1" step="1" value="1" style="width:60px;font-size:12px"></label><button class="b" id="pfaddcomp" style="padding:4px 9px;font-size:12px">+ Adicionar</button></div><div style="font-size:11px;color:#555;display:block;margin-top:4px">Custo adicional de montagem/acabamento (R$)<input data-pf="ca" type="number" step="any" min="0" value="${esc(d.ca||0)}" placeholder="0" style="width:90px;font-size:12px"></div><div style="font-size:11px;color:#555;display:block;margin-top:4px">Tipo de baixa ao vender<span style="font-weight:normal;margin-left:6px;display:flex;flex-direction:column;gap:6px"><span style="display:flex;align-items:center;gap:6px"><input name="pf_tb" data-pf="tb" type="radio" value="kit_virtual" ${d.tb!=='montagem'?'checked':''}> Kit virtual</span><span style="display:flex;align-items:center;gap:6px"><input name="pf_tb" data-pf="tb" type="radio" value="montagem" ${d.tb==='montagem'?'checked':''}> Com montagem</span></span></div></div>`}${f('q','Qtd por bandeja *','type="number" step="1" min="1"')}
+  <div class="pf-sec" id="pfcoresec"><p class="pf-sec-tit">🎨 Cores de filamento utilizadas <span class="pf-badge">Até 4 cores</span></p><div class="pf-cores" id="pfcores"></div><div class="pf-cor-foot"><button class="g" type="button" id="pfaddcor" style="padding:6px 12px;font-size:12.5px">+ Adicionar cor</button><span class="pf-cor-total">Total de filamento: <b id="pfcortot">0 g</b></span></div></div>
+  <div class="pf-num-row">${f('g','Gramas gastas (bandeja)',nx)}${f('h','Tempo (horas)',nx)}${f('o','Outros custos/un (R$)',nx)}${f('v','Preço de venda/un (R$)',nx)}</div>
+  <div class="pf-duas-col">
+    <div class="pf-sec" style="margin-top:0"><p class="pf-sec-tit">📄 Arquivos de impressão <span class="pf-badge pf-badge-verde">3MF / STL</span></p><div class="pf-drop" id="pfdropmod"><div class="pf-drop-ico">☁️⬆️</div><b>Arraste o arquivo ou clique para selecionar</b>Formatos aceitos: .3MF e .STL<br>Tamanho máximo: 10MB</div><input type="file" id="pfmodinput" accept=".3mf,.stl" multiple hidden><div id="pfmodlist"></div><p id="pfmodprog" style="font-size:12px;color:var(--muted);min-height:14px;margin:6px 0 0"></p></div>
+    <div class="pf-sec" style="margin-top:0"><p class="pf-sec-tit">🖼️ Imagem de referência</p><div class="pf-img-duas"><div id="pfimgarea"></div><div class="pf-drop" id="pfdropimg"><div class="pf-drop-ico">🖼️⬆️</div><b>Adicionar imagem do produto</b>JPG, JPEG, PNG ou WEBP<br>Tamanho recomendado: até 2MB</div></div><input type="file" id="pfimginput" accept=".jpg,.jpeg,.png,.webp" hidden><p id="pfimgprog" style="font-size:12px;color:var(--muted);min-height:14px;margin:6px 0 0"></p></div>
+  </div>
   ${f('obs','Observações','maxlength="255"','wide')}</div>
   <p class="pfprev" id="pfprev"></p><p id="pferr" style="color:#b71c1c;font-size:13px;min-height:18px;margin:0 0 8px"></p>
-  <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="g" id="pfcancel" onclick="closePF();return false;">Cancelar</button><button class="b" id="pfsave">Salvar</button></div></div>`;
+  </div>
+  <div class="pf-foot"><button class="g" id="pfcancel" onclick="closePF();return false;">Cancelar</button><button class="b" id="pfsave">Salvar</button></div></div>`;
   m.style.display='flex';updPF();setupPFComp();
+  const xBtn=document.getElementById('pfx');if(xBtn)xBtn.onclick=()=>closePF();
   const fi=m.querySelector(lock?'[data-pf=dt]':'[data-pf=n]');if(fi)fi.focus();
 }
 function buscaPFil(v){
@@ -306,8 +341,138 @@ function buscaPFil(v){
   el.innerHTML=L.length?L.map(f=>`<button class="sit" data-pffil="${esc(f.n)}"><span><b>${esc(f.n)}</b><small>${f.cn?esc(f.cn):'sem nome de cor'} · R$ ${f.p}/kg</small></span></button>`).join(''):'<div class="sno">Nenhum filamento encontrado</div>';
   el.querySelectorAll('[data-pffil]').forEach(b=>{b.onclick=function(){const nm=this.dataset.pffil,f=S.fil.find(x=>x.n===nm);PF.d.f=nm;const hi=document.querySelector('[data-pf=f]');if(hi)hi.value=nm;const ti=document.getElementById('pffil');if(ti&&f)ti.value=f.n+(f.cn?' · '+f.cn:'');el.innerHTML='';updPF();};});
 }
+const PF_CORES_MAX=4;
+function pfCoresTotal(){return PF.cores.reduce((a,c)=>a+(NUM(c.gramas)||0),0);}
+function buscaPFCor(k,v){
+  const res=document.querySelector(`[data-pfcorres="${k}"]`);if(!res)return;
+  const terms=norm(v).split(/\s+/).filter(Boolean);
+  if(!terms.length){res.innerHTML='';return}
+  const L=S.fil.filter(f=>terms.every(t=>norm(f.n+' '+(f.cn||'')).includes(t)));
+  res.innerHTML=(L.length?L.map(f=>`<button type="button" class="sit" data-pfcorfil="${esc(f.n)}" data-k="${k}"><span><b>${esc(f.cn||f.n)}</b><small>${esc(f.n)} · R$ ${f.p}/kg</small></span><span class="r"><i style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${esc(f.c||'#f57c00')};border:1px solid var(--border);vertical-align:middle"></i></span></button>`).join(''):'<div class="sno">Nenhuma cor do cadastro encontrada</div>')
+    +`<button type="button" class="sit" data-pfcorfil="__custom__" data-k="${k}"><span><b>Personalizada</b><small>escolher cor e nome manualmente</small></span></button>`;
+  res.querySelectorAll('[data-pfcorfil]').forEach(b=>{b.onclick=function(){
+    const kk=+this.dataset.k;
+    if(this.dataset.pfcorfil==='__custom__'){
+      PF.cores[kk].filNome='';
+      const box=document.querySelector(`[data-pfcorcustom="${kk}"]`);if(box)box.style.display='flex';
+    }else{
+      const f=S.fil.find(x=>x.n===this.dataset.pfcorfil);
+      if(f){PF.cores[kk].filNome=f.n;PF.cores[kk].nome_cor=f.cn||'';PF.cores[kk].cor=f.c||'#f57c00';}
+      const box=document.querySelector(`[data-pfcorcustom="${kk}"]`);if(box)box.style.display='none';
+      const dot=document.querySelector(`[data-pfcordot="${kk}"]`);if(dot)dot.style.background=PF.cores[kk].cor||'#f57c00';
+      const inp=document.querySelector(`[data-pfcorbusca="${kk}"]`);if(inp&&f){inp.value=f.n+(f.cn?' · '+f.cn:'');}
+      // Apos selecionar a cor, pula para o campo de gramas logo abaixo
+      const ginp=document.querySelector(`[data-pfcorg="${kk}"]`);if(ginp){ginp.focus();try{ginp.select();}catch(e){}}
+    }
+    res.innerHTML='';
+  };});
+}
+function renderPFCores(){
+  const el=document.getElementById('pfcores');if(!el||!PF)return;
+  el.innerHTML=PF.cores.map((c,k)=>{
+    const txt=c.filNome?c.filNome+(c.nome_cor?' · '+c.nome_cor:''):(c.nome_cor||'');
+    const custom=!c.filNome;
+    return `<div class="pf-cor-card"><div class="pf-cor-top"><span class="pf-cor-dot" data-pfcordot="${k}" style="width:26px;height:26px;border-radius:50%;flex:none;border:1px solid var(--border);background:${esc(c.cor||'#f57c00')}"></span><span style="font-weight:700;font-size:12px;color:var(--muted);flex:none">${k+1}.</span><span class="sbar" style="flex:1;min-width:0;margin:0"><input data-pfcorbusca="${k}" value="${esc(txt)}" placeholder="Buscar cor no cadastro..." autocomplete="off" style="width:100%;height:32px;box-sizing:border-box;padding:0 8px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text)"><span class="sres" data-pfcorres="${k}"></span></span></div><div class="pf-cor-rod"><label class="pf-cor-g"><input type="number" min="0" step="any" data-pfcorg="${k}" value="${esc(c.gramas)}" placeholder="0"><small>g</small></label><button class="pf-cor-del" type="button" data-pfcordel="${k}" title="Remover cor">🗑</button></div><div class="pf-cor-custom" data-pfcorcustom="${k}" style="display:${custom?'flex':'none'};align-items:center;gap:6px;margin-top:6px"><input type="color" class="pf-cor-swatch" data-pfcorpick="${k}" value="${esc(c.cor||'#f57c00')}" title="Escolher cor"><input class="pf-cor-nome" data-pfcornome="${k}" value="${esc(c.nome_cor)}" placeholder="Nome da cor" autocomplete="off"></div></div>`;
+  }).join('')||'<p style="font-size:12px;color:var(--muted);margin:0">Nenhuma cor adicionada. Adicione as cores usadas neste produto.</p>';
+  const tot=document.getElementById('pfcortot');if(tot)tot.textContent=(Math.round(pfCoresTotal()*100)/100)+' g';
+  const add=document.getElementById('pfaddcor');if(add){const full=PF.cores.length>=PF_CORES_MAX;add.disabled=full;add.style.display=full?'none':'';}
+  el.querySelectorAll('[data-pfcorbusca]').forEach(inp=>{
+    const k=+inp.dataset.pfcorbusca;
+    inp.oninput=function(){buscaPFCor(k,this.value);};
+    inp.onfocus=function(){try{this.select();}catch(e){} buscaPFCor(k,this.value);};
+  });
+  el.querySelectorAll('[data-pfcorpick]').forEach(i=>{i.oninput=function(){const k=+this.dataset.pfcorpick;PF.cores[k].cor=this.value;const dot=el.querySelector(`[data-pfcordot="${k}"]`);if(dot)dot.style.background=this.value;updPF();};});
+  el.querySelectorAll('[data-pfcornome]').forEach(i=>{i.oninput=function(){PF.cores[+this.dataset.pfcornome].nome_cor=this.value;};});
+  el.querySelectorAll('[data-pfcorg]').forEach(i=>{i.oninput=function(){PF.cores[+this.dataset.pfcorg].gramas=this.value;const t=document.getElementById('pfcortot');if(t)t.textContent=(Math.round(pfCoresTotal()*100)/100)+' g';updPF();};});
+  el.querySelectorAll('[data-pfcordel]').forEach(b=>{b.onclick=function(){PF.cores.splice(+this.dataset.pfcordel,1);renderPFCores();updPF();};});
+}
+function pfArqItemHTML(a,idx){
+  const nome=a.file?a.file.name:a.nome;
+  const tam=a.file?a.file.size:a.tamanho;
+  const pct=a.prog!=null?a.prog:(a.id?100:null);
+  const acoes=a.id?`<a class="sm" style="text-decoration:none;display:inline-flex;align-items:center" href="${API}?a=prod_arq&op=download&id=${a.id}" target="_blank" rel="noopener" title="Baixar">⬇</a><button class="x" type="button" data-pfarqdel="${idx}" title="Remover">✕</button>`:`<button class="x" type="button" data-pfarqdel="${idx}" title="Remover">✕</button>`;
+  return `<div class="pf-arq-item"><span>📄</span><span class="pf-arq-nome">${esc(nome)}</span><span class="pf-arq-tam">${fmtTam(tam)}</span>${pct===100?'<span style="color:#2e7d32;font-weight:700">✔</span>':''}${acoes}</div>${pct!==null&&pct<100?`<div class="pf-arq-bar"><i style="width:${pct}%"></i></div>`:''}`;
+}
+function renderPFMidia(){
+  if(!PF)return;
+  const ml=document.getElementById('pfmodlist');
+  if(ml){
+    ml.innerHTML=PF.anexos.map((a,i)=>pfArqItemHTML(a,i)).join('')||'<p style="font-size:12px;color:var(--muted);margin:8px 0 0">Nenhum arquivo anexado.</p>';
+    ml.querySelectorAll('[data-pfarqdel]').forEach(b=>{b.onclick=async function(){
+      const i=+this.dataset.pfarqdel,a=PF.anexos[i];if(!a)return;
+      if(a.id){try{await pfRemoverArq(a.id);}catch(x){return notify(x.message);}}
+      PF.anexos.splice(i,1);renderPFMidia();
+    };});
+  }
+  const ia=document.getElementById('pfimgarea');
+  if(ia){
+    if(PF.imgPend){
+      ia.innerHTML=`<img class="pf-img-prev" src="${PF.imgPend.url}" alt="Imagem de referência"><div class="pf-arq-item"><span>🖼️</span><span class="pf-arq-nome">${esc(PF.imgPend.file.name)}</span><span class="pf-arq-tam">${fmtTam(PF.imgPend.file.size)}</span><button class="x" type="button" id="pfimgdel" title="Remover imagem">✕</button></div>`;
+    }else if(PF.imgAtual){
+      ia.innerHTML=`<img class="pf-img-prev" src="${API}?a=prod_arq&op=ver&id=${PF.imgAtual.id}" alt="Imagem de referência"><div class="pf-arq-item"><span>🖼️</span><span class="pf-arq-nome">${esc(PF.imgAtual.nome)}</span><button class="x" type="button" id="pfimgdel" title="Remover imagem">✕</button></div>`;
+    }else{
+      ia.innerHTML='<p style="font-size:12px;color:var(--muted);margin:0">Nenhuma imagem de referência.</p>';
+    }
+    const del=document.getElementById('pfimgdel');
+    if(del)del.onclick=async ()=>{
+      if(PF.imgPend){URL.revokeObjectURL(PF.imgPend.url);PF.imgPend=null;}
+      else if(PF.imgAtual){try{await pfRemoverArq(PF.imgAtual.id);}catch(x){return notify(x.message);}PF.imgAtual=null;}
+      renderPFMidia();
+    };
+  }
+}
+function pfAceitarArquivos(files,tipoImg){
+  if(!PF)return;
+  const arr=[...files];
+  if(tipoImg){
+    const f=arr.find(x=>/\.(jpe?g|png|webp)$/i.test(x.name));
+    if(!f)return mqerr('Selecione uma imagem JPG, PNG ou WEBP.');
+    if(f.size>2*1048576)return mqerr('Imagem excede 2MB.');
+    if(PF.imgPend)URL.revokeObjectURL(PF.imgPend.url);
+    PF.imgPend={file:f,url:URL.createObjectURL(f)};
+    renderPFMidia();
+    return;
+  }
+  let avisou=false;
+  arr.forEach(f=>{
+    if(!/\.(3mf|stl)$/i.test(f.name)){if(!avisou){mqerr('Apenas arquivos .3MF ou .STL são aceitos.');avisou=true;}return;}
+    if(f.size>10*1048576){if(!avisou){mqerr('Arquivo excede 10MB: '+f.name);avisou=true;}return;}
+    PF.anexos.push({file:f,nome:f.name,tamanho:f.size});
+  });
+  renderPFMidia();
+}
+function setupPFMidia(){
+  const m=document.getElementById('pmodal');if(!m||!PF)return;
+  renderPFCores();
+  const add=document.getElementById('pfaddcor');
+  if(add)add.onclick=()=>{
+    if(PF.cores.length>=PF_CORES_MAX)return mqerr('Máximo de 4 cores por produto.');
+    PF.cores.push({cor:'#f57c00',nome_cor:'',filNome:'',gramas:''});
+    renderPFCores();
+    const novo=document.querySelector(`[data-pfcorbusca="${PF.cores.length-1}"]`);
+    if(novo)novo.focus();
+  };
+  renderPFMidia();
+  const dm=document.getElementById('pfdropmod'),im=document.getElementById('pfmodinput');
+  if(dm&&im){
+    dm.onclick=()=>im.click();
+    im.onchange=()=>{pfAceitarArquivos(im.files,false);im.value='';};
+    ['dragenter','dragover'].forEach(ev=>dm.addEventListener(ev,e=>{e.preventDefault();dm.classList.add('over');}));
+    ['dragleave','drop'].forEach(ev=>dm.addEventListener(ev,e=>{e.preventDefault();dm.classList.remove('over');}));
+    dm.addEventListener('drop',e=>pfAceitarArquivos(e.dataTransfer.files,false));
+  }
+  const di=document.getElementById('pfdropimg'),ii=document.getElementById('pfimginput');
+  if(di&&ii){
+    di.onclick=()=>ii.click();
+    ii.onchange=()=>{pfAceitarArquivos(ii.files,true);ii.value='';};
+    ['dragenter','dragover'].forEach(ev=>di.addEventListener(ev,e=>{e.preventDefault();di.classList.add('over');}));
+    ['dragleave','drop'].forEach(ev=>di.addEventListener(ev,e=>{e.preventDefault();di.classList.remove('over');}));
+    di.addEventListener('drop',e=>pfAceitarArquivos(e.dataTransfer.files,true));
+  }
+}
 function setupPFComp(){
   const m=document.getElementById('pmodal');if(!m||!PF)return;
+  setupPFMidia();
   const filInp=m.querySelector('#pffil');if(filInp){filInp.oninput=function(){buscaPFil(this.value);};filInp.onfocus=function(){buscaPFil(this.value);};}
   m.querySelectorAll('[data-pf=tipo]').forEach(r=>{r.onchange=()=>{PF.d.tipo=r.value;document.getElementById('pfcomp').style.display=r.value==='composto'?'block':'none';renderPFComp();updPF();}});
   const inp=m.querySelector('[data-pfc=n]');if(inp){inp.oninput=function(){buscaPFComp(this.value);}}
@@ -341,9 +506,15 @@ function updPF(){
     if(!PF.comp.length){el.textContent='Adicione ao menos um componente para ver o custo por unidade.';return}
     PF.comp.forEach(cx=>{const p=S.prod.find(x=>x.cod===cx.cod);if(p)compCusto+=calc(p).un*cx.q;});
   } else {
-    if(!(NUM(d.g)||NUM(d.h))){el.textContent='Preencha gramas e horas para ver o custo por unidade.';return}
-    const c=calc({q,g:NUM(d.g),h:NUM(d.h),o:NUM(d.o),v:NUM(d.v),f:d.f});
+    // Mesma regra do salvamento: soma das cores (se houver) substitui as gramas manuais
+    const somaCores=pfCoresTotal();
+    const gEfetivo=somaCores>0?somaCores:NUM(d.g);
+    if(!(gEfetivo||NUM(d.h))){el.textContent='Preencha gramas e horas para ver o custo por unidade.';return}
+    const c=calc({q,g:gEfetivo,h:NUM(d.h),o:NUM(d.o),v:NUM(d.v),f:d.f,cores:PF.cores});
     custoProducaoUn=c.un;
+    // Exibe a soma das cores no campo de gramas (somente leitura visual; salva pelo backend)
+    const gInp=document.querySelector('[data-pf="g"]');
+    if(gInp&&somaCores>0)gInp.value=somaCores;
   }
   const custoTotalUn=custoProducaoUn+compCusto+custoAdicional;
   const tx=d.v>0?d.v*S.cfg.tx/100:0;
@@ -362,15 +533,27 @@ async function savePF(){
   const q=Math.floor(NUM(d.q));if(q<1)return bad('A quantidade por bandeja deve ser no mínimo 1.');
   if([d.g,d.h,d.o,d.v].some(x=>NUM(x)<0))return bad('Gramas, horas e valores não podem ser negativos.');
   if(d.tipo==='composto'&&!PF.comp.length)return bad('Produto composto deve ter pelo menos um componente.');
-  const body={id:PF.id||undefined,cod:PF.mode=='lot'?PF.cod:undefined,n:d.n.trim().toUpperCase(),dt:d.dt,f:d.f,q,g:NUM(d.g),h:NUM(d.h),o:NUM(d.o),v:NUM(d.v),obs:d.obs.trim(),tipo:d.tipo,ca:NUM(d.ca),tb:d.tb,comp:PF.comp};
+  const body={id:PF.id||undefined,cod:PF.mode=='lot'?PF.cod:undefined,n:d.n.trim().toUpperCase(),dt:d.dt,f:d.f,q,g:NUM(d.g),h:NUM(d.h),o:NUM(d.o),v:NUM(d.v),obs:d.obs.trim(),tipo:d.tipo,ca:NUM(d.ca),tb:d.tb,comp:PF.comp,cores:PF.cores.map(c=>({cor:c.cor,nome_cor:(c.nome_cor||'').trim(),gramas:NUM(c.gramas)}))};
   if(PF.mode=='new'){
     const ex=S.prod.find(x=>x.cod&&norm(x.n).trim()==norm(body.n).trim());
     if(ex&&confirm(`Já existe um produto chamado "${ex.n}" (código ${ex.cod}).\n\nOK = cadastrar como NOVO LOTE desse mesmo produto (mantém o código)\nCancelar = criar um produto novo, com outro código`))body.cod=ex.cod;
   }
   try{
     await persist('fil'); // garante que filamentos cadastrados estejam no banco antes de salvar o produto
-    const r=await api('prod',body),mode=PF.mode;closePF();F={q:'',a:'',b:''};await carregar();
-    notify(mode=='edit'?'Alterações salvas.':mode=='lot'?`Novo lote criado (${r.cod}).`:`Produto salvo com o código ${r.cod}.`,'sucesso');
+    const r=await api('prod',body),mode=PF.mode;
+    // Anexos/imagem pendentes (produto novo ou lote): enviar apos o salvamento, com progresso
+    const novoId=r.id;
+    const pendentes=PF.anexos.filter(a=>a.file);
+    for(const a of pendentes){
+      try{const salvo=await pfUploadArq(novoId,'modelo',a.file,p=>{a.prog=p;renderPFMidia();});a.id=salvo.id;a.file=null;}catch(x){a.erro=x.message;}
+    }
+    if(PF.imgPend){
+      try{const salvo=await pfUploadArq(novoId,'imagem',PF.imgPend.file,p=>{const el=document.getElementById('pfimgprog');if(el)el.textContent='Enviando imagem... '+p+'%';});PF.imgAtual={id:salvo.id,nome:salvo.nome_original};PF.imgPend=null;}catch(x){const el=document.getElementById('pfimgprog');if(el)el.textContent='Falha na imagem: '+x.message;}
+    }
+    const falhou=PF.anexos.some(a=>a.erro);
+    closePF();F={q:'',a:'',b:''};await carregar();
+    if(falhou)notify('Produto salvo, mas algum arquivo não foi enviado. Reabra o produto e tente novamente.','aviso');
+    else notify(mode=='edit'?'Alterações salvas.':mode=='lot'?`Novo lote criado (${r.cod}).`:`Produto salvo com o código ${r.cod}.`,'sucesso');
   }catch(x){if(x.message!='login')bad(x.message)}
 }
 let E={mode:'lotes',q:'',st:'',a:'',b:'',adj:null};
