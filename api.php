@@ -1543,7 +1543,7 @@ try {
                     // Novo item: verifica estoque disponivel
                     $stk = $db->prepare('SELECT COALESCE(SUM(qtd),0) as saldo FROM estoque_ajustes WHERE produto_id=?');
                     $stk->execute([$pid]);
-                    $saldo = (int) $stk->fetchColumn()['saldo'];
+                    $saldo = (int) $stk->fetchColumn();
                     if ($saldo < $q) { $db->rollBack(); out(['erro' => 'Estoque insuficiente para ' . esc($pn) . ' (disponivel: ' . $saldo . ').'], 409); }
                     $stIns->execute([$consId, $pid, $pn, $q, $pu, $q * $pu]);
                     $totalAdicionado += $q * $pu;
