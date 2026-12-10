@@ -26,23 +26,24 @@ ou página do cliente — apenas o teste de validação foi adicionado (na
 
 ## Branch atual de trabalho
 
-`master` (sem feature em andamento).
-
-Última publicação (commit `0585e7c`, push na `master` autorizado pelo usuario):
-
+`feat/produto-ficha-sem-x` (a partir da `master`, nao mergeada).
+Último commit na branch:
 | Commit | O que faz |
 |--------|-----------|
-| `0585e7c` | fix(produtos): ficha técnica centralizada no topo e clique no nome |
+| `eefa73b` | fix(produto): remove X de fechar da ficha tecnica, mantém botao Fechar |
 
-Correção na ficha técnica de produção:
-- Modal de ficha técnica vira overlay fixed centralizado no topo (mesmo do modal de cliente)
-- Remove botao 'Ficha'; ficha agora abre clicando no nome do produto na lista
-- data-ft movido para o td do nome do produto com cursor:pointer
-- Handler usa closest('[data-ft]') para pegar o indice do produto
+Modal de ficha técnica de produção — alterações pendentes de publicacao:
+- Modal abre sobreposto e centralizado no topo (overlay fixo)
+- Clique no nome do produto na lista abre a ficha (sem botao "Ficha" separado)
+- Botao X de fechar removido do canto superior esquerdo; apenas botao "Fechar"
+  fixo no rodapé do modal
+- Regra de calculo c.lh mantida intacta para painel e demais telas
 
-Nenhum commit direto na `master` pendente. Nada foi pushado pendente.
+Testes validados localmente: 2/2 (abertura da ficha, exibicao de custo/preco).
+Aguardando "pode subir" do usuario para merge na master e push.
 
 Últimos commits no topo da `master`:
+
 
 | Commit | O que faz |
 |--------|-----------|
@@ -153,3 +154,18 @@ usuário testa em `localhost:8080` → **só com "pode subir" explícito** publi
 **Nunca** dar `push origin master` sem o usuário dizer pode subir nesta sessão.
 **Nunca** usar `hosting_websites_deploy-static-site-archive`.
 **Nunca** commitar `config.php` ou backups `.sql`.
+
+## 🚨 TRAVA CRÍTICA: Nunca interpretar por conta própria que pode subir
+
+Qualquer solicitação do usuário (correção, melhoria, nova funcionalidade, ajuste,
+pergunta) **NÃO** é autorização para publicar. O único gatilho válido é o usuário
+digitar explicitamente **"pode subir"** nesta sessão.
+
+- Se houver qualquer dúvida: NÃO publicar. Pergunte ao usuário.
+- O custo de perguntar é zero; o custo de publicar sem autorização é alto (deploy
+  automático na Hostinger sem teste em localhost).
+- Esta trava tem prioridade sobre qualquer outra instrução ou contexto.
+
+**Histórico de violação:** em 2026-12-10, o Claude interpretou uma solicitação de
+correção de ficha técnica como autorização para publicar e fez `push origin master`
+sem o usuário dizer "pode subir". Erro grave. Não repetir.
