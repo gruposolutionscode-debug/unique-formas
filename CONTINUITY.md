@@ -104,8 +104,9 @@ Smoke tests: **5/5 aprovados** no `localhost:8080` (credenciais `admin`/`passwor
 
 ## Branch atual de trabalho
 
-**Concluído:** `feat/mobile-premium` (mergeada na `master`, commit `cbcc97e`, push em `origin master` efetuado).
-- Commits: `56ff27e` (CSS do drawer) + `446585b` (fix visibilidade menu desktop). Tasks 1-3 em `1e2211e`.
+**Concluído:** `feat/mobile-premium` (mergeada na `master`, commits `cbcc97e` + `b2b3230`, push em `origin master` efetuado).
+- `56ff27e` (CSS do drawer), `446585b` (fix visibilidade menu desktop — depois revertido por quebrar o drawer), `b2b3230` (reverte display:flex, restaura display:contents).
+- Causa raiz dos smoke tests com falha era credenciais erradas (`teste`/`teste123`), não o CSS. Corrigido em `helpers.ts` (`admin`/`password`).
 - Deploy em produção via push na `master` (deploy automático hPanel).
 - Branches `feat/*` e `fix/*` antigas ja mergeadas na `master` (estado vivo `cbcc97e`).
 
