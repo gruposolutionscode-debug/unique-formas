@@ -277,21 +277,29 @@ Arquivos não rastreados que **não devem ser commitados**:
 
 ## Ponto exato onde o desenvolvimento foi interrompido
 
-**Sessão atual (2026-12-11):** corrigida imagem do produto quebrada no celular
-na pagina publica do cliente (`consignado_cliente.php`).
-- **Problema:** a tag  usava URL relativa (`api.php?a=prod_arq&op=ver&id=…`).
-  Quando acessado via `http://localhost:8080` no celular, o navegador resolve
-  `localhost` para o proprio aparelho (nao para o servidor) e as imagens
-  ficavam quebradas (icone de imagem inexistente).
-- **Fix (commit local `887d689`, branch `fix/consignado-imagem-celular`):**
-  detecta a URL base absoluta (esquema + host, com fallback para IP da rede
-  local quando em `localhost`, espelhando a logica ja existente em `api.php`)
-  e monta URLs absolutas nas imagens. Arquivo alterado: somente
-  `consignado_cliente.php`.
-- **Status:** commitado **localmente**, nao publicado. Aguardando o usuario
-  testar em `localhost:8080` e dizer explicitamente "pode subir" para fazer
-  push da branch, merge na `master` e `push origin master` (deploy automatico
-  na Hostinger).
+**Sessão atual (2026-12-11): fix de horário em consignados — commitado localmente, aguardando publicação.**
+- **Fix imagem do celular** (`consignado_cliente.php`, commit `887d689`): URLs
+  absolutas para imagens de produto. Publicado na `master` (deploy Hostinger).
+- **Fix salvar produto com cores sem filamento** (`app.js`, commit `4a0f8ed`):
+  publicado na `master`.
+- **Fix horário em Brasília (UTC-3) nos consignados/vendas** (commit `0622bd1`,
+  branch `fix/consignado-horario-brasilia`, **não publicado**):
+  - `CURRENT_TIMESTAMP`/`CURDATE()` gravavam no fuso do servidor MySQL (ex.: UTC
+    na Hostinger), deixando o horário 3h adiantado no Brasil.
+  - Adicionado `$db->exec("SET time_zone = '-3:00'")` após cada conexão PDO em
+    `api.php` e `consignado_cliente.php`, para que `data_hora` em
+    `consignado_vendas`, `data_ajuste` em `estoque_ajustes` e
+    `data_criacao` em `consignados` gravem sempre o horário local de Brasília.
+- **Sobre o polling "em localhost quando consignação feita no servidor":**
+  o polling usa `api.php` relativo ao host da página. Se o `config.php` do
+  localhost aponta para o banco de produção (Hostinger), ambos compartilham o
+  mesmo banco e notificações gravadas no servidor aparecem no localhost — isso
+  é comportamento esperado de ambiente, não bug de código. Caso queira isolar,
+  use `config.docker.php` (banco Docker local) ao rodar em localhost.
+
+**Suíte de smoke antes da publicacao:** 5/5 aprovados no `localhost:8080`
+(`smoke.spec.ts`) na sessão anterior. (As 9 falhas dos outros arquivos são
+preexistentes na `master` e nao pertencem aos 5 testes obrigatorios.)
 
 **Fluxo obrigatorio daqui em diante:**
 branch `feat/<nome>` a partir da `master` → desenvolve e commita **local** →
