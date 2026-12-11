@@ -195,15 +195,10 @@ nav button:hover {
   gap: var(--space-xs);
 }
 .nav-items {
-  display: flex;
-  gap: var(--space-xs);
-  align-items: center;
+  display: contents;
 }
 .nav-drawer-foot {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  margin-left: auto;
+  display: contents;
 }
 
 main {
