@@ -62,12 +62,31 @@ $rateLimitOps = [
 $isRateLimitedOp = in_array($a, ['reset', 'import'], true)
     || (isset($rateLimitOps[$a]) && in_array($opRateLimit, $rateLimitOps[$a], true));
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isRateLimitedOp) {
-    $ip = $_SERVER['REMOTE_ADDR'] ?? '';
-    $rid = 'action|'.$ip.'|'.$a;
-    $st = $db->prepare('SELECT tentativas, bloqueio_ate FROM tentativas_login WHERE identificador=?');
+    // Identificador por usuário logado (quando há sessão) ou por IP (somente recuperação de senha).
+    // Usar só o IP fazia um bloqueio afetando leituras/escritas compartilharem o mesmo contador.
+    if (!empty($_SESSION['usuario_id'])) {
+        $rid = 'action|u:'.(int) $_SESSION['usuario_id'].'|'.$a;
+    } else {
+        $ip = $_SERVER['REMOTE_ADDR'] ?? '';
+        $rid = 'action|ip:'.$ip.'|'.$a;
+    }
+    $st = $db->prepare('SELECT tentativas, bloqueio_ate, ultimo_em FROM tentativas_login WHERE identificador=?');
     $st->execute([$rid]); $row = $st->fetch();
-    if ($row && $row['bloqueio_ate'] !== null && (new DateTime()) < new DateTime($row['bloqueio_ate'])) {
-        out(['erro' => 'Muitas tentativas. Tente novamente em ' . AUTH_LOCKOUT_MINUTES . ' minutos.', 'bloqueado' => 1], 423);
+    $agora = new DateTime();
+    if ($row) {
+        // Bloqueio ainda vigente: reprovar.
+        if ($row['bloqueio_ate'] !== null && $agora < new DateTime($row['bloqueio_ate'])) {
+            out(['erro' => 'Muitas tentativas. Tente novamente em ' . AUTH_LOCKOUT_MINUTES . ' minutos.', 'bloqueado' => 1], 423);
+        }
+        // Janela expirada ou última tentativa antiga (> AUTH_LOCKOUT_MINUTES): zerar
+        // o contador antes de contar esta (mesmo padrão de authRateLimit do login).
+        $ultimo = $row['ultimo_em'] ? new DateTime($row['bloqueio_ate'] ?? $row['ultimo_em']) : null;
+        $bloqueioExpirado = $row['bloqueio_ate'] !== null && $agora >= new DateTime($row['bloqueio_ate']);
+        $janelaExpirada = $ultimo && ($agora->getTimestamp() - $ultimo->getTimestamp()) > (AUTH_LOCKOUT_MINUTES * 60);
+        if ($bloqueioExpirado || $janelaExpirada) {
+            $db->prepare('DELETE FROM tentativas_login WHERE identificador=?')->execute([$rid]);
+            $row = false;
+        }
     }
     if (!$row) {
         $db->prepare('INSERT INTO tentativas_login (identificador, tentativas, bloqueio_ate) VALUES (?,0,NULL)')
