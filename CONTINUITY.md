@@ -277,23 +277,27 @@ Arquivos não rastreados que **não devem ser commitados**:
 
 ## Ponto exato onde o desenvolvimento foi interrompido
 
-**Sessão encerrada em 2026-12-11** pelo usuário. Topo da `master`: `cbcc97e` (merge de `feat/mobile-premium`).
-Os deploys desta sessão (padronização visual + acessibilidade em style.css,
-melhorias UX/UI e acessibilidade itens 23–25) estão em produção e aprovados
-pelo usuário ("pode subir"). O branch `feat/mobile-premium` foi mergeado na
-`master` e pushado para `origin master` — deploy automático na Hostinger disparado.
+**Sessão atual (2026-12-11):** corrigida imagem do produto quebrada no celular
+na pagina publica do cliente (`consignado_cliente.php`).
+- **Problema:** a tag  usava URL relativa (`api.php?a=prod_arq&op=ver&id=…`).
+  Quando acessado via `http://localhost:8080` no celular, o navegador resolve
+  `localhost` para o proprio aparelho (nao para o servidor) e as imagens
+  ficavam quebradas (icone de imagem inexistente).
+- **Fix (commit local `887d689`, branch `fix/consignado-imagem-celular`):**
+  detecta a URL base absoluta (esquema + host, com fallback para IP da rede
+  local quando em `localhost`, espelhando a logica ja existente em `api.php`)
+  e monta URLs absolutas nas imagens. Arquivo alterado: somente
+  `consignado_cliente.php`.
+- **Status:** commitado **localmente**, nao publicado. Aguardando o usuario
+  testar em `localhost:8080` e dizer explicitamente "pode subir" para fazer
+  push da branch, merge na `master` e `push origin master` (deploy automatico
+  na Hostinger).
 
-`feat/produto-filamento-cores-exclusivo` já está na `master` (topo `7406452`
-é ancestral do topo atual).
-
-Não há branch aberta. O spec de consignado em tempo real já está implementado
-no código.
-
-**Fluxo obrigatório daqui em diante:**
+**Fluxo obrigatorio daqui em diante:**
 branch `feat/<nome>` a partir da `master` → desenvolve e commita **local** →
-usuário testa em `localhost:8080` → **só com "pode subir" explícito** publica
-(merge + push na `master`, que dispara o deploy automático na Hostinger).
-**Nunca** dar `push origin master` sem o usuário dizer pode subir nesta sessão.
+usuario testa em `localhost:8080` → **só com "pode subir" explícito** publica
+(merge + push na `master`, que dispara o deploy automatico na Hostinger).
+**Nunca** dar `push origin master` sem o usuario dizer pode subir nesta sessao.
 **Nunca** usar `hosting_websites_deploy-static-site-archive`.
 **Nunca** commitar `config.php` ou backups `.sql`.
 

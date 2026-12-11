@@ -633,7 +633,8 @@ function updPF(){
 async function savePF(){
   const d=PF.d,er=document.getElementById('pferr'),bad=m=>{er.textContent=m};
   if(!d.n.trim())return bad('Informe o nome do produto.');
-  if(!d.f)return bad('Informe o filamento do produto.');
+  const temCoresComGramas = PF.cores.some(c => NUM(c.gramas) > 0);
+  if(!d.f && !temCoresComGramas)return bad('Informe o filamento do produto ou adicione ao menos uma cor com gramas.');
   const q=Math.floor(NUM(d.q));if(q<1)return bad('A quantidade por bandeja deve ser no mínimo 1.');
   if([d.g,d.h,d.o,d.v].some(x=>NUM(x)<0))return bad('Gramas, horas e valores não podem ser negativos.');
   if(d.tipo==='composto'&&!PF.comp.length)return bad('Produto composto deve ter pelo menos um componente.');
