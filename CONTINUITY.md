@@ -277,25 +277,29 @@ Arquivos não rastreados que **não devem ser commitados**:
 
 ## Ponto exato onde o desenvolvimento foi interrompido
 
-**Sessão atual (2026-12-11): CONCLUÍDA e publicada.**
+**Sessão atual (2026-12-11): fix de horário em consignados — commitado localmente, aguardando publicação.**
 - **Fix imagem do celular** (`consignado_cliente.php`, commit `887d689`): URLs
-  absolutas para imagens de produto (fallback IP da rede local em `localhost`),
-  espelhando logica ja existente em `api.php`. Resolve imagens quebradas no
-  celular ao acessar via `http://localhost:8080`.
+  absolutas para imagens de produto. Publicado na `master` (deploy Hostinger).
 - **Fix salvar produto com cores sem filamento** (`app.js`, commit `4a0f8ed`):
-  `savePF` exigia `d.f` sempre, bloqueando o modo novo (filamento e cores
-  mutuamente exclusivos). Agora aceita salvar quando há ao menos uma cor com
-  gramas. Isso desbloqueou os testes `auditoria-preco` e `fluxos`.
-- **Credenciais de teste no banco local Docker:** criado usuario `teste`/
-  `teste123` (nivel Administrador, ativo) para os 5 testes `debug-filamento`
-  que usavam credenciais hardcoded inexistentes.
-- **Publicado:** push da branch `fix/consignado-imagem-celular`, merge na
-  `master` e `push origin master` (deploy automatico na Hostinger disparado).
-  Hook de segurança removido temporariamente e restaurado ao final.
+  publicado na `master`.
+- **Fix horário em Brasília (UTC-3) nos consignados/vendas** (commit `0622bd1`,
+  branch `fix/consignado-horario-brasilia`, **não publicado**):
+  - `CURRENT_TIMESTAMP`/`CURDATE()` gravavam no fuso do servidor MySQL (ex.: UTC
+    na Hostinger), deixando o horário 3h adiantado no Brasil.
+  - Adicionado `$db->exec("SET time_zone = '-3:00'")` após cada conexão PDO em
+    `api.php` e `consignado_cliente.php`, para que `data_hora` em
+    `consignado_vendas`, `data_ajuste` em `estoque_ajustes` e
+    `data_criacao` em `consignados` gravem sempre o horário local de Brasília.
+- **Sobre o polling "em localhost quando consignação feita no servidor":**
+  o polling usa `api.php` relativo ao host da página. Se o `config.php` do
+  localhost aponta para o banco de produção (Hostinger), ambos compartilham o
+  mesmo banco e notificações gravadas no servidor aparecem no localhost — isso
+  é comportamento esperado de ambiente, não bug de código. Caso queira isolar,
+  use `config.docker.php` (banco Docker local) ao rodar em localhost.
 
 **Suíte de smoke antes da publicacao:** 5/5 aprovados no `localhost:8080`
-(`smoke.spec.ts`). (As 9 falhas dos outros arquivos são preexistentes na
-`master` e nao pertencem aos 5 testes obrigatorios.)
+(`smoke.spec.ts`) na sessão anterior. (As 9 falhas dos outros arquivos são
+preexistentes na `master` e nao pertencem aos 5 testes obrigatorios.)
 
 **Fluxo obrigatorio daqui em diante:**
 branch `feat/<nome>` a partir da `master` → desenvolve e commita **local** →
