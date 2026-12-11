@@ -40,6 +40,10 @@ try {
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         PDO::ATTR_EMULATE_PREPARES => false,
     ]);
+    // Força fuso de Brasília (UTC-3) para que CURRENT_TIMESTAMP/CURDATE/NOW()
+    // gravem sempre o horário local do Brasil, independentemente do fuso do
+    // servidor MySQL (ex.: Hostinger em UTC). Sistema brasileiro, pt-BR, R$.
+    $db->exec("SET time_zone = '-3:00'");
 } catch (PDOException $e) {
     out(['erro' => 'Não consegui conectar ao banco. Confira os dados no config.php.'], 500);
 }

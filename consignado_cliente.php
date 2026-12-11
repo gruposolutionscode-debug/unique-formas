@@ -26,6 +26,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['acao'] ?? '') === 'vender'
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             PDO::ATTR_EMULATE_PREPARES => false,
         ]);
+        $db->exec("SET time_zone = '-3:00'");
         $r = consignadoVenderCliente($db, $token, $itensVenda, $_SERVER['REMOTE_ADDR'] ?? '');
     } catch (PDOException $e) {
         $r = ['ok' => false, 'erro' => 'Erro ao conectar ao banco.'];
@@ -60,6 +61,7 @@ try {
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         PDO::ATTR_EMULATE_PREPARES => false,
     ]);
+    $db->exec("SET time_zone = '-3:00'");
     $dbOk = true;
 } catch (PDOException $e) {
     $dbOk = false;
