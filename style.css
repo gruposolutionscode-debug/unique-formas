@@ -364,8 +364,8 @@ td.calc {
 }
 
 .INCOMPLETO {
-  background: var(--border);
-  color: var(--muted);
+  background: #e0e0e0;
+  color: #4a4a4a;
 }
 
 /* Botões */
@@ -464,6 +464,11 @@ button.x:hover {
   color: var(--bg-erro-strong);
 }
 
+button.x:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 button.del {
   background: var(--error);
   color: var(--surface);
@@ -479,6 +484,11 @@ button.del {
 
 button.del:hover {
   background: var(--bg-erro-strong);
+}
+
+button.del:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 button.sm {
@@ -575,7 +585,7 @@ button.sm:hover {
 
 #toast.notify-sucesso { background: var(--success); }
 #toast.notify-erro { background: var(--error); }
-#toast.notify-aviso { background: var(--warning); color: var(--text); }
+#toast.notify-aviso { background: var(--warning); color: #ffffff; }
 
 /* Tabela de produtos */
 .wrap.pt {
@@ -732,6 +742,11 @@ table.rt tr:focus-within td select {
   background: var(--calc-bg);
 }
 
+.sit:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .sit small {
   color: var(--muted);
   display: block;
@@ -776,6 +791,11 @@ table.rt tr:focus-within td select {
   border-color: var(--accent);
   color: var(--surface);
   font-weight: 700;
+}
+
+.seg:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .fbar select {
@@ -934,7 +954,7 @@ table.rt tr:focus-within td select {
   font-size: 13px;
   width: 100%;
 }
-.pfg input:focus { outline: none; border-color: var(--accent); }
+.pfg input:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
 .pfg .pf-num-row {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr 1fr;
@@ -1089,7 +1109,7 @@ table.rt tr:focus-within td select {
   font-size: var(--fs-base);
   font-weight: 600;
 }
-.pf-cor-nome:focus { outline: none; border-bottom: 1px dashed var(--accent); }
+.pf-cor-nome:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-bottom: 1px dashed var(--accent); }
 .pf-cor-rod {
   display: flex;
   align-items: center;
@@ -1119,7 +1139,7 @@ table.rt tr:focus-within td select {
   font-size: 13px;
   text-align: right;
 }
-.pf-cor-g input:focus { outline: none; }
+.pf-cor-g input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .pf-cor-g small { display: none; }
 .pf-cor-g::after { content: "g"; color: var(--muted); font-size: 11px; flex: none; }
 .pf-cor-del {
@@ -1724,6 +1744,13 @@ table.rt tr:focus-within td select {
   to { transform: rotate(360deg); }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+    border: 3px solid var(--border);
+  }
+}
+
 .loading span {
   color: var(--text);
   font-size: 14px;
@@ -1748,6 +1775,11 @@ table.rt tr:focus-within td select {
 
 [data-theme="dark"] .leg i {
   opacity: 0.9;
+}
+
+[data-theme="dark"] .INCOMPLETO {
+  background: #333333;
+  color: #bdbdbd;
 }
 
 /* ===== Tela de login ===== */
