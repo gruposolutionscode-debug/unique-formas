@@ -66,6 +66,21 @@ try {
     $erro = 'Erro ao conectar ao banco de dados.';
 }
 
+// URL base absoluta para recursos públicos (imagens de produto via api.php).
+// Quando acessado via localhost, tenta detectar o IP da rede local para que
+// celulares (mesma rede ou IP do servidor) consigam carregar as imagens.
+$scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+$host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+$baseUrl = $scheme . '://' . $host;
+if (in_array($host, ['localhost','127.0.0.1','::1'], true)) {
+    $ips = [];
+    foreach (array_filter(explode(',', $_SERVER['SERVER_ADDR'] ?? '')) as $ip) {
+        $ip = trim($ip);
+        if ($ip && $ip !== '127.0.0.1' && $ip !== '::1') $ips[] = $ip;
+    }
+    if ($ips) $baseUrl = $scheme . '://' . $ips[0];
+}
+
 if ($dbOk && $token !== '') {
     $st = $db->prepare('SELECT id, numero, cliente_nome, valor_total, valor_vendido, data_criacao FROM consignados WHERE token=? AND status="ativo"');
     $st->execute([$token]);
@@ -375,7 +390,7 @@ if ($dbOk && $token !== '') {
   <div class="prod-card">
     <div class="prod-header">
       <?php if ($it['imagem_id']): ?>
-        <img src="api.php?a=prod_arq&op=ver&id=<?= $it['imagem_id'] ?>" alt="<?= htmlspecialchars($it['produto_nome']) ?>" class="prod-img">
+        <img src="<?= $baseUrl ?>/api.php?a=prod_arq&op=ver&id=<?= $it['imagem_id'] ?>" alt="<?= htmlspecialchars($it['produto_nome']) ?>" class="prod-img">
       <?php endif ?>
       <div class="prod-name"><?= htmlspecialchars($it['produto_nome']) ?><?= $it['id'] ? ' <small class="prod-id" style="color:#888">(#'.htmlspecialchars($it['id']).')</small>' : '' ?></div>
     </div>
