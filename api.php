@@ -44,9 +44,24 @@ try {
     out(['erro' => 'Não consegui conectar ao banco. Confira os dados no config.php.'], 500);
 }
 
-// Rate limit para ações destrutivas (por IP + ação)
-$rateLimitActions = ['usuarios','reset','import','permissoes'];
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($a, $rateLimitActions)) {
+// Rate limit para operações destrutivas/escrita (por IP + ação). LEITURAS (listar/obter)
+// não entram no contador: o frontend usa POST para tudo, então contar também a listagem
+// bloqueava usuários logados apenas por abrir a aba Usuários repetidas vezes.
+$opRateLimit = $_GET['op'] ?? $_POST['op'] ?? '';
+if ($opRateLimit === '') {
+    $rawPeek = @file_get_contents('php://input');
+    if ($rawPeek !== false && $rawPeek !== '') {
+        $decPeek = json_decode($rawPeek, true);
+        if (is_array($decPeek) && isset($decPeek['op'])) $opRateLimit = (string) $decPeek['op'];
+    }
+}
+$rateLimitOps = [
+    'usuarios' => ['criar', 'editar', 'bloquear', 'desbloquear', 'excluir', 'recuperar'],
+    'permissoes' => ['salvar'],
+];
+$isRateLimitedOp = in_array($a, ['reset', 'import'], true)
+    || (isset($rateLimitOps[$a]) && in_array($opRateLimit, $rateLimitOps[$a], true));
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isRateLimitedOp) {
     $ip = $_SERVER['REMOTE_ADDR'] ?? '';
     $rid = 'action|'.$ip.'|'.$a;
     $st = $db->prepare('SELECT tentativas, bloqueio_ate FROM tentativas_login WHERE identificador=?');
