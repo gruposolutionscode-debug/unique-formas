@@ -65,9 +65,33 @@ na Hostinger após "pode subir" explícito do usuário:
 4. **Deploy em produção** via `push origin master` (deploy automático hPanel),
    hook de segurança removido temporariamente e restaurado ao final.
 
+**2026-12-11 (continuação)** — Revisão aprofundada UX/UI (`ui-ux-pro-max`) e
+aplicação das melhorias médias + acessibilidade complementar, branch
+`feat/ux-melhorias-medias` a partir da `master`, merge na `master` e deploy na
+Hostinger após "pode subir" explícito do usuário:
+
+5. **style.css — melhorias médias** (commit `e6eca8f`): cores hardcoded em
+   `.tg-consignacao`, `.tg-pedido`, `.tg-brinde` substituídas por variáveis
+   semânticas; nova `--fs-display` (24px) aplicada em `.login-titulo`; tamanhos
+   de fonte unificados (`.vtot`, `.modal-conteudo h3`, `.cons-fbar .cons-lbl`,
+   `.hint`, `.cons-total`); nav mobile com `padding-right` e scrollbar para
+   indicar abas ocultas; modais desktop com `max-width` confortável (`.mbox`
+   `min(640px, 92vw)`, `.pfbox` `min(920px, 92vw)`); breakpoint desktop
+   (`>1024px`) com `main` em `1100px`.
+6. **app.js/index.html — acessibilidade itens 23–25** (commit `635e63d`):
+   `aria-label` em botões ícone-only (`.x`, `.pfbox-x`, `.pf-cor-del`,
+   `#temaBtn`, toggle de senha com troca dinâmica mostrar/ocultar, link
+   baixar); `role="dialog"` e `aria-modal="true"` nos containers `#modal`/
+   `#pmodal` e nos 4 `.modal-conteudo` (os 17 `.mbox` já possuíam);
+   `#loading` com `role="status"`, `aria-label="Carregando"` e spinner com
+   `aria-hidden="true"`.
+7. **Smoke tests 5/5 aprovados** no `localhost:8080`.
+8. **Deploy em produção** via `push origin master` (`f6d7375..635e63d`),
+   hook de segurança removido temporariamente e restaurado ao final.
+
 ## Branch atual de trabalho
 
-**Nenhuma feature em aberto.** Sessão encerrada na `master` (`0e40c3b`).
+**Nenhuma feature em aberto.** Sessão encerrada na `master` (`635e63d`).
 Branches `feat/*` e `fix/*` desta sessão foram mergeadas e podem ser tratadas
 como concluídas (histórico abaixo; o estado vivo é o da `master`).
 
@@ -97,6 +121,10 @@ Aguardando "pode subir" do usuario para merge na master e push.
 
 | Commit | O que faz |
 |--------|-----------|
+| `635e63d` | feat(ux): acessibilidade itens 23-25 (aria-label, dialog, loading) |
+| `e6eca8f` | feat(ux): aplica melhorias médias identificadas na revisao UX/UI |
+| `a8b551f` | chore(continuity): registra que feat/produto-filamento-cores-exclusivo ja esta na master |
+| `f6d7375` | chore(continuity): atualiza CONTINUITY.md com padronização visual e acessibilidade (2026-12-11) |
 | `0e40c3b` | feat(ux): acessibilidade e foco visível (alta prioridade UX) |
 | `1ccc528` | feat(ux): padroniza tipografia, botoes, cores e responsividade mobile/tablet |
 | `25ffe45` | merge(fix): rate-limit zera contador ao expirar bloqueio e usa usuário logado |
@@ -134,8 +162,9 @@ Arquivos não rastreados que **não devem ser commitados**:
 | Arquivo | O que mudou |
 |---------|-------------|
 | `api.php` | `load` retorna `usuario`, `permissoes` e `consItens`; case `reset` removido; endpoint `consignado op=notificacoes` (autenticado + permissão); **consignado `adicionar_itens` corrigido** (estoque validado, baixa física, INSERT alinhado, sem notificação falsa); **`prodArqServirPublico`** para imagem do produto na página do cliente; **rate-limit de `usuarios`/`permissoes` só em escrita** (leituras fora do contador) **e com janela de expiração + identificador por usuário logado** |
-| `app.js` | Menu filtrado por permissões; ordem do menu; KPI consignados; campo cliente por digitação no consignado; `closest('[data-cpp]')`; modal QR com Abrir/Copiar; formatação de telefone `(dd) 99999-9999`; card "Zerar banco" removido; salvar consignado usa `carregar()`; **polling de consignados (~5s), alerta sonoro, banner de baixa, refresh sem F5**; **modal "Adicionar itens"**: `v||0` contra `undefined`, envio com `id:i.id` (`id:0` em itens novos), tabela com `overflow-x:auto`, handlers `cadd` deduplicados |
-| `style.css` | `.mbox` com `overflow: visible` (lista de busca do modal não fica cortada); **`.okb` com `color:#1b5e20`** (legível sobre fundo claro fixo em qualquer tema) |
+| `app.js` | Menu filtrado por permissões; ordem do menu; KPI consignados; campo cliente por digitação no consignado; `closest('[data-cpp]')`; modal QR com Abrir/Copiar; formatação de telefone `(dd) 99999-9999`; card "Zerar banco" removido; salvar consignado usa `carregar()`; **polling de consignados (~5s), alerta sonoro, banner de baixa, refresh sem F5**; **modal "Adicionar itens"**: `v||0` contra `undefined`, envio com `id:i.id` (`id:0` em itens novos), tabela com `overflow-x:auto`, handlers `cadd` deduplicados; **acessibilidade itens 23–24**: `aria-label` em botões ícone-only e `role="dialog"`/`aria-modal="true"` nos `.modal-conteudo` |
+| `index.html` | Casca da SPA: **acessibilidade itens 24–25**: `role="dialog"`/`aria-modal="true"` em `#modal`/`#pmodal`; `#loading` com `role="status"`, `aria-label="Carregando"` e spinner `aria-hidden="true"` |
+| `style.css` | `.mbox` com `overflow: visible` (lista de busca do modal não fica cortada); **`.okb` com `color:#1b5e20`** (legível sobre fundo claro fixo em qualquer tema); **padronização UX/UI** (variáveis `--fs-*`, `--space-*`, `--radius`, `--btn-*`, cores semânticas, botões unificados, breakpoints tablet/desktop) e **acessibilidade** (`:focus-visible`, contraste `.INCOMPLETO`, toast aviso, `prefers-reduced-motion`) |
 | `consignado_cliente.php` | **Redesign completo**: cards por produto, imagem 1:1 do cadastro (`produto_arquivos`, `api.php?a=prod_arq&op=ver&id=` servindo publicamente sem sessão), valor unitário ao lado do estoque, bloco compacto; **Post/Redirect/Get** (sessão + redirect GET) contra venda duplicada no F5; **totais de itens no rodapé**; `$concluido` inicializa (sem warning) |
 | `consignado_pdf.php` | Espaçamento entre rótulo/valor; link em linha própria; QR Code via `api.qrserver.com` |
 | `consignado_qr.php` | QR Code migrado do Google Chart para `api.qrserver.com` (500×500, margin=2, ecc=H); URL via `$_SERVER` |
@@ -160,8 +189,8 @@ Arquivos não rastreados que **não devem ser commitados**:
 ## Funcionalidades em andamento
 
 - Nenhuma implementação em curso. Consignado em tempo real, redesign do cliente,
-  totais de itens e correções de rate-limit já estão no `master` e em produção
-  (confirmado pelo usuário em 2026-12-10: "perfeito" / "tudo certo").
+  totais de itens, correções de rate-limit e padronização visual/acessibilidade
+  UX/UI já estão no `master` e em produção (topo `635e63d`).
 
 ## Erros encontrados e soluções aplicadas
 
@@ -199,6 +228,9 @@ Arquivos não rastreados que **não devem ser commitados**:
 - **2026-12-11 — Padronização visual e acessibilidade:** smoke tests 5/5
   aprovados no `localhost:8080` (credenciais `admin`/`password`). Deploy em
   produção via `push origin master` (`0e40c3b`).
+- **2026-12-11 — Melhorias UX/UI médias e acessibilidade itens 23–25:**
+  smoke tests 5/5 aprovados no `localhost:8080` (15,4s). Deploy em produção
+  via `push origin master` (`635e63d`).
 
 ## Próxima tarefa (exata)
 
@@ -228,11 +260,12 @@ Arquivos não rastreados que **não devem ser commitados**:
 
 ## Ponto exato onde o desenvolvimento foi interrompido
 
-***Sessão encerrada em 2026-12-11** pelo usuário. Topo da `master`: `0e40c3b`.
-Os deploys desta sessão (padronização visual + acessibilidade em style.css)
-estão em produção e aprovados pelo usuário ("pode subir"). Branch aberta
-restante: `feat/produto-filamento-cores-exclusivo` (não mergeada, aguardando
-"pode subir" explícito do usuário para merge na `master`).
+***Sessão encerrada em 2026-12-11** pelo usuário. Topo da `master`: `635e63d`.
+Os deploys desta sessão (padronização visual + acessibilidade em style.css,
+melhorias UX/UI e acessibilidade itens 23–25) estão em produção e aprovados
+pelo usuário ("pode subir"). Nenhuma branch de funcionalidade pendente:
+`feat/produto-filamento-cores-exclusivo` já está na `master` (topo `7406452`
+é ancestral do topo atual).
 
 Após o commit `b3a0db4` na `master` (merge de fix de estoque de consignados),
 em 2026-12-09. Não há branch aberta. O spec de consignado em tempo real já está
