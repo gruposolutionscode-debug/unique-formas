@@ -5,6 +5,27 @@
 
 ## Última atividade
 
+**2026-12-10 (sessão longa — fechamento do dia).** Vários deploys na `master`,
+todos após "pode subir" explícito do usuário, hooks restaurados ao final:
+1. **Consignados fixos** (bugs críticos): `fetchColumn()['saldo']`, `esc()` inexistente,
+   `$pid` indefinido, INSERT desalinhado, validações de estoque e remoção da
+   notificação falsa de venda — merge(s) + deploy.
+2. **Redesign da tela pública do cliente** (`consignado_cliente.php`): cards por
+   produto, imagem 1:1 do cadastro (`produto_arquivos`), valor unitário ao lado do
+   estoque, bloco compacto — merge + deploy. Depois: correção de imagem no
+   iPhone/Android (sem exigir sessão/parâmetro `public`).
+3. **Venda duplicada ao dar F5 corrigida** (padrão Post/Redirect/Get com sessão) —
+   merge + deploy.
+4. **Rodapé do cliente**: totais de itens (consignados/vendidos/devolvidos) e
+   correção da variável `$concluido` não definida — merge + deploy.
+5. **Legibilidade `.okb`** no tema escuro (`color:#1b5e20`) — merge + deploy.
+6. **Rate-limit de usuários/permissões** (2 correções): leituras fora do contador;
+   contador por janela + identificador por usuário logado — merges + deploy.
+   Usuário confirmou em produção: listagem OK, exclusão OK após a correção.
+7. **Memória persistente preparada** via `/learn-codebase` (somente leitura):
+   atualizado `memory/estado-projeto-unique-formas.md` com arquitetura, tabelas,
+   módulos, relacionamentos FK e regras de negócio (vendas/estoque/preço/consignados).
+
 **2026-12-09** — Implementado o sistema profissional de memória/continuidade
 (documentação), **sem alterar funcionalidades**: criados `CLAUDE.md`,
 `CONTINUITY.md` e `ROADMAP.md` na raiz a partir de diagnóstico do projeto.
@@ -25,6 +46,10 @@ ou página do cliente — apenas o teste de validação foi adicionado (na
 `local-tests/`, que esta no `.gitignore`).
 
 ## Branch atual de trabalho
+
+**Nenhuma feature em aberto.** Sessão encerrada na `master` (`25ffe45`).
+Branches `feat/*` e `fix/*` desta sessão foram mergeadas e podem ser tratadas
+como concluídas (histórico abaixo; o estado vivo é o da `master`).
 
 `feat/produto-filamento-cores-exclusivo` (a partir da `master`, nao mergeada).
 Últimos commits na branch:
@@ -48,11 +73,23 @@ No cadastro de produto — alterações pendentes de publicacao:
 Testes validados localmente: 7/7 (5 smoke + 2 ficha tecnica).
 Aguardando "pode subir" do usuario para merge na master e push.
 
-Últimos commits no topo da `master`:
+Últimos commits no topo da `master` (2026-12-10, sessões recentes):
 
 
 | Commit | O que faz |
 |--------|-----------|
+| `25ffe45` | merge(fix): rate-limit zera contador ao expirar bloqueio e usa usuário logado |
+| `6e712e9` | fix(usuarios): rate-limit zera contador ao expirar bloqueio e usa usuário logado |
+| `25bb673` | merge(fix): rate-limit não conta leituras (listar/obter) |
+| `d109379` | fix(usuarios): rate-limit não conta leituras (listar/obter) |
+| `c5594a5` | merge(fix): corrige legibilidade da mensagem de sucesso no tema escuro (`.okb`) |
+| `4b980cc` | fix(vendas): corrige legibilidade da mensagem de sucesso no tema escuro |
+| `9c1c97f` | merge(fix): totais de itens no rodapé e correção variável `$concluido` |
+| `c547d5c` | fix(consignado-cliente): corrige variável não definida |
+| `1184bcb` | feat(consignado-cliente): adiciona totais de itens no rodapé |
+| `761eb39` | merge(fix): corrige venda duplicada ao dar refresh (Post/Redirect/Get) |
+| `b0f621d` | fix(consignado): corrige venda duplicada ao dar refresh (Post/Redirect/Get) |
+| `939f5dc` | merge(fix): corrige carregamento de imagem no mobile |
 | `b3a0db4` | merge(fix): consignar baixa Disponivel, devolver restaura, venda sem dupla baixa |
 | `d69910e` | fix(consignado): venda pelo link não baixa o estoque uma segunda vez |
 | `87f82f8` | fix(estoque): consignar baixa Disponível; devolver restaura sem inflar |
@@ -75,10 +112,10 @@ Arquivos não rastreados que **não devem ser commitados**:
 
 | Arquivo | O que mudou |
 |---------|-------------|
-| `api.php` | `load` retorna `usuario`, `permissoes` e `consItens`; case `reset` removido; endpoint `consignado op=notificacoes` (autenticado + permissão) |
-| `app.js` | Menu filtrado por permissões; ordem do menu; KPI consignados; campo cliente por digitação no consignado; `closest('[data-cpp]')`; modal QR com Abrir/Copiar; formatação de telefone `(dd) 99999-9999`; card "Zerar banco" removido; salvar consignado usa `carregar()`; **polling de consignados (~5s), alerta sonoro, banner de baixa, refresh sem F5** |
-| `style.css` | `.mbox` com `overflow: visible` (lista de busca do modal não fica cortada) |
-| `consignado_cliente.php` | Tela do cliente responsiva/moderna; "Consignado Finalizado"; coluna "Qtd vendidas"; limpa "0" ao focar |
+| `api.php` | `load` retorna `usuario`, `permissoes` e `consItens`; case `reset` removido; endpoint `consignado op=notificacoes` (autenticado + permissão); **consignado `adicionar_itens` corrigido** (estoque validado, baixa física, INSERT alinhado, sem notificação falsa); **`prodArqServirPublico`** para imagem do produto na página do cliente; **rate-limit de `usuarios`/`permissoes` só em escrita** (leituras fora do contador) **e com janela de expiração + identificador por usuário logado** |
+| `app.js` | Menu filtrado por permissões; ordem do menu; KPI consignados; campo cliente por digitação no consignado; `closest('[data-cpp]')`; modal QR com Abrir/Copiar; formatação de telefone `(dd) 99999-9999`; card "Zerar banco" removido; salvar consignado usa `carregar()`; **polling de consignados (~5s), alerta sonoro, banner de baixa, refresh sem F5**; **modal "Adicionar itens"**: `v||0` contra `undefined`, envio com `id:i.id` (`id:0` em itens novos), tabela com `overflow-x:auto`, handlers `cadd` deduplicados |
+| `style.css` | `.mbox` com `overflow: visible` (lista de busca do modal não fica cortada); **`.okb` com `color:#1b5e20`** (legível sobre fundo claro fixo em qualquer tema) |
+| `consignado_cliente.php` | **Redesign completo**: cards por produto, imagem 1:1 do cadastro (`produto_arquivos`, `api.php?a=prod_arq&op=ver&id=` servindo publicamente sem sessão), valor unitário ao lado do estoque, bloco compacto; **Post/Redirect/Get** (sessão + redirect GET) contra venda duplicada no F5; **totais de itens no rodapé**; `$concluido` inicializa (sem warning) |
 | `consignado_pdf.php` | Espaçamento entre rótulo/valor; link em linha própria; QR Code via `api.qrserver.com` |
 | `consignado_qr.php` | QR Code migrado do Google Chart para `api.qrserver.com` (500×500, margin=2, ecc=H); URL via `$_SERVER` |
 
@@ -90,14 +127,20 @@ Arquivos não rastreados que **não devem ser commitados**:
   Usuários e Permissões (RBAC completo + log + recuperação de senha),
   Consignados do módulo novo (criar/listar/detalhar, notificações, polling,
   validando itens por lote e marcando `concluido`).
-- Tela pública do cliente por token/QR com baixa de estoque ao confirmar venda.
+- Tela pública do cliente por token/QR com baixa de estoque ao confirmar venda;
+  redesign em cards com imagem 1:1 do produto, totais de itens no rodapé e
+  Post/Redirect/Get contra venda duplicada no refresh.
 - PDF do comprovante de consignado com QR Code impresso.
+- Consignados: adicionar itens a existente (estoque validado, sem notificação
+  falsa), `undefined`/`Erro ao gravar no banco` corrigidos (sessão 2026-12-10).
 - Banco Hostinger criado (`u132797283_unique`) e `config.php` de produção
   já apontando para ele.
 
 ## Funcionalidades em andamento
 
-- Nenhuma implementação em curso. Consignado em tempo real já está no `master`.
+- Nenhuma implementação em curso. Consignado em tempo real, redesign do cliente,
+  totais de itens e correções de rate-limit já estão no `master` e em produção
+  (confirmado pelo usuário em 2026-12-10: "perfeito" / "tudo certo").
 
 ## Erros encontrados e soluções aplicadas
 
@@ -106,6 +149,12 @@ Arquivos não rastreados que **não devem ser commitados**:
 | Site abria mas `api.php` dava 500 "Não consegui conectar ao banco" | Banco da Hostinger ainda não existia | Criado via MCP; `config.php` já tinha as credenciais |
 | Import de SQL não automatizável | MCP da Hostinger não expõe execução/import de SQL | Importação manual via phpMyAdmin — **não feito pelo agente** |
 | "Muitas tentativas" ao clicar em Usuários e Permissões após login | Rate-limit + menu sem filtro de permissão | `load` passou a retornar permissões e o menu filtra por nível |
+| "Muitas tentativas" recorrente (2026-12-10) ao abrir/excluir em Usuários | Rate-limit contava leituras (POST `listar`) e o contador nunca expirava por janela; identificador só por IP | Leituras fora do contador; janela expira e zera; identificador por usuário logado (`u:<id>`) — merges `25bb673` + `25ffe45`, confirmado em produção |
+| "Qtd Vendido = undefined" + "Erro ao gravar no banco" ao adicionar itens (2026-12-10) | `$pid` indefinido, `esc()` inexistente em PHP, INSERT desalinhado, itens existentes sem `id`, notificação falsa de venda | `$pid` de `produto_id`; `s()`; INSERT alinhado; `id:i.id`/`id:0`; validação de estoque via `loteInfo()`; removida notificação `nova_venda` — ver `memory/estado-projeto-unique-formas.md` |
+| Venda duplicada ao dar F5 na página do cliente (2026-12-10) | Formulário POST direto na mesma página: o navegador reenviava o POST | Padrão Post/Redirect/Get: POST salva na sessão e redireciona para GET; refresh não reenvia — merge `761eb39` |
+| Imagem do produto com "?" no iPhone/Android (2026-12-10) | `prod_arq&op=ver` exigia sessão de admin (ou parâmetro `public` não detectado no mobile) | Serve publicamente quando não há sessão (`prodArqServirPublico`) — merges `939f5dc` etc. |
+| Warning "Undefined variable $concluido" (2026-12-10) | Variável não inicializada quando não havia consignado concluído | `$concluido = null` no topo — merge `9c1c97f` |
+| Mensagem de venda ilegível no tema escuro (2026-12-10) | `.okb` tinha fundo claro fixo e herdava texto claro do tema | `color:#1b5e20` explícito em `style.css` — merge `c5594a5` |
 | Coluna Consignado do Estoque sempre 0 | Estoque lia só a tabela legada `vendas` | `consItens` no `load` + soma do módulo novo em `estRows` |
 | Estoque só atualizava com F5 após consignar | Salvar consignado não recarregava `load` | Trocar `carregarConsignados();render()` por `await carregar()` |
 | Lista de busca cortada no modal de consignados | `.mbox` com `overflow:auto` recortava `.sres` absolute | `.mbox { overflow: visible }` |
@@ -133,10 +182,13 @@ Arquivos não rastreados que **não devem ser commitados**:
    com o aparelho em mãos): gerar um PDF **novo** de consignado (já com o QR
    `api.qrserver.com` 500×500 `ecc=H`) e escanear o QR Code, confirmando leitura
    e formatação já corrigidas.
-2. **Testar a tela pública do cliente em mobile real** (já deployado na
-   Hostinger, uniqueformas.com.br): confirmar que as linhas da tabela aparecem
-   como cards, os campos de quantidade são fáceis de tocar e o botão
-   "Confirmar venda" funciona.
+2. **Confirmar em produção (mobile real)** os itens já deployados em 2026-12-10:
+   cards do cliente (com imagem), venda sem duplicar no refresh, totais de itens
+   no rodapé e aba Usuários/Permissões sem "Muitas tentativas" ao excluir.
+   (O usuário já confirmou "perfeito"/"tudo certo" — reteste final rápido basta.)
+3. **Branch pendente de publicação:** `feat/produto-filamento-cores-exclusivo`
+   (ficha técnica sem X, filamento/cores exclusivos) — aguardando "pode subir"
+   explícito do usuário para merge na `master`.
 
 ## Pendências conhecidas restantes (ver `ROADMAP.md`)
 
@@ -148,6 +200,12 @@ Arquivos não rastreados que **não devem ser commitados**:
   recomendar publicação.
 
 ## Ponto exato onde o desenvolvimento foi interrompido
+
+***Sessão encerrada em 2026-12-10** pelo usuário ("por hoje eu parei, está
+tudo certo"). Topo da `master`: `25ffe45`. Os deploys desta sessão (consignados,
+redesign do cliente, imagem mobile, PRG anti-duplicação, totais, `.okb`,
+rate-limit) estão em produção e confirmados pelo usuário. Branch aberta restante:
+`feat/produto-filamento-cores-exclusivo` (não mergeada, aguardando "pode subir").
 
 Após o commit `b3a0db4` na `master` (merge de fix de estoque de consignados),
 em 2026-12-09. Não há branch aberta. O spec de consignado em tempo real já está
