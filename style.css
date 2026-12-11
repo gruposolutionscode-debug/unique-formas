@@ -180,6 +180,27 @@ nav button:hover {
   color: var(--header-text);
 }
 
+/* Drawer / cabecalho adaptativo: base desktop (>1024px) */
+.menu-btn,
+.nav-backdrop,
+.nav-drawer-head {
+  display: none;
+}
+.nav-ico {
+  display: none;
+}
+#nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+.nav-items {
+  display: contents;
+}
+.nav-drawer-foot {
+  display: contents;
+}
+
 main {
   max-width: 1280px;
   margin: 20px auto;
@@ -1273,7 +1294,6 @@ table.rt tr:focus-within td select {
 
   nav {
     width: 100%;
-    overflow-x: auto;
     gap: 0;
     flex-shrink: 0;
     padding-right: 20px;
@@ -1293,19 +1313,6 @@ table.rt tr:focus-within td select {
     background: var(--muted);
   }
 
-  nav button {
-    padding: 10px 12px;
-    white-space: nowrap;
-    font-size: 13px;
-    min-width: 44px;
-    min-height: 44px;
-  }
-
-  nav button#temaBtn,
-  nav button[data-logout] {
-    margin-left: 8px !important;
-    white-space: nowrap;
-  }
 
   main {
     margin: 8px auto;
@@ -1728,6 +1735,175 @@ table.rt tr:focus-within td select {
   table.rt td input,
   table.rt td select {
     width: 60% !important;
+  }
+}
+
+/* Drawer de navegacao: ativo em telas ate 1024px */
+@media (max-width: 1024px) {
+  .menu-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    background: none;
+    border: 0;
+    color: var(--header-text);
+    font-size: 22px;
+    cursor: pointer;
+    border-radius: var(--radius);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .menu-btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  header {
+    justify-content: flex-start;
+    padding: 10px calc(12px + env(safe-area-inset-right, 0px)) 10px calc(12px + env(safe-area-inset-left, 0px));
+    gap: 10px;
+  }
+  .logo-header {
+    height: 28px;
+    max-width: 44vw;
+    object-fit: contain;
+  }
+  #nav {
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 100dvh;
+    width: min(300px, 85vw);
+    background: var(--surface);
+    color: var(--text);
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: calc(12px + env(safe-area-inset-top, 0px)) 12px calc(12px + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-105%);
+    transition: transform 0.22s ease;
+    visibility: hidden;
+    z-index: 80;
+    box-shadow: 8px 0 24px rgba(0, 0, 0, 0.25);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  body.nav-open #nav {
+    transform: translateX(0);
+    visibility: visible;
+  }
+  .nav-drawer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 8px;
+  }
+  .logo-drawer {
+    height: 30px;
+    width: auto;
+    max-width: 60vw;
+    object-fit: contain;
+  }
+  .nav-close {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    background: none;
+    border: 0;
+    color: var(--text);
+    font-size: 18px;
+    cursor: pointer;
+    border-radius: var(--radius);
+  }
+  .nav-close:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .nav-items {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  #nav .nav-items button {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 48px;
+    padding: 10px 12px;
+    text-align: left;
+    color: var(--text);
+    border: 0;
+    border-bottom: 0;
+    border-left: 4px solid transparent;
+    border-radius: var(--radius);
+    font-size: var(--fs-base);
+  }
+  #nav .nav-items button.on {
+    background: var(--bg-aviso);
+    border-left-color: var(--accent);
+    color: var(--text);
+    font-weight: 700;
+  }
+  .nav-ico {
+    display: inline-flex;
+    flex: none;
+    width: 22px;
+    height: 22px;
+    color: var(--muted);
+  }
+  .nav-ico svg {
+    width: 22px;
+    height: 22px;
+  }
+  #nav .nav-items button.on .nav-ico {
+    color: var(--accent);
+  }
+  .nav-drawer-foot {
+    display: flex;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+  }
+  .nav-drawer-foot button {
+    flex: 1;
+    min-height: 44px;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .nav-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: var(--overlay);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.22s ease;
+    z-index: 70;
+  }
+  body.nav-open .nav-backdrop {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  body.nav-open {
+    overflow: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #nav,
+  .nav-backdrop {
+    transition: none;
   }
 }
 
