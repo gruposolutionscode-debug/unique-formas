@@ -27,6 +27,7 @@
   --fs-base: 14px;
   --fs-lg: 16px;
   --fs-xl: 20px;
+  --fs-display: 24px;
 
   /* Espaçamento */
   --space-xs: 4px;
@@ -84,6 +85,7 @@
   --fs-base: 14px;
   --fs-lg: 16px;
   --fs-xl: 20px;
+  --fs-display: 24px;
 
   /* Espaçamento */
   --space-xs: 4px;
@@ -411,7 +413,7 @@ button.g:hover {
   gap: 2px;
 }
 .cons-fbar .cons-lbl {
-  font-size: 11px;
+  font-size: var(--fs-xs);
   color: var(--muted);
   margin: 0;
   line-height: 1.2;
@@ -535,7 +537,7 @@ button.sm:hover {
 
 .hint {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 /* Pie e legend */
@@ -814,7 +816,7 @@ table.rt tr:focus-within td select {
 
 .vtot {
   text-align: right;
-  font-size: 16px;
+  font-size: var(--fs-lg);
   margin: 8px 0;
 }
 
@@ -844,18 +846,18 @@ table.rt tr:focus-within td select {
 }
 
 .tg-consignacao {
-  background: #ffe082;
-  color: #e65100;
+  background: var(--bg-aviso);
+  color: var(--bg-aviso-strong);
 }
 
 .tg-pedido {
-  background: #e1bee7;
-  color: #4a148c;
+  background: var(--bg-info);
+  color: var(--bg-info-strong);
 }
 
 .tg-brinde {
-  background: #bbdefb;
-  color: #1a237e;
+  background: var(--bg-ok);
+  color: var(--bg-ok-strong);
 }
 
 .tg-devolvida {
@@ -878,7 +880,7 @@ table.rt tr:focus-within td select {
 .mbox {
   background: var(--card-bg);
   border-radius: 8px;
-  max-width: 500px;
+  max-width: min(640px, 92vw);
   width: 100%;
   padding: 18px;
   border-top: 5px solid var(--error);
@@ -888,7 +890,7 @@ table.rt tr:focus-within td select {
 }
 
 .pfbox {
-  max-width: 880px;
+  max-width: min(920px, 92vw);
   width: 96vw;
   display: flex;
   flex-direction: column;
@@ -1274,6 +1276,21 @@ table.rt tr:focus-within td select {
     overflow-x: auto;
     gap: 0;
     flex-shrink: 0;
+    padding-right: 20px;
+    scrollbar-width: thin;
+  }
+
+  nav::-webkit-scrollbar {
+    height: 6px;
+  }
+
+  nav::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 3px;
+  }
+
+  nav::-webkit-scrollbar-thumb:hover {
+    background: var(--muted);
   }
 
   nav button {
@@ -1714,6 +1731,21 @@ table.rt tr:focus-within td select {
   }
 }
 
+/* Desktop grande: largura de leitura confortável */
+@media (min-width: 1025px) {
+  main {
+    max-width: 1100px;
+  }
+
+  .mbox {
+    max-width: min(700px, 92vw);
+  }
+
+  .pfbox {
+    max-width: min(1000px, 92vw);
+  }
+}
+
 /* Loading overlay */
 .loading {
   position: fixed;
@@ -1814,7 +1846,7 @@ table.rt tr:focus-within td select {
 }
 .login-titulo {
   margin: 0 0 6px;
-  font-size: 22px;
+  font-size: var(--fs-display);
   font-weight: 700;
   color: var(--text);
 }
@@ -1948,7 +1980,7 @@ table.rt tr:focus-within td select {
 }
 .modal-conteudo h3 {
   margin: 0 0 10px;
-  font-size: 18px;
+  font-size: var(--fs-lg);
 }
 .modal-conteudo p {
   margin: 0 0 16px;
@@ -2004,7 +2036,7 @@ table.usuarios tr:last-child td { border-bottom: 0; }
 .cons-nota { font-size: var(--fs-sm); color: var(--muted); padding: 6px 0; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
 .cons-nota.nova .tag { color: var(--bg-erro-strong); font-weight: 700; }
 .cons-nota .tag { font-size: var(--fs-xs); padding: 1px 6px; border-radius: var(--radius-sm); text-transform: uppercase; }
-.cons-total { font-size: 13px; text-align: right; margin-top: 6px; }
+.cons-total { font-size: var(--fs-base); text-align: right; margin-top: 6px; }
 .cons-total b { color: var(--accent); }
 
 @media (max-width: 760px) {
