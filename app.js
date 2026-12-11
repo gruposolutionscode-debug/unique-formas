@@ -1896,12 +1896,32 @@ function openQrModal(numero,token){
   }
 }
 async function carregar(){const loading=document.getElementById('loading');if(loading)loading.classList.add('visible');try{const d=await api('load');S.cfg=d.cfg;S.base=d.base||'';if(!S.cfg.em && S.cfg.ed)S.cfg.em=S.cfg.ed*30;S.fil=d.fil;S.prod=d.prod.sort((a,b)=>b.id-a.id);S.vendas=d.vendas||[];S.aj=d.aj||[];S.cli=d.cli||[];S.ex=d.ex||[];S.hev=d.hev||[];S.kpiVendas=d.kpiVendas||[];S.fp=d.fp||[];S.vok=d.vok!==false;S.usuarios=[];S.niveis=[];S.usuario=d.usuario||{};S.permissoes=d.permissoes||{};S.consItens=d.consItens||[];await carregarConsignados();const cc=S.cli.find(x=>x.id==V.cid);if(V.cid&&!cc)V.cid=0;else if(cc)V.cl=cc.n;render()}finally{if(loading)loading.classList.remove('visible');}}
+const NAV_ICONS={
+  painel:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>',
+  clientes:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c1.5-3.5 4-5 6-5s4.5 1.5 6 5"/><path d="M16 5.5a3.5 3.5 0 0 1 0 5.6M17.5 15.2c2 .6 3 2 3.5 4.8"/></svg>',
+  produtos:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12L4 7.5M12 12v9"/></svg>',
+  vendas:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7h13v9H3zM16 10h4l1 3v3h-5"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg>',
+  consignados:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8l8-4 8 4v8l-8 4-8-4V8z"/><path d="M4 8l8 4 8-4M12 12v8"/></svg>',
+  estoque:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8l9-5 9 5v8l-9 5-9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>',
+  simulador:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/></svg>',
+  usuarios:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
+  config:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.07-.4.1-.8.1-1.2z"/></svg>'
+};
+function drawerAberto(){return document.body.classList.contains('nav-open')}
+function abrirDrawer(){document.body.classList.add('nav-open');const b=document.getElementById('menuBtn');if(b)b.setAttribute('aria-expanded','true');const c=document.getElementById('navClose');if(c)c.focus();}
+function fecharDrawer(voltarFoco){document.body.classList.remove('nav-open');const b=document.getElementById('menuBtn');if(b)b.setAttribute('aria-expanded','false');if(voltarFoco&&b)b.focus();}
 async function render(){
   const y=scrollY;
   const p=S.permissoes||{};
   const MOD_MAP={painel:'dashboard',produtos:'produtos',clientes:'clientes',estoque:'estoque',vendas:'pedidos',simulador:null,usuarios:'usuarios',config:'configuracoes',consignados:'consignados'};
   const tabsFiltrados=Object.entries(TABS).filter(([k])=>{const m=MOD_MAP[k];return !m||!p[m]||p[m].ver!==false;});
-  document.getElementById('nav').innerHTML=tabsFiltrados.map(([k,[n]])=>`<button class="${k==tab?'on':''}" data-tab="${k}">${n}</button>`).join('')+'<button id="temaBtn" style="margin-left:24px" title="Alternar tema" aria-label="Alternar tema">'+(tema==='dark'?'☀️':'🌙')+'</button><button data-logout="1" style="margin-left:24px">Sair</button>';
+  document.getElementById('nav').innerHTML=
+ '<div class="nav-drawer-head"><img src="assets/logo-unique.png" alt="" class="logo-drawer"><button type="button" id="navClose" class="nav-close" aria-label="Fechar menu">✕</button></div>'
+ +'<div class="nav-items">'
+ +tabsFiltrados.map(([k,[n]])=>`<button class="${k==tab?'on':''}" data-tab="${k}"><span class="nav-ico" aria-hidden="true">${NAV_ICONS[k]||''}</span><span>${n}</span></button>`).join('')
+ +'</div>'
+ +'<div class="nav-drawer-foot"><button id="temaBtn" title="Alternar tema" aria-label="Alternar tema">'+(tema==='dark'?'☀️ Alternar para claro':'🌙 Alternar para escuro')+'</button><button data-logout="1">Sair</button></div>';
+fecharDrawer(false);
   document.getElementById('app').innerHTML=TABS[tab][1]();
   labelRT();
   if(tab=='estoque'){
@@ -1970,7 +1990,10 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('click',async e=>{
   const t=e.target,d=t.dataset,pk=t.closest&&t.closest('[data-pick]'),ct=t.closest&&t.closest('[data-tab]');
+  if(t.id=='menuBtn'){drawerAberto()?fecharDrawer(true):abrirDrawer();return}
+  if(t.id=='navClose'||t.id=='navBackdrop'){fecharDrawer(true);return}
   if(t.id=='temaBtn'){toggleTema();return}
+  if(t.closest&&t.closest('[data-tab]')){fecharDrawer(false); /* segue o fluxo existente de troca de aba */ }
   const th=t.closest&&t.closest('th.sortable');
   if(th){const col=th.dataset.col;if(sortCol===col)sortDir=sortDir==='asc'?'desc':'asc';else{sortCol=col;sortDir='asc'};keep=-1;render();return}
   document.querySelectorAll('.sres').forEach(r=>{const sb=r.closest('.sbar');if(!sb||!sb.contains(t))r.innerHTML=''});
@@ -2079,6 +2102,7 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('keydown',e=>{
   if(e.key!=='Escape')return;
+  if(drawerAberto()){fecharDrawer(true);return}
   const m=document.getElementById('ftmodal');if(m&&m.style.display!=='none'){m.style.display='none';m.innerHTML='';return}
   const p=document.getElementById('pmodal');if(p&&p.style.display!=='none'){closePF();return}
   const c=document.getElementById('cmodal');if(c&&c.style.display!=='none'){closeCL();return}
