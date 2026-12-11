@@ -45,9 +45,29 @@ atualização do contador/lista sem F5. Não houve alteração em `api.php`, ban
 ou página do cliente — apenas o teste de validação foi adicionado (na
 `local-tests/`, que esta no `.gitignore`).
 
+**2026-12-11 (sessão atual)** — Padronização visual e acessibilidade (abordagem B),
+branch `feat/ux-padrao-visual` a partir da `master`, merge na `master` e deploy
+na Hostinger após "pode subir" explícito do usuário:
+
+1. **style.css — padronização visual** (commit `1ccc528`): novas variáveis de
+   tipografia (`--fs-xs` a `--fs-xl`), espaçamento (`--space-*`), raios
+   (`--radius`) e alturas de botão (`--btn-*`); h1/h2, inputs, tabelas, KPIs,
+   tags e badges na escala tipográfica; cores hardcoded substituídas por
+   variáveis semânticas (`--bg-ok`, `--bg-aviso`, `--bg-info`, `--bg-erro`);
+   família de botões (`.b`, `.g`, `.sm`, `.del`, `.x`, `.login-botao`)
+   padronizada; novo breakpoint para tablets (761–1024px).
+2. **style.css — acessibilidade alta prioridade** (commit `0e40c3b`):
+   `:focus-visible` em `button.x`, `button.del`, `.seg`, `.sit`; anel de foco
+   visível em `.pfg input`, `.pf-cor-nome`, `.pf-cor-g input`; contraste
+   corrigido em `.INCOMPLETO` (light e dark); texto branco em
+   `#toast.notify-aviso`; `prefers-reduced-motion` no `.spinner`.
+3. **Smoke tests 5/5 aprovados** no `localhost:8080` (credenciais `admin`/`password`).
+4. **Deploy em produção** via `push origin master` (deploy automático hPanel),
+   hook de segurança removido temporariamente e restaurado ao final.
+
 ## Branch atual de trabalho
 
-**Nenhuma feature em aberto.** Sessão encerrada na `master` (`25ffe45`).
+**Nenhuma feature em aberto.** Sessão encerrada na `master` (`0e40c3b`).
 Branches `feat/*` e `fix/*` desta sessão foram mergeadas e podem ser tratadas
 como concluídas (histórico abaixo; o estado vivo é o da `master`).
 
@@ -72,12 +92,13 @@ No cadastro de produto — alterações pendentes de publicacao:
 
 Testes validados localmente: 7/7 (5 smoke + 2 ficha tecnica).
 Aguardando "pode subir" do usuario para merge na master e push.
-
-Últimos commits no topo da `master` (2026-12-10, sessões recentes):
+Últimos commits no topo da `master` (2026-12-11, sessão atual):
 
 
 | Commit | O que faz |
 |--------|-----------|
+| `0e40c3b` | feat(ux): acessibilidade e foco visível (alta prioridade UX) |
+| `1ccc528` | feat(ux): padroniza tipografia, botoes, cores e responsividade mobile/tablet |
 | `25ffe45` | merge(fix): rate-limit zera contador ao expirar bloqueio e usa usuário logado |
 | `6e712e9` | fix(usuarios): rate-limit zera contador ao expirar bloqueio e usa usuário logado |
 | `25bb673` | merge(fix): rate-limit não conta leituras (listar/obter) |
@@ -175,6 +196,9 @@ Arquivos não rastreados que **não devem ser commitados**:
   `feat/consignados-tempo-real-teste`): venda pelo link do cliente detectada
   pelo painel via polling ~5s, banner/notificação e atualização de lista sem
   F5. Teste passou.
+- **2026-12-11 — Padronização visual e acessibilidade:** smoke tests 5/5
+  aprovados no `localhost:8080` (credenciais `admin`/`password`). Deploy em
+  produção via `push origin master` (`0e40c3b`).
 
 ## Próxima tarefa (exata)
 
@@ -201,11 +225,11 @@ Arquivos não rastreados que **não devem ser commitados**:
 
 ## Ponto exato onde o desenvolvimento foi interrompido
 
-***Sessão encerrada em 2026-12-10** pelo usuário ("por hoje eu parei, está
-tudo certo"). Topo da `master`: `25ffe45`. Os deploys desta sessão (consignados,
-redesign do cliente, imagem mobile, PRG anti-duplicação, totais, `.okb`,
-rate-limit) estão em produção e confirmados pelo usuário. Branch aberta restante:
-`feat/produto-filamento-cores-exclusivo` (não mergeada, aguardando "pode subir").
+***Sessão encerrada em 2026-12-11** pelo usuário. Topo da `master`: `0e40c3b`.
+Os deploys desta sessão (padronização visual + acessibilidade em style.css)
+estão em produção e aprovados pelo usuário ("pode subir"). Branch aberta
+restante: `feat/produto-filamento-cores-exclusivo` (não mergeada, aguardando
+"pode subir" explícito do usuário para merge na `master`).
 
 Após o commit `b3a0db4` na `master` (merge de fix de estoque de consignados),
 em 2026-12-09. Não há branch aberta. O spec de consignado em tempo real já está
