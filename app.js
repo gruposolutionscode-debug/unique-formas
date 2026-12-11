@@ -1990,7 +1990,7 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('click',async e=>{
   const t=e.target,d=t.dataset,pk=t.closest&&t.closest('[data-pick]'),ct=t.closest&&t.closest('[data-tab]');
-  if(t.id=='menuBtn'){drawerAberto()?fecharDrawer(true):abrirDrawer();return}
+  if(t.closest&&t.closest('#menuBtn')){drawerAberto()?fecharDrawer(true):abrirDrawer();return}
   if(t.id=='navClose'||t.id=='navBackdrop'){fecharDrawer(true);return}
   if(t.id=='temaBtn'){toggleTema();return}
   if(t.closest&&t.closest('[data-tab]')){fecharDrawer(false); /* segue o fluxo existente de troca de aba */ }
