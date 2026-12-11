@@ -210,9 +210,12 @@ Arquivos não rastreados que **não devem ser commitados**:
    cards do cliente (com imagem), venda sem duplicar no refresh, totais de itens
    no rodapé e aba Usuários/Permissões sem "Muitas tentativas" ao excluir.
    (O usuário já confirmou "perfeito"/"tudo certo" — reteste final rápido basta.)
-3. **Branch pendente de publicação:** `feat/produto-filamento-cores-exclusivo`
-   (ficha técnica sem X, filamento/cores exclusivos) — aguardando "pode subir"
-   explícito do usuário para merge na `master`.
+3. **Branch `feat/produto-filamento-cores-exclusivo`:** já está na `master`
+   (mergeado anteriormente, commit `7406452` é ancestral de `f6d7375`).
+   Funcionalidades já em produção: filamento e cores mutuamente exclusivos,
+   campo Filamento vazio no modo novo, botão '+ Adicionar cor' desabilitado até
+   selecionar filamento, reativação ao apagar filamento, modal de ficha técnica
+   sem X de fechar (botão Fechar fixo no rodapé + ESC fecha).
 
 ## Pendências conhecidas restantes (ver `ROADMAP.md`)
 
