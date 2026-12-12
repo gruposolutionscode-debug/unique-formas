@@ -952,10 +952,10 @@ function openFilModal(){
   const prev=FIL.page>0;
   const next=start+FIL_PAGE<fil.length;
   m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:760px;width:95vw;max-height:82vh;overflow:visible;padding:12px">
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
-      <h2 style="border-color:#f57c00;margin:0;font-size:15px">Filamentos</h2>
-      <label style="font-size:12px;color:var(--muted);margin:0">Buscar</label>
-      <input id="filq" type="search" placeholder="nome ou cor" value="${esc(FIL.q)}" style="width:170px;font-size:12px;padding:4px 6px;border:1px solid var(--border);border-radius:4px">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+      <h2 style="border-color:#f57c00;margin:0;font-size:15px;flex-shrink:0">Filamentos</h2>
+      <label style="font-size:12px;color:var(--muted);margin:0;flex-shrink:0">Buscar</label>
+      <input id="filq" type="search" placeholder="nome ou cor" value="${esc(FIL.q)}" style="flex:1;min-width:120px;font-size:12px;padding:4px 6px;border:1px solid var(--border);border-radius:4px;background:var(--input-bg);color:var(--text)">
     </div>
     <div style="border:1px solid var(--border);border-radius:4px">${cards||`<div style="padding:20px;text-align:center;color:#666">Nenhum filamento encontrado.</div>`}</div>
     <p style="margin:10px 0 4px;font-size:12px;color:var(--muted)">${fil.length} filamento(s) · exibindo ${start+1}-${Math.min(start+slice.length,fil.length)} de ${fil.length}</p>
