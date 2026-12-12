@@ -809,12 +809,12 @@ function pdfConsignado(c){
   y-=18;T(40,y,'Valor vendido:',11,1);T(92,y,brl(c.valor_vendido||0),11);
   y-=18;T(40,y,'Pendente:',11,1);T(92,y,brl((c.valor_total||0)-(c.valor_vendido||0)),11);
   y-=30;
-  const head=()=>{R(40,y-6,515,22,OR);T(48,y,'Produto',10,1,'1');T(390,y,'Entregue',10,1,'1','r');T(450,y,'Vendido',10,1,'1','r');T(505,y,'Restante',10,1,'1','r');T(548,y,'Subtotal',10,1,'1','r');y-=26};
+  const head=()=>{R(40,y-6,515,22,OR);T(48,y,'Produto',10,1,'1');T(360,y,'Entregue',10,1,'1','r');T(410,y,'Vendido',10,1,'1','r');T(460,y,'Restante',10,1,'1','r');T(510,y,'Subtotal',10,1,'1','r');y-=26};
   head();
   (c.itens||[]).forEach((i,k)=>{
     if(y<110){np();head()}
     if(k%2==0)R(40,y-6,515,20,'0.96');
-    T(48,y,fit(i.produto_nome||i.n||'',325,10),10);T(390,y,String(i.qtd_entregue||0),10,0,'0','r');T(450,y,String(i.qtd_vendida||0),10,0,'0','r');T(505,y,String((i.qtd_entregue||0)-(i.qtd_vendida||0)),10,0,'0','r');T(548,y,brl(i.subtotal||0),10,0,'0','r');y-=20;
+    T(48,y,fit(i.produto_nome||i.n||'',300,10),10);T(360,y,String(i.qtd_entregue||0),10,0,'0','r');T(410,y,String(i.qtd_vendida||0),10,0,'0','r');T(460,y,String((i.qtd_entregue||0)-(i.qtd_vendida||0)),10,0,'0','r');T(510,y,brl(i.subtotal||0),10,0,'0','r');y-=20;
   });
   L(40,y+8,555,'0.5 G');y-=14;T(548,y,'TOTAL VENDIDO: '+brl(c.valor_vendido||0),14,1,'0','r');y-=34;
   if(y<170){np()}
