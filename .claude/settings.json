@@ -35,7 +35,8 @@
                                                         {
                                                             "type":  "command",
                                                             "command":  "f=$(jq -r \u0027.tool_input.file_path // \"\"\u0027 2\u003e/dev/null); case \"$f\" in *.js) node --check \"$f\" 2\u003e\u00261 | head -3;; *.php) docker exec unique-web-1 php -l \"$(basename \"$f\")\" 2\u003e\u00261 | head -3;; esac; exit 0",
-                                                            "timeout":  30
+                                                            "timeout":  30,
+                                                            "async": true
                                                         }
                                                     ]
                                       }
