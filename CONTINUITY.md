@@ -273,10 +273,12 @@ Arquivos não rastreados que **não devem ser commitados**:
   - Fallback: se GD não estiver disponível, o PDF ainda é gerado sem QR (sem erro).
   - Usa `config.php` (não hardcoda credenciais).
 
-- **Correção de estrutura do PDF que impedia renderização** (commit `4f8bbdf`):
-  - **Bug 1 (xref offset 0):** o cabeçalho `%PDF-1.4\\n` (9 bytes) não era contado no cálculo do offset do objeto Pages. O navegador tentava ler o objeto 1 na posição 0 (que é o cabeçalho, não um objeto válido) e desistia da renderização — PDF abria em branco. Corrigido usando `strlen('%PDF-1.4' . "\\n")` como offset inicial.
-  - **Bug 2 (faltava quebra de linha entre >> e stream):** gerava `>>stream` em vez de `>>\\nstream`, inválido segundo a especificação PDF. Adicionadas quebras de linha obrigatórias entre dicionário, `stream`, conteúdo e `endstream`.
-  - Resultado: PDF renderiza corretamente com QR Code embarcado, testado via Chrome DevTools MCP no `localhost:8080` (PDF válido, 16.447 bytes, QR Code visível, todos os conteúdos renderizados).
+- **Correção definitiva do QR Code preto sólido** (commit `fb86393`):
+  - **Problema 1:** PNG indexado do api.qrserver.com tem paleta (2 cores: branco/preto). `imagecolorat()` retorna o índice da paleta (0/1), não o valor RGB, fazendo todos os pixels ficarem pretos no PDF.
+  - **Fix 1:** Converter para truecolor com `imagecreatetruecolor()` + `imagecopy()` antes de extrair os pixels via `imagecolorat()`.
+  - **Problema 2:** `gzdeflate()` produz dados raw deflate sem cabeçalho zlib, mas o filtro `/FlateDecode` do PDF espera formato zlib (com cabeçalho de 2 bytes).
+  - **Fix 2:** Usar `gzcompress()` em vez de `gzdeflate()`.
+  - Resultado: QR Code agora renderiza corretamente como padrão de módulos branco/preto, escaneável pelo celular. Testado via Chrome DevTools MCP no `localhost:8080` — PDF renderiza completamente com QR Code visível e legível.
 
 - **Não publicado ainda:** commit `4f8bbdf` está local na branch `feat/consignado-pdf-qr-restaurado`. Aguardando usuário dizer explicitamente "pode subir" para push na `master` (deploy automático na Hostinger).
 
