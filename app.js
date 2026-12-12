@@ -285,14 +285,51 @@ function openFT(i){
   const c=calc(p);
   const m=document.getElementById('ftmodal');
   const coresHtml=(p.cores||[]).map(cor=>`<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><span style="display:inline-block;width:16px;height:16px;border-radius:3px;border:1px solid #999;background:${esc(cor.cor||'#f57c00')}"></span><span style="flex:1">${esc(cor.nome_cor||cor.filNome||'Filamento')}</span><span style="color:var(--muted);font-size:12px">${esc(cor.filNome||'')}</span><span class="c">${cor.gramas?cor.gramas+'g':'-'}</span></div>`).join('')||'<p style="font-size:12px;color:var(--muted)">Nenhuma cor de filamento informada.</p>';
-  const arqsHtml=(p.arquivos||[]).map(arq=>`<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><span style="color:var(--accent)">\ud83d\udcc4</span><span style="flex:1">${esc(arq.nome)}</span><a href="${API}?a=prod_arq&op=download&id=${arq.id}" class="b" style="padding:2px 8px;font-size:11px">Baixar</a></div>`).join('')||'<p style="font-size:12px;color:var(--muted)">Nenhum arquivo anexado.</p>';
-  const imgHtml=p.imagem?`<img src="${API}?a=prod_arq&op=ver&id=${p.imagem.id}" alt="Refer\u00eancia" style="max-width:100%;max-height:200px;border:1px solid var(--border);border-radius:6px"><div style="font-size:12px;color:var(--muted);margin-top:4px">${esc(p.imagem.nome||'Imagem de refer\u00eancia')}</div>`:'<p style="font-size:12px;color:var(--muted)">Nenhuma imagem de refer\u00eancia.</p>';
+  const arqsHtml=(p.arquivos||[]).map(arq=>`<div style="display:flex;align-items:center;gap:7px;margin-bottom:3px"><span style="color:var(--accent)">\ud83d\udcc4</span><span style="flex:1;min-width:0;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(arq.nome)}</span><a href="${API}?a=prod_arq&op=download&id=${arq.id}" class="b" style="padding:2px 7px;font-size:11px;line-height:1">Baixar</a></div>`).join('')||'<p style="font-size:12px;color:var(--muted)">Nenhum arquivo anexado.</p>';
+  const imgHtml=p.imagem?`<div class="ft-img-group" style="display:flex;flex-direction:column;align-items:center;gap:6px;position:relative"><div class="ft-img-wrap" style="position:relative;display:inline-block;cursor:pointer;touch-action:manipulation"><img src="${API}?a=prod_arq&op=ver&id=${p.imagem.id}" alt="Refer\u00eancia" style="max-width:100%;max-height:70px;border:1px solid var(--border);border-radius:8px;object-fit:contain;background:#fafafa;display:block;margin:0 auto;transition:transform .25s ease,filter .25s ease"></div><div class="ft-img-zoom" style="position:fixed;inset:0;z-index:1050;display:none;align-items:center;justify-content:center;background:rgba(8,8,10,0.9);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:env(safe-area-inset-top,12px) env(safe-area-inset-right,16px) env(safe-area-inset-bottom,12px) env(safe-area-inset-left,16px);box-sizing:border-box;-webkit-overflow-scrolling:touch"><button class="ft-img-close" style="position:fixed;top:16px;right:16px;z-index:1060;background:#fff;color:#111;border:none;border-radius:50%;width:44px;height:44px;min-width:44px;min-height:44px;cursor:pointer;font-size:19px;line-height:1;box-shadow:0 4px 12px rgba(0,0,0,.35);touch-action:manipulation">&times;</button><img src="${API}?a=prod_arq&op=ver&id=${p.imagem.id}" alt="Refer\u00eancia ampliada" style="max-width:88vw;max-height:70vh;width:auto;height:auto;object-fit:contain;border-radius:16px;box-shadow:0 30px 70px rgba(0,0,0,0.7);transform:scale(0.92);opacity:0;transition:transform .45s cubic-bezier(.23,1,.32,1),opacity .4s ease,border-radius .4s ease;touch-action:none"></div></div><div style="font-size:11px;color:var(--muted);margin-top:4px;text-align:center">${esc(p.imagem.nome||'Imagem de refer\u00eancia')}</div>`:'<p style="font-size:12px;color:var(--muted)">Nenhuma imagem de refer\u00eancia.</p>';
   m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true">
   <div class="ft-head" style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:var(--surface);position:sticky;top:0;z-index:2;border-bottom:1px solid var(--border);margin:-1px">
     <h2 style="margin:0;display:flex;align-items:center;gap:8px"><span style="color:var(--accent)">\ud83d\udccb</span> Ficha T\u00e9cnica \u2014 ${esc(p.n)}</h2>
   </div>
-  <div class="ft-body" style="overflow-y:auto;padding:14px">
-    <div style="display:flex;gap:16px"><div style="flex:1"><h3 style="font-size:13px;color:var(--muted);margin:0 0 8px">Identifica\u00e7\u00e3o</h3><table style="width:100%;font-size:13px"><tr><td style="padding:4px 0;color:var(--muted)">C\u00f3digo</td><td class="l"><b>${esc(p.cod)}</b></td></tr><tr><td style="padding:4px 0;color:var(--muted)">Tipo</td><td class="l">${p.tipo==='composto'?'Composto':'Simples'}</td></tr><tr><td style="padding:4px 0;color:var(--muted)">Filamento principal</td><td class="l">${esc(p.f||'-')}</td></tr><tr><td style="padding:4px 0;color:var(--muted)">Quantidade/bandeja</td><td class="c">${p.q}</td></tr><tr><td style="padding:4px 0;color:var(--muted)">Tempo de impress\u00e3o</td><td class="c">${p.h?p.h+' h':'-'}</td></tr><tr><td style="padding:4px 0;color:var(--muted)">Pre\u00e7o de venda/un</td><td class="c">${brl(p.v)}</td></tr></table></div><div style="flex:1"><h3 style="font-size:13px;color:var(--muted);margin:0 0 8px">Custo de fabrica\u00e7\u00e3o</h3><table style="width:100%;font-size:13px"><tr><td style="padding:4px 0;color:var(--muted)">Custo da bandeja</td><td class="c">${brl(c.tot)}</td></tr><tr><td style="padding:4px 0;color:var(--muted)">Custo/unidade</td><td class="c"><b>${brl(c.un)}</b></td></tr><tr><td style="padding:4px 0;color:var(--muted)">Lucro/unidade</td><td class="c">${brl(c.lu)}</td></tr><tr><td style="padding:4px 0;color:var(--muted)">Margem</td><td class="c">${pc(c.mg)}</td></tr><tr><td style="padding:4px 0;color:var(--muted)">Lucro/hora</td><td class="c">${brl(c.lh)}</td></tr><tr><td style="padding:4px 0;color:var(--muted)">Pre\u00e7o sugerido</td><td class="c">${brl(c.sug)}</td></tr></table></div></div><h3 style="font-size:13px;color:var(--muted);margin:16px 0 8px">\ud83c\udfa8 Cores de filamento</h3><div style="border:1px solid var(--border);border-radius:6px;padding:10px">${coresHtml}</div><h3 style="font-size:13px;color:var(--muted);margin:16px 0 8px">\ud83d\udcc1 Arquivos (3MF / STL)</h3><div style="border:1px solid var(--border);border-radius:6px;padding:10px">${arqsHtml}</div><h3 style="font-size:13px;color:var(--muted);margin:16px 0 8px">\ud83d\uddbc\ufe0f Imagem de refer\u00eancia</h3><div style="border:1px solid var(--border);border-radius:6px;padding:10px;text-align:center">${imgHtml}</div></div>
+  <div class="ft-body" style="display:flex;flex-direction:column;gap:10px;padding:12px 14px;overflow-y:auto">
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start">
+      <div style="flex:1;min-width:250px">
+        <h3 style="font-size:12px;color:var(--muted);margin:0 0 8px;letter-spacing:.06em;text-transform:uppercase">Identifica\u00e7\u00e3o</h3>
+        <table style="width:100%;font-size:13px;border-collapse:collapse">
+          <tr><td style="padding:3px 0;color:var(--muted);vertical-align:top">C\u00f3digo</td><td class="l" style="padding:3px 0"><b>${esc(p.cod)}</b></td></tr>
+          <tr><td style="padding:3px 0;color:var(--muted);vertical-align:top">Tipo</td><td class="l" style="padding:3px 0">${p.tipo==='composto'?'Composto':'Simples'}</td></tr>
+          <tr><td style="padding:3px 0;color:var(--muted);vertical-align:top">Filamento principal</td><td class="l" style="padding:3px 0">${esc(p.f||'-')}</td></tr>
+          <tr><td style="padding:3px 0;color:var(--muted);vertical-align:top">Quantidade/bandeja</td><td class="c" style="padding:3px 0">${p.q}</td></tr>
+          <tr><td style="padding:3px 0;color:var(--muted);vertical-align:top">Tempo de impress\u00e3o</td><td class="c" style="padding:3px 0">${p.h?p.h+' h':'-'}</td></tr>
+          <tr><td style="padding:3px 0;color:var(--muted);vertical-align:top">Pre\u00e7o de venda/un</td><td class="c" style="padding:3px 0">${brl(p.v)}</td></tr>
+        </table>
+      </div>
+      <div style="flex:1;min-width:250px">
+        <h3 style="font-size:12px;color:var(--muted);margin:0 0 8px;letter-spacing:.06em;text-transform:uppercase">Custo de fabrica\u00e7\u00e3o</h3>
+        <table style="width:100%;font-size:13px;border-collapse:collapse">
+          <tr><td style="padding:3px 0;color:var(--muted);vertical-align:top">Custo da bandeja</td><td class="c" style="padding:3px 0">${brl(c.tot)}</td></tr>
+          <tr><td style="padding:3px 0;color:var(--muted);vertical-align:top">Custo/unidade</td><td class="c" style="padding:3px 0"><b>${brl(c.un)}</b></td></tr>
+          <tr><td style="padding:3px 0;color:var(--muted);vertical-align:top">Lucro/unidade</td><td class="c" style="padding:3px 0">${brl(c.lu)}</td></tr>
+          <tr><td style="padding:3px 0;color:var(--muted);vertical-align:top">Margem</td><td class="c" style="padding:3px 0">${pc(c.mg)}</td></tr>
+          <tr><td style="padding:3px 0;color:var(--muted);vertical-align:top">Lucro/hora</td><td class="c" style="padding:3px 0">${brl(c.lh)}</td></tr>
+          <tr><td style="padding:3px 0;color:var(--muted);vertical-align:top">Pre\u00e7o sugerido</td><td class="c" style="padding:3px 0">${brl(c.sug)}</td></tr>
+        </table>
+      </div>
+    </div>
+    <h3 style="font-size:12px;color:var(--muted);margin:6px 0 8px;letter-spacing:.06em;text-transform:uppercase">\ud83c\udfa8 Cores de filamento</h3>
+    <div style="border:1px solid var(--border);border-radius:8px;padding:9px">${coresHtml}</div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start">
+      <div style="flex:1;min-width:220px">
+        <h3 style="font-size:12px;color:var(--muted);margin:0 0 8px;letter-spacing:.06em;text-transform:uppercase">\ud83d\udcc1 Arquivos (3MF / STL)</h3>
+        <div style="border:1px solid var(--border);border-radius:8px;padding:9px">${arqsHtml}</div>
+      </div>
+      <div style="flex:1;min-width:220px;max-width:380px;display:flex;flex-direction:column;gap:8px">
+        <h3 style="font-size:12px;color:var(--muted);margin:0;letter-spacing:.06em;text-transform:uppercase">\ud83d\uddbc\ufe0f Imagem de refer\u00eancia</h3>
+        <div style="border:1px solid var(--border);border-radius:8px;padding:9px;text-align:center;flex:1;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center">${imgHtml}</div>
+      </div>
+    </div>
+    ${p.o?`<h3 style="font-size:12px;color:var(--muted);margin:10px 0 8px;letter-spacing:.06em;text-transform:uppercase">\ud83d\udccc Observa\u00e7\u00f5es</h3><div style="border:1px solid var(--border);border-radius:8px;padding:9px;background:#f5f7fa;color:var(--text);font-size:13px;white-space:pre-wrap;line-height:1.5">${esc(p.o)}</div>`:''}
+  </div>
   <div class="ft-foot" style="display:flex;justify-content:flex-end;padding:10px 14px;background:var(--surface);position:sticky;bottom:0;z-index:2;border-top:1px solid var(--border);margin:-1px">
     <button class="b" id="ftclose" style="padding:6px 14px;font-size:13px">Fechar</button>
   </div>
@@ -306,6 +343,23 @@ function openFT(i){
   m.style.justifyContent='center';
   m.style.padding='16px';
   document.getElementById('ftclose').onclick=()=>{m.style.display='none';m.innerHTML=''};
+  // Zoom moderno da imagem de referencia (hover em desktop; clique/touch em mobile)
+  const wrap=m.querySelector('.ft-img-wrap');
+  const zoom=m.querySelector('.ft-img-zoom');
+  if(wrap&&zoom){
+    const big=zoom.querySelector('img');
+    const closeBtn=zoom.querySelector('.ft-img-close');
+    const show=()=>{zoom.style.display='flex';requestAnimationFrame(()=>{big.style.transform='scale(1)';big.style.opacity='1';});};
+    const hide=()=>{big.style.transform='scale(0.92)';big.style.opacity='0';setTimeout(()=>{zoom.style.display='none';document.removeEventListener('keydown',onEsc);},400);};
+    const onEsc=(e)=>{if(e.key==='Escape'&&zoom.style.display==='flex')hide();};
+    // desktop: hover abre; mobile: clique/touch abre
+    wrap.addEventListener('mouseenter',show);
+    wrap.addEventListener('click',show);
+    // fecha com x, com clique fora da imagem (backdrop) ou com Esc
+    if(closeBtn)closeBtn.addEventListener('click',hide);
+    zoom.addEventListener('mousedown',(e)=>{if(e.target===zoom)hide();});
+    document.addEventListener('keydown',onEsc);
+  }
 }
 
 const norm=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
