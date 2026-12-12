@@ -255,18 +255,24 @@ function addObj($body) {
     return count($objs); // numero do objeto (1-based)
 }
 
-$ml = 50;      // margem esquerda
-$mr = 562;     // margem direita (612 - 50)
+$PAGE_W = 595; $PAGE_H = 842; // A4 retrato
+$ml = 42;      // margem esquerda
+$mr = 553;     // margem direita (595 - 42)
 $usable = $mr - $ml;
 
 $pages = [];
 $cur = '';
-$y = 740;
+$y = $PAGE_H - 56; // topo util A4
+$inTable = false;  // para redesenhar cabecalho da tabela ao trocar de pagina
 function np() {
-    global $cur, $y, $pages;
+    global $cur, $y, $pages, $PAGE_H, $inTable, $c;
     $pages[] = $cur;
     $cur = '';
-    $y = 740;
+    $y = $PAGE_H - 56;
+    if ($inTable) {
+        $y = drawHeader($c['numero'], $y);
+        $y = drawTableHeader($y);
+    }
 }
 function ns($pts) {
     global $y;
@@ -355,11 +361,11 @@ function drawInfo($c, $y) {
 // ---- Tabela de produtos ----
 // Colunas bem espacadas para evitar sobreposição (ui-ux-pro-max: espacamento 8dp rhythm)
 $colProdutoX = $ml;
-$colEntregueX = 300;
-$colVendidoX = 360;
-$colRestanteX = 420;
-$colPrecoX = 480;
-$colSubtotalX = 545;
+$colEntregueX = 283;
+$colVendidoX = 340;
+$colRestanteX = 397;
+$colPrecoX = 457;
+$colSubtotalX = 520;
 
 function drawTableHeader($y) {
     global $ml, $colEntregueX, $colVendidoX, $colRestanteX, $colPrecoX, $colSubtotalX;
@@ -414,6 +420,7 @@ w(T($ml, $y, 'Produtos:', 10, true));
 $y -= 16;
 ns(16);
 $y = drawTableHeader($y);
+$inTable = true;
 
 if (empty($itens)) {
     ns(16);
@@ -427,21 +434,29 @@ if (empty($itens)) {
                       $it['preco_unit'], $it['subtotal'], $y, $idxItem++);
     }
 }
+$inTable = false;
 
-// Total vendido
+// Total vendido (caixa laranja-clara, valor em grafite negrito)
 ns(24);
-w(T($ml, $y, 'TOTAL VENDIDO:', 10, true));
-w(Tr($mr, $y, 'R$ ' . number_format((float) $c['valor_vendido'], 2, ',', '.'), 10, true));
-$y -= 24;
+w(box($ml, $y - 20, $usable, 26, 0.985, 0.95, 0.92));
+w(T($ml + 10, $y - 12, 'TOTAL VENDIDO:', 10, true));
+w(Tr($mr - 10, $y - 12, 'R$ ' . number_format((float) $c['valor_vendido'], 2, ',', '.'), 11, true));
+$y -= 32;
 
-// QR code
-ns(14);
-w(T($ml, $y, 'QR Code do cliente — escaneie para acessar o consignado:', 9, true));
+// QR code premium (mecanismo intacto; quiet zone branca ATRAS, nunca sobre os modulos)
+ns(160);
+w(Tc($ml, $y, 'ACOMPANHE SEU CONSIGNADO', 11, 0.11, 0.10, 0.09, true));
+$y -= 14;
+w(Tc($ml, $y, 'Escaneie o QR Code para consultar seus produtos e informações do consignado.', 9, 0.35, 0.33, 0.32));
 $y -= 12;
+$quad = 132; $pad = 12; $qbox = $quad + 2 * $pad;
+w(box($ml, $y - $qbox, $qbox, $qbox, 1, 1, 1));
+w(hline($ml, $ml + $qbox, $y - $qbox, 0.85, 0.7));
+w(hline($ml, $ml + $qbox, $y, 0.85, 0.7));
 if ($qr !== '') {
-    $qsize = 105;
-    w('q ' . $qsize . ' 0 0 ' . $qsize . ' ' . $ml . ' ' . ($y - $qsize) . ' cm /Im1 Do Q');
-    $y -= ($qsize + 14);
+    $qsize = $quad;
+    w('q ' . $qsize . ' 0 0 ' . $qsize . ' ' . ($ml + $pad) . ' ' . ($y - $qbox + $pad) . ' cm /Im1 Do Q');
+    $y -= ($qbox + 14);
 } else {
     w(T($ml, $y, '(QR code indisponível no momento da geracao)', 8));
     $y -= 14;
@@ -464,14 +479,20 @@ foreach ($linkParts as $part) {
     $y -= 11;
 }
 
-// Rodape
-ns(20);
-w(Line($ml, $y, $mr, $y, 0.5, 0.5));
-$y -= 12;
-w(T($ml, $y, 'Documento gerado pelo sistema Custos Unique Forms  -  Consignado ' . $c['numero'], 7.5));
-
 // Finaliza pagina atual
 $pages[] = $cur;
+
+// Rodape fixo em todas as paginas (com numero quando houver mais de uma)
+foreach ($pages as $pi => $pg) {
+    $footY = 34;
+    $pg .= hline($ml, $mr, $footY + 14, 0.85, 0.6) . "\n";
+    $pg .= Tc($ml, $footY, 'UNIQUE FORMAS', 8, 0.35, 0.33, 0.32, true) . "\n";
+    $pg .= Tc($ml + 92, $footY, 'Documento gerado pelo sistema Custos Unique Forms  -  Consignado ' . $c['numero'], 7.5, 0.45, 0.44, 0.43) . "\n";
+    if (count($pages) > 1) {
+        $pg .= Trc($mr, $footY, 'Pagina ' . ($pi + 1) . ' de ' . count($pages), 8, 0.45, 0.44, 0.43) . "\n";
+    }
+    $pages[$pi] = $pg;
+}
 
 // ---------- Objetos PDF ----------
 $pagesRef = addObj('PLACEHOLDER_PAGES');
@@ -497,7 +518,7 @@ if ($logoRef !== null) $xobjects .= '/Im2 ' . $logoRef . ' 0 R ';
 $pageRefs = [];
 foreach ($pages as $pgContent) {
     $cRef = addObj('<< /Length ' . strlen($pgContent) . ' >>' . "\n" . 'stream' . "\n" . $pgContent . "\n" . 'endstream');
-    $pRef = addObj('<< /Type /Page /Parent ' . $pagesRef . ' 0 R /MediaBox [0 0 612 792] '
+    $pRef = addObj('<< /Type /Page /Parent ' . $pagesRef . ' 0 R /MediaBox [0 0 595 842] '
         . '/Contents ' . $cRef . ' 0 R /Resources << /Font << /F1 ' . $font1Ref . ' 0 R /F2 '
         . $font2Ref . ' 0 R >> ' . ($xobjects !== '' ? '/XObject << ' . trim($xobjects) . ' >> ' : '')
         . ' >> >>');
