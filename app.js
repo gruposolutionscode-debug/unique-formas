@@ -939,36 +939,25 @@ function openFilModal(){
   const fil=S.fil.filter(x=>!FIL.q||norm(x.n+' '+(x.cn||'')+' '+(x.c||'')).includes(norm(FIL.q)));
   const start=FIL.page*FIL_PAGE;
   const slice=fil.slice(start,start+FIL_PAGE);
-  const rows=slice.map((x,i)=>{
+  const cards=slice.map((x,i)=>{
     const idx=S.fil.findIndex(f=>f.n===x.n&&f.p===x.p&&f.c===x.c&&f.cn===x.cn);
-    return `<tr style="font-size:12px">
-      <td style="padding:5px 8px"><input data-p="fil.${idx}.n" data-t="s" value="${esc(x.n||'')}" style="width:100%;font-size:12px;padding:2px 4px"></td>
-      <td class="c" style="padding:5px 8px;width:110px"><input data-p="fil.${idx}.p" value="${x.p||0}" style="width:90px;font-size:12px;padding:2px 4px"></td>
-      <td class="c" style="padding:5px 8px;width:40px"><input type="color" data-p="fil.${idx}.c" value="${x.c||'#f57c00'}" style="width:30px;height:24px;border:none;cursor:pointer"></td>
-      <td style="padding:5px 8px"><input data-p="fil.${idx}.cn" data-t="s" value="${esc(x.cn||'')}" style="width:100%;font-size:12px;padding:2px 4px"></td>
-      <td class="c" style="padding:5px 8px"><button class="x" data-delfil="${idx}" aria-label="Excluir filamento">✕</button></td>
-    </tr>`;
+    return `<div class="fil-card" style="display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--border);border-radius:6px;margin-bottom:6px;background:var(--card-bg)">
+      <input data-p="fil.${idx}.n" data-t="s" value="${esc(x.n||'')}" style="flex:1;font-size:12px;padding:4px 6px;border:1px solid var(--border);border-radius:4px;background:var(--input-bg);color:var(--text)">
+      <input data-p="fil.${idx}.p" value="${x.p||0}" style="width:70px;font-size:12px;padding:4px 6px;border:1px solid var(--border);border-radius:4px;background:var(--input-bg);color:var(--text)">
+      <input type="color" data-p="fil.${idx}.c" value="${x.c||'#f57c00'}" style="width:28px;height:24px;border:none;cursor:pointer">
+      <input data-p="fil.${idx}.cn" data-t="s" value="${esc(x.cn||'')}" style="flex:1;font-size:12px;padding:4px 6px;border:1px solid var(--border);border-radius:4px;background:var(--input-bg);color:var(--text)">
+      <button class="x" data-delfil="${idx}" aria-label="Excluir filamento" style="padding:2px 6px;font-size:13px">✕</button>
+    </div>`;
   }).join('');
   const prev=FIL.page>0;
   const next=start+FIL_PAGE<fil.length;
   m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" style="max-width:760px;width:95vw;max-height:82vh;overflow:visible;padding:12px">
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
-      <h2 style="border-color:#f57c00;margin:0;font-size:15px">Filamentos</h2>
-      <label style="font-size:12px;color:var(--muted);margin:0">Buscar</label>
-      <input id="filq" type="search" placeholder="nome ou cor" value="${esc(FIL.q)}" style="width:170px;font-size:12px;padding:4px 6px;border:1px solid var(--border);border-radius:4px">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+      <h2 style="border-color:#f57c00;margin:0;font-size:15px;flex-shrink:0">Filamentos</h2>
+      <label style="font-size:12px;color:var(--muted);margin:0;flex-shrink:0">Buscar</label>
+      <input id="filq" type="search" placeholder="nome ou cor" value="${esc(FIL.q)}" style="flex:1;min-width:120px;font-size:12px;padding:4px 6px;border:1px solid var(--border);border-radius:4px;background:var(--input-bg);color:var(--text)">
     </div>
-    <div style="border:1px solid var(--border);border-radius:4px">
-      <table style="width:100%;border-collapse:collapse;font-size:12px">
-        <thead><tr style="border-bottom:2px solid #f57c00;background:var(--calc-bg)">
-          <th style="text-align:left;padding:7px 10px;font-size:12px">Nome</th>
-          <th class="c" style="padding:7px 10px;font-size:12px;width:110px">Preço kg (R$)</th>
-          <th class="c" style="padding:7px 10px;font-size:12px;width:40px">Cor</th>
-          <th style="text-align:left;padding:7px 10px;font-size:12px">Nome da cor</th>
-          <th class="c" style="padding:7px 10px;font-size:12px"></th>
-        </tr></thead>
-        <tbody>${rows||`<tr><td class="c" colspan="5" style="padding:20px">Nenhum filamento encontrado.</td></tr>`}</tbody>
-      </table>
-    </div>
+    <div style="border:1px solid var(--border);border-radius:4px">${cards||`<div style="padding:20px;text-align:center;color:#666">Nenhum filamento encontrado.</div>`}</div>
     <p style="margin:10px 0 4px;font-size:12px;color:var(--muted)">${fil.length} filamento(s) · exibindo ${start+1}-${Math.min(start+slice.length,fil.length)} de ${fil.length}</p>
     <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:10px">
       <button class="g" id="filprev" ${!prev?'disabled':''} style="padding:7px 16px;font-size:13px">Anterior</button>

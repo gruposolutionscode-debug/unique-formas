@@ -28,55 +28,21 @@ estoque, simulador de custos, usuários/níveis/permissões (RBAC) e configuraç
 
 ## 3. Estrutura de diretórios
 
-```
-index.html             casca da SPA (16 linhas)
-app.js                 frontend inteiro (telas, modais, chamadas à API)
-style.css              estilos + regras responsivas/mobile
-api.php                backend (ações, auth, RBAC, schema)
-consignado_cliente.php página pública do cliente (token)
-consignado_pdf.php     PDF do comprovante de consignado
-consignado_qr.php      imagem do QR Code
-config.php             segredos/credenciais — NUNCA commitar (ver .gitignore)
-config.php.example     molde de configuração
-config.docker.php      config de desenvolvimento (Docker)
-database.sql           schema completo do banco
-sql/consignados.sql    schema das tabelas de consignado
-assets/logo-unique.png logo
-docs/superpowers/      specs/planos de funcionalidades
-deploy_hostinger/      cópia antiga de deploy — NÃO usar como referência
-old_files/             legado (bloqueado no .htaccess)
-```
+Derivável via `ls` na raiz do projeto: `index.html`, `app.js`, `style.css`,
+`api.php`, `consignado_*.php`, `config.php(.example/.docker)`,
+`database.sql`, `sql/consignados.sql`, `assets/`, `docs/`, `deploy_hostinger/`,
+`old_files/`.
 
 ## 4. Banco de dados
 
-Tabelas principais (ver `database.sql` — fonte da verdade do schema):
-
-- **Operação:** `configuracao`, `filamentos`, `produtos`, `clientes`,
-  `vendas`, `venda_itens`, `formas_pagamento`, `estoque_ajustes`,
-  `exclusoes`, `historico_exclusoes_vendas`, `kpi_vendas_dia`
-- **Produtos compostos:** `produto_componentes`, `montagens`, `montagem_itens`
-- **RBAC/Auth:** `niveis_acesso`, `usuarios`, `permissoes`,
-  `log_atividades`, `tentativas_login`
-- **Consignados (módulo novo):** `consignados`, `consignado_itens`,
-  `consignado_vendas`, `consignado_notificacoes`
-
 > As tabelas são criadas/atualizadas também por `ensureSchema()`/`CONSIGNADOS_DDL`
 > no `api.php` (migração preguiçosa). Não assuma que `database.sql` é a única fonte.
+> A lista exata de tabelas está em `database.sql` e `sql/consignados.sql`.
 
 ## 5. Módulos (frontend `TABS` / backend `case`)
 
-Ordem atual do menu (`app.js` — `TABS`):
-
-Painel → Clientes → Produtos → Vendas → Consignados → Estoque → Simulador →
-Usuários e Permissões → Configurações
-
-Chaves internas: `painel, clientes, produtos, vendas, consignados, estoque,
-simulador, usuarios, config`. O mapa de permissões `MOD_MAP` traduz
-ex.: `painel→dashboard`, `vendas→pedidos`, `config→configuracoes`.
-
-Ações da API (`api.php`): `load, cfg, fil, fp, prod, delprod, cliente,
-cliente_del, venda, ajuste, montar, venda_op, import, usuarios, permissoes,
-consignado` (+ gestão de sessão/CSRF).
+A ordem do menu, as chaves internas (`TABS`) e as ações da API (`case` em
+`api.php`) são definidas no código-fonte (`app.js` e `api.php`).
 
 ## 6. Regras de desenvolvimento
 
