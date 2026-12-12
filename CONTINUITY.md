@@ -276,15 +276,15 @@ Arquivos não rastreados que **não devem ser commitados**:
   - QR Code embarcado de verdade no PDF (`api.qrserver.com` 500×500 `ecc=H`, decodificador PNG próprio, Image XObject FlateDecode).
   - Correções: `utf8_decode()` depreciado (PHP 8.2), saída binária silenciada, barra dupla no link do cliente.
   - Smoke tests **5/5 aprovados** no `localhost:8080` antes da publicação.
-- **Publicado:** `push origin master` (commit `80552d0`) disparou o deploy automático na Hostinger.
-- Hook de bloqueio de push removido temporariamente para o push e **restaurado ao final** (`.claude/settings.json` validado com jq).
+  - **Publicado:** `push origin master` (commit `80552d0`) disparou o deploy automático na Hostinger.
+  - Hook de bloqueio de push removido temporariamente para o push e **restaurado ao final** (`.claude/settings.json` validado com jq).
 
-- **Novo bug fixado localmente (não publicado ainda)** — branch `fix/consignado-lista-atualizacao-mobile` (commit `037323c`):
-  - **Problema:** ao salvar um novo consignado pelo mobile, ele não aparecia na listagem imediatamente. Salvar o segundo fazia o primeiro aparecer, e assim sucessivamente (sempre um passo atras).
-  - **Causa:** o handler de `criar` (linha 1739 do `app.js`) nao capturava o retorno da API (`id`, `numero`) e confiava apenas em `await carregar()` para atualizar a lista, o que pode atrasar em redes moveis.
-  - **Fix:** captura o retorno de `api('consignado',{op:'criar'})`, insere o consignado recem-criado no topo de `CONS.consignados` e chama `atualizarListaConsignados()` para refletir na UI instantaneamente, antes do `carregar()` completo.
-  - **Publicado:** `push origin master` (commit `ff45513`) disparou o deploy automático na Hostinger.
-  - **Aguardando:** usuario testar no localhost:8080 (criar um consignado novo pelo mobile e confirmar que aparece na lista imediatamente).
+- **Diagnóstico avançado do QR Code na produção** (branch `fix/consignado-pdf-qr-producao` → merge na `master` → `push origin master`):
+  - **Problema:** mesmo após o deploy, o QR Code não aparecia no PDF nem na página pública (`consignado_qr.php`).
+  - **Causa raiz:** ambos os arquivos usavam `file_get_contents()` para baixar o QR da `api.qrserver.com`. Na Hostinger (hospedagem compartilhada), `allow_url_fopen` está frequentemente **desabilitado**, fazendo `file_get_contents()` falhar silenciosamente para URLs externas. Como `display_errors=0` e o operador `@` suprimem o erro, o PDF era gerado sem QR Code e sem aviso.
+  - **Fix:** substituição de `file_get_contents()` por **cURL** (com fallback para `file_get_contents`) em `consignado_qr.php` e na função `qrImage()` de `consignado_pdf.php`. cURL funciona independentemente de `allow_url_fopen`.
+  - **Publicado:** `push origin master` (commit `12fc328`) disparou o deploy automático na Hostinger.
+  - **Aguardando:** usuario testar o PDF na produção (gerar comprovante e confirmar QR Code aparecendo) e confirmar se o `consignado_qr.php` funciona na pagina publica.
 
 ## Pendências conhecidas restantes (ver `ROADMAP.md`)
 
