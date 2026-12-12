@@ -269,7 +269,17 @@ Arquivos não rastreados que **não devem ser commitados**:
 
 ## Ponto exato onde o desenvolvimento foi interrompido
 
-**Sessão atual (2026-12-11): tarefas concluídas localmente, aguardando "pode subir" para publicar.**
+**Sessão atual (2026-12-12): tarefa do PDF do comprovante de consignado concluída e testada localmente.**
+
+- **Redesign do `consignado_pdf.php`** (branch `feat/pdf-consignado-qr`, commit local):
+  - Layout profissional aplicando ui-ux-pro-max: cabeçalho hierárquico (marca + título), bloco de info em colunas label/valor alinhado à direita, tabela de produtos com cabeçalho laranja e colunas alinhadas (quantidades à esquerda, preços/subtotais à direita), nome do produto truncado com reticências, espaçamento vertical fixo entre linhas (sem sobreposição de fontes).
+  - QR Code embarcado de verdade no PDF: `api.qrserver.com` 500×500 `ecc=H`, decodificador PNG próprio no PHP (suporta indexado 1-bit que a API retorna, filtros PNG 0–4, zlib), embarcado como Image XObject com `FlateDecode` (antes estava com `/Length` errado e filtro `DCTDecode` sobre PNG → imagem nunca aparecia).
+  - Correções: `utf8_decode()` depreciado no PHP 8.2 → conversor UTF-8→Latin-1 próprio; saída binária silenciada (`display_errors=0`) para não corromper o `%PDF`; barra dupla no link do cliente corrigida (`rtrim` do `dirname`); paginação automática se exceder a página.
+  - PDF gerado: 18 KB, objeto `/Im1 500x500 FlateDecode` presente, texto sem sobreposição.
+- Smoke tests **5/5 aprovados** no `localhost:8080` (smoke.spec.ts).
+- **Aguardando:** usuário testar o PDF novo no localhost (gerar comprovante e confirmar QR Code legível/formatacao) e, só então, dizer explicitamente "pode subir" para publicar (merge da branch na master + push).
+
+**Sessão anterior (2026-12-11): tarefas concluídas localmente, aguardando "pode subir" para publicar.**
 
 - **Fix imagem do celular** (`consignado_cliente.php`, commit `b03bc61` = topo de
   `origin/master`, já em produção na Hostinger): URLs absolutas para imagens de
