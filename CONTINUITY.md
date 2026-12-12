@@ -104,33 +104,23 @@ Smoke tests: **5/5 aprovados** no `localhost:8080` (credenciais `admin`/`passwor
 
 ## Branch atual de trabalho
 
-**Concluído:** `feat/mobile-premium` (mergeada na `master`, commits `cbcc97e` + `b2b3230` + `7edcc74`, push em `origin master` efetuado).
-- `56ff27e` (CSS do drawer), `446585b` (fix visibilidade menu desktop — depois revertido por quebrar o drawer), `b2b3230` (reverte display:flex, restaura display:contents), `7edcc74` (header z-index:100 acima do backdrop para clicar no drawer mobile).
-- Causa raiz dos smoke tests com falha era credenciais erradas (`teste`/`teste123`), não o CSS. Corrigido em `helpers.ts` (`admin`/`password`).
-- Deploy em produção via push na `master` (deploy automático hPanel).
-- Branches `feat/*` e `fix/*` antigas ja mergeadas na `master` (estado vivo `cbcc97e`).
+**Concluído e publicado** (topo de `origin/master` = `b03bc61`, já em produção):
+- `feat/mobile-premium` mergeada na `master` e deployada (drawer e cabeçalho adaptativo mobile).
+- `feat/produto-filamento-cores-exclusivo` mergeada na `master` e deployada (filamento e cores mutuamente exclusivos, modal de ficha técnica sem X de fechar).
+- Todos os fix de `consignado_cliente.php` (imagem móvel, truncação `.prod-name`, horário Brasília, Post/Redirect/Get, totais no rodapé).
+- Consignados mobile responsivo e filamentos em lista vertical no mobile.
 
-`feat/produto-filamento-cores-exclusivo` (a partir da `master`, nao mergeada).
-Últimos commits na branch:
-| Commit | O que faz |
-|--------|-----------|
-| `4a32edd` | feat(produto): filamento e cores mutuamente exclusivos |
-| `445f138` | fix(produto): botao Fechar fixo no rodape + ESC fecha modais |
-| `842659f` | fix(produto): botao Fechar fixo no cabeçalho da ficha técnica |
-| `eefa73b` | fix(produto): remove X de fechar da ficha tecnica, mantém botao Fechar |
-| `2dd8633` | chore(continuity): registra estado da ficha técnica sem X de fechar |
+**Branch de trabalho corrente:** `feat/continuity-hooks` (a partir de `master` `b03bc61`),
+à frente de `origin/master` por 2 commits locais não publicados:
+- `c3293e8` chore: update project continuity and security hooks
+- `144c285` chore: add Claude skills and functional audit documentation
 
-No cadastro de produto — alterações pendentes de publicacao:
-- Campo Filamento inicia VAZIO no modo novo (nao preenchido com o primeiro filamento cadastrado)
-- Campo Filamento exibe placeholder "Selecione o filamento... (IMPRESSÃO COR ÚNICA)"
-- Botao '+ Adicionar cor' nasce DESTRAVADO no modo novo; trava so se selecionar um filamento
-- Se adicionar uma cor, o campo Filamento fica desabilitado (busca bloqueada)
-- Se o usuario apagar o campo Filamento (incluindo backspace), o botao '+ Adicionar cor' reativa automaticamente (oninput limpa PF.d.f, atualiza o input e chama atualizaEstadoExclusivo(), que le o valor direto do input)
-- Exclusão mútua entre filamento e cores via funcao atualizaEstadoExclusivo()
-- Modal de ficha técnica: abre sobreposto e centralizado no topo, clique no nome do produto na lista abre a ficha, botao "Fechar" fixo no rodapé, tecla ESC fecha qualquer modal
-
-Testes validados localmente: 7/7 (5 smoke + 2 ficha tecnica).
-Aguardando "pode subir" do usuario para merge na master e push.
+Árvore de trabalho: limpa (todos os commits acima feitos localmente).
+Arquivos não rastreados que **não devem ser commitados**:
+`.hostinger/`, `auditoria-funcional-final.html`, `backup_*.sql`,
+`config.php.bak_local`, `deploy_unique_formas.zip`,
+`docs/superpowers/specs/2026-12-08-consignado-tempo-real-design.md`,
+`import_banco_hostinger.sql`.
 Últimos commits no topo da `master` (2026-12-11, sessão atual):
 
 
@@ -251,20 +241,22 @@ Arquivos não rastreados que **não devem ser commitados**:
 
 ## Próxima tarefa (exata)
 
-1. **Reteste do usuário do QR Code no Android** (pendente — depende do usuário
+1. **Publicar pendentes locais** (após usuário digitar explicitamente "pode subir"
+   nesta sessão): `git push origin master` na branch `feat/continuity-hooks` (ou
+   merge da branch na master e push), que dispara o deploy automático na Hostinger.
+   Antes, revisar o que está incluído nos commits `c3293e8` e `144c285` —
+   `.claude/skills/` e `auditoria-funcional-final.html` não devem ir para produção
+   sem revisão. Remover temporariamente o hook de bloqueio de push, fazer o push,
+   restaurar o hook e validar JSON.
+2. **Reteste do usuário do QR Code no Android** (pendente — depende do usuário
    com o aparelho em mãos): gerar um PDF **novo** de consignado (já com o QR
    `api.qrserver.com` 500×500 `ecc=H`) e escanear o QR Code, confirmando leitura
    e formatação já corrigidas.
-2. **Confirmar em produção (mobile real)** os itens já deployados em 2026-12-10:
-   cards do cliente (com imagem), venda sem duplicar no refresh, totais de itens
-   no rodapé e aba Usuários/Permissões sem "Muitas tentativas" ao excluir.
+3. **Confirmar em produção (mobile real)** os itens já deployados: cards do cliente
+   (com imagem), venda sem duplicar no refresh, totais de itens no rodapé,
+   nome do produto sem corte (ellipsis), horário Brasília nos consignados, botões
+   de ação do consignados não sobrepostos, filamentos em lista vertical no mobile.
    (O usuário já confirmou "perfeito"/"tudo certo" — reteste final rápido basta.)
-3. **Branch `feat/produto-filamento-cores-exclusivo`:** já está na `master`
-   (mergeado anteriormente, commit `7406452` é ancestral de `f6d7375`).
-   Funcionalidades já em produção: filamento e cores mutuamente exclusivos,
-   campo Filamento vazio no modo novo, botão '+ Adicionar cor' desabilitado até
-   selecionar filamento, reativação ao apagar filamento, modal de ficha técnica
-   sem X de fechar (botão Fechar fixo no rodapé + ESC fecha).
 
 ## Pendências conhecidas restantes (ver `ROADMAP.md`)
 
@@ -277,23 +269,53 @@ Arquivos não rastreados que **não devem ser commitados**:
 
 ## Ponto exato onde o desenvolvimento foi interrompido
 
-**Sessão atual (2026-12-11): fix de imagem do celular no consignado_cliente.php — publicado na master.**
+**Sessão atual (2026-12-11): tarefas concluídas localmente, aguardando "pode subir" para publicar.**
 
-- **Fix imagem do celular** (`consignado_cliente.php`, commit `887d689`): URLs
-  absolutas para imagens de produto (`$baseUrl` com esquema + host, fallback IP
-  da rede local em `localhost`), espelhando a lógica já existente em `api.php`.
-  Corrigiu imagens quebradas no celular ao acessar via `http://localhost:8080`
-  (o navegador do celular resolve `localhost` para si mesmo, não para o
-  servidor). Commit `887d689` publicado na `master` via `git push origin master`.
-  Deploy automático na Hostinger disparado.
+- **Fix imagem do celular** (`consignado_cliente.php`, commit `b03bc61` = topo de
+  `origin/master`, já em produção na Hostinger): URLs absolutas para imagens de
+  produto (`$baseUrl` com esquema + host, fallback IP da rede local em `localhost`),
+  espelhando a lógica de `api.php`. Corrigiu imagens quebradas no celular ao acessar
+  via `http://localhost:8080`. **Já publicado.**
 
-- **`.claude/settings.json`** restaurado com o hook de segurança `X-CSRF-Token`
-  e o bloqueio de `git push origin master` restaurado (commit `b03bc61` não
-  commitado no momento — arquivo modificado localmente, aguardando commit).
+- **Truncação do nome do produto** (`.prod-name`, `consignado_cliente.php` linhas
+  202-213: `flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis;
+  white-space:nowrap`): já está em `b03bc61` = `origin/master`, em produção.
+  Nome `CHAVEIRO MOTOBOY (STREET RIDER (#37))` não corta mais no mobile.
 
-**Smoke tests:** 5/5 aprovados no `localhost:8080` (`smoke.spec.ts`) antes da
-publicação. (As 9 falhas dos outros arquivos de teste são preexistentes na
-`master` e não pertencem aos 5 testes obrigatórios.)
+- **Horário Brasília nos consignados**: `SET time_zone = '-3:00'` após cada conexão
+  PDO em `api.php` e nas 2 conexões de `consignado_cliente.php` (commits
+  `0622bd1`/`420d4b7`). Publicado.
+
+- **Consignados mobile responsivo** (`.cons-acoes` flex-wrap, `.tbl-wrap` para
+  tabelas de modal): commits `8d4dda0`/`0b887f2`. Publicado.
+
+- **Filamentos em lista vertical no mobile** (cards `.fil-card`, header flex com
+  `flex:1` no input de busca, `flex-shrink:0` no título): commits `eb6fc63`,
+  `1a77cc7`, `182d571`. Publicados (ancestrais de `b03bc61`).
+
+**Branch atual:** `feat/continuity-hooks`, à frente de `origin/master` (`b03bc61`)
+por 2 commits locais (não publicados):
+- `c3293e8` chore: update project continuity and security hooks (`.claude/settings.json` +
+  `CONTINUITY.md`)
+- `144c285` chore: add Claude skills and functional audit documentation (`.claude/skills/`,
+  `.gitignore`, `CONTINUITY.md`, `auditoria-funcional-final.html`,
+  `docs/superpowers/specs/2026-12-08-consignado-tempo-real-design.md`)
+
+**Nota sobre os commits locais pendentes:** `.claude/settings.json` e `.gitignore`
+reforçam a segurança (bloqueio de push na master, proteção de `config.php`/backups).
+`.claude/skills/` e `auditoria-funcional-final.html` são materiais auxiliares e não
+devem ser empurrados para produção sem revisão. Antes do push, revisar o que está
+sendo incluído em cada commit.
+
+**Smoke tests (obrigatório antes de publicar):** **5/5 aprovados** no
+`localhost:8080` (`tests/smoke.spec.ts`, 18,7s):
+1. login carrega o painel com menu principal
+2. aba Produtos lista a tabela de produtos
+3. aba Estoque carrega sem erros de console
+4. aba Consignados: busca por termo e limpeza de filtros
+5. modal Novo produto abre e fecha sem erros
+(As falhas de `auditoria-*`, `debug-filamento*`, `tempo-real-consignado` são
+preexistentes na `master` e não pertencem aos 5 testes obrigatórios.)
 
 **Fluxo obrigatório:** branch `feat/<nome>` a partir da `master` → desenvolver e
 commitar **local** → usuário testa em `localhost:8080` → **só com "pode subir"
@@ -302,7 +324,7 @@ na Hostinger). **Nunca** dar `push origin master` sem o usuário dizer pode subi
 nesta sessão. **Nunca** usar `hosting_websites_deploy-static-site-archive`.
 **Nunca** commitar `config.php` ou backups `.sql`.
 O hook de segurança `PreToolUse:Bash` (bloqueio de `git push origin master`)
-está ativo no `.claude/settings.json` do master.
+está ativo no `.claude/settings.json`.
 
 **Fluxo obrigatorio daqui em diante:**
 branch `feat/<nome>` a partir da `master` → desenvolve e commita **local** →
