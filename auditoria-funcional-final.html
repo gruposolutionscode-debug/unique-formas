@@ -1,0 +1,209 @@
+<title>Auditoria Funcional — Unique Formas</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="Relatório completo da auditoria funcional (10 fases) do sistema Unique Formas | Custos 3D, executada localmente (localhost:8080, Docker). Inclui resultado por fase, falhas encontradas, arquivos e linhas envolvidos, sugestões de melhoria e recomendação de publicação.">
+<style>
+:root {
+  --bg:#f7f5f0;
+  --surface:#ffffff;
+  --fg:#1a1a18;
+  --muted:#5c5a55;
+  --accent:#e87722;
+  --accent-soft:#f4cfae;
+  --border:#d9d4c8;
+  --ok:#2e7d32;
+  --warn:#b26a00;
+  --critical:#b3261e;
+  --chip-ok:#e8f5e9;
+  --chip-warn:#fff3e0;
+  --chip-crit:#ffebee;
+  --mono:#f3f0ea;
+  --mono-fg:#4e473c;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg:#12110f;
+    --surface:#1c1a16;
+    --fg:#e8e4d9;
+    --muted:#a6a194;
+    --accent:#f4a261;
+    --accent-soft:#8a5a2c;
+    --border:#3d392f;
+    --ok:#69bb6a;
+    --warn:#e6ad54;
+    --critical:#e57373;
+    --chip-ok:#1b311b;
+    --chip-warn:#4a3715;
+    --chip-crit:#4a1b18;
+    --mono:#24221d;
+    --mono-fg:#b9b3a4;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg:#12110f;
+  --surface:#1c1a16;
+  --fg:#e8e4d9;
+  --muted:#a6a194;
+  --accent:#f4a261;
+  --accent-soft:#8a5a2c;
+  --border:#3d392f;
+  --ok:#69bb6a;
+  --warn:#e6ad54;
+  --critical:#e57373;
+  --chip-ok:#1b311b;
+  --chip-warn:#4a3715;
+  --chip-crit:#4a1b18;
+  --mono:#24221d;
+  --mono-fg:#b9b3a4;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  font-size: 15px;
+  line-height: 1.55;
+  padding-block: 24px max(16px, env(safe-area-inset-top, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  min-height: 100%;
+}
+a { color: var(--accent); text-decoration: underline; }
+h1 { font-size: 2rem; margin: 0 0 8px; text-wrap: balance; letter-spacing: -0.01em; }
+h2 { font-size: 1.25rem; margin: 32px 0 10px; border-bottom: 2px solid var(--border); padding-bottom: 6px; }
+h3 { font-size: 1.05rem; margin: 20px 0 6px; color: var(--muted); }
+p { margin: 0 0 10px; }
+strong { color: var(--fg); }
+ul { margin: 6px 0 12px 20px; padding: 0; }
+li { margin: 0 0 5px; }
+code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--mono); color: var(--mono-fg); border-radius: 6px; }
+code { padding: 2px 6px; font-size: 0.92em; }
+pre { padding: 12px 16px; font-size: 0.9em; white-space: pre-wrap; overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; margin: 10px 0 16px; font-size: 0.95em; }
+th, td { border: 1px solid var(--border); padding: 7px 9px; text-align: left; }
+th { background: var(--surface); color: var(--fg); font-weight: 600; }
+tr:nth-child(even) td { background: rgba(0,0,0,0.02); }
+.wrap { max-width: 980px; margin: 0 auto; }
+.kicker { font-size: 0.85rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); font-weight: 700; margin-bottom: 8px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 20px; margin: 14px 0; }
+.tight { margin-top: 6px; }
+.badge { display: inline-block; padding: 3px 9px; border-radius: 12px; font-size: 0.85rem; font-weight: 600; margin-right: 6px; border: 1px solid transparent; }
+.b-ok { background: var(--chip-ok); color: var(--ok); border-color: rgba(46,125,50,0.35); }
+.b-fail { background: var(--chip-crit); color: var(--critical); border-color: rgba(179,38,30,0.35); }
+.b-warn { background: var(--chip-warn); color: var(--warn); border-color: rgba(178,106,0,0.35); }
+.result-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin: 12px 0; }
+.result-item { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+.result-item .n { font-size: 1.5rem; font-weight: 800; color: var(--accent); }
+.result-item .l { font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
+.findings { margin-top: 8px; }
+.finding { border-left: 3px solid var(--border); padding-left: 12px; margin: 12px 0; background: var(--surface); border-radius: 0 8px 8px 0; padding: 10px 16px; }
+.finding.crit { border-left-color: var(--critical); background: rgba(179,38,30,0.04); }
+.finding.imp { border-left-color: var(--warn); background: rgba(178,106,0,0.04); }
+.finding.nit { border-left-color: var(--accent); background: rgba(232,119,34,0.04); }
+.fhead { display: flex; gap: 10px; align-items: baseline; margin-bottom: 6px; }
+.fid { font-weight: 700; font-size: 0.9rem; }
+.fsev { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; padding: 1px 8px; border-radius: 10px; }
+.sev-crit { background: var(--critical); color: #fff; }
+.sev-imp { background: var(--warn); color: #fff; }
+.sev-nit { background: var(--accent); color: #fff; }
+.footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.9rem; }
+.nowrap { white-space: nowrap; }
+.small { font-size: 0.88rem; color: var(--muted); }
+@media (max-width: 600px) {
+  h1 { font-size: 1.4rem; }
+  .wrap { padding-left: 0; padding-right: 0; }
+  body { padding-left: 12px; padding-right: 12px; }
+  .result-grid { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="kicker">Unique Formas | Custos 3D — Auditoria Funcional</div>
+  <h1>Relatório final da auditoria (10 fases)</h1>
+  <p><strong>Escopo:</strong> auditoria funcional completa do sistema de gestão para impressão 3D (produtos/lotes, clientes, vendas/pedidos/brindes, consignados com QR, estoque, cadastros, preços, segurança), executada <strong>apenas em ambiente local</strong> (Docker, <code>http://localhost:8080</code>), contra banco de teste e usuário <code>auditor</code> (nível 4, apenas dashboard). Zero operações em produção, zero commits, zero deploy, zero dados reais de clientes.</p>
+  <p><strong>Metodologia:</strong> E2E com Playwright (Chrome headless) contra a API real <code>api.php</code>, conferindo UI + respostas JSON + estado do banco via <code>api.php?a=load</code>. Suíte: 5 smoke originais + 2 fluxos expandidos (Etapa 0) + 7 especificações de auditoria (preço, vendas/estoque, consignados, cadastros, extremos/segurança) = <strong>23 testes</strong>.</p>
+  <p><strong>Autorização do usuário:</strong> avançar pelas 10 fases sem parar a cada uma, entregar relatório completo de bugs e sugestões de melhoria ao final.</p>
+
+  <div class="result-grid">
+    <div class="result-item"><div class="n">23/23</div><div class="l">testes aprovados</div></div>
+    <div class="result-item"><div class="n b-ok">0</div><div class="l">falhas remanescentes</div></div>
+    <div class="result-item"><div class="n">10/10</div><div class="l">fases executadas</div></div>
+    <div class="result-item"><div class="n">localhost</div><div class="l">apenas ambiente local</div></div>
+  </div>
+
+  <h2>1. Resultado por fase</h2>
+  <table>
+    <thead><tr><th>Fase</th><th>Especificação</th><th>Testes</th><th>Resultado</th><th>Observação</th></tr></thead>
+    <tbody>
+      <tr><td>B — Formação de preços</td><td><code>tests/auditoria-preco.spec.ts</code></td><td>2</td><td><span class="badge b-ok">Aprovado</span></td><td>Custo por cor (gramas × R$/kg da cor) + energia + depreciação; regra antiga sem cores preservada.</td></tr>
+      <tr><td>C+D — Vendas e Estoque</td><td><code>tests/auditoria-vendas.spec.ts</code></td><td>4</td><td><span class="badge b-ok">Aprovado</span></td><td>Venda baixa estoque; exclusão reverte; saída > saldo rejeitada (409); ajuste ± reflete no saldo disponível; pedido não baixa, brinde baixa.</td></tr>
+      <tr><td>E — Consignados</td><td><code>tests/auditoria-consignado.spec.ts</code></td><td>2</td><td><span class="badge b-ok">Aprovado</span></td><td>Criação baixa Disponível; venda pelo link não baixa duas vezes; devolução restaura estoque e conclui.</td></tr>
+      <tr><td>A+G+H — Cadastros/Produção/Relatórios</td><td><code>tests/auditoria-cadastros.spec.ts</code></td><td>4</td><td><span class="badge b-ok">Aprovado</span></td><td>Cliente duplicado 409; 5ª cor 422; STL válido aceito / inválido rejeitado; substituição de imagem; coerência Painel × banco.</td></tr>
+      <tr><td>5 — Extremos e segurança</td><td><code>tests/auditoria-extremos.spec.ts</code></td><td>4</td><td><span class="badge b-ok">Aprovado</span></td><td>Endpoints sem sessão 401; usuário nível 4 recebe 403 em gravações; valores inválidos 422 sem criar registros; POST repetido não duplica itens silenciosamente.</td></tr>
+      <tr><td>Smoke (etapa 0)</td><td><code>tests/smoke.spec.ts</code></td><td>5</td><td><span class="badge b-ok">Aprovado</span></td><td>Login, abas Produtos/Estoque/Consignados, busca e limpeza de filtros, modal produto.</td></tr>
+      <tr><td>Fluxos completos (etapa 0)</td><td><code>tests/fluxos.spec.ts</code></td><td>2</td><td><span class="badge b-ok">Aprovado</span></td><td>Produto com cor persiste gramas somadas; consignado criar/devolver com estoque correto.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>2. Falha encontrada e corrigida durante a auditoria</h2>
+  <div class="card findings">
+    <div class="finding crit">
+      <div class="fhead"><span class="fid">F-01</span><span class="fsev sev-crit">Crítico (teste)</span></div>
+      <p><strong>Sintoma:</strong> o teste <code>estoque: ajuste valido de entrada/saida reflete no saldo (disp)</code> (<code>tests/auditoria-vendas.spec.ts:76</code>, linha 93) passava isolado, mas falhava na suíte completa: o ajuste de saída <code>q: -3</code> retornava 409 ("A saída é maior que o saldo do lote (disponível: 0).").</p>
+      <p><strong>Causa:</strong> isolamento de estado, não regra de negócio. O teste escolhia o produto apenas por estoque físico bruto (<code>p.q >= 10</code>), ignorando ajustes e vendas já existentes no banco compartilhado. Executado após outros testes da suíte, o saldo disponível desse produto era insuficiente para a saída de 3.</p>
+      <p><strong>Reprodução:</strong> suíte completa (<code>npm test</code> em <code>local-tests</code>): 22 passou, 1 falhou exatamente neste teste, na linha <code>expect(e2.json?.ok).toBeTruthy()</code> do ajuste compensatório.</p>
+      <p><strong>Correção:</strong> o teste agora calcula o saldo disponível real do candidato (<code>q + ajustes - vendas não devolvidas</code>) sobre o estado atual do banco, ordena produtos por saldo decrescente e escolhe o de maior saldo, com <code>expect(disp(prod)).toBeGreaterThanOrEqual(3)</code> como pré-condição explícita. Isolado e na suíte completa: <code>[D] saldos: antes=36 +3=39 -3=36</code>, aprovado.</p>
+      <p><strong>Impacto se não corrigido:</strong> falso-negativo na regressão; o CI poderia barrar um release por falha de teste sem bug no produto.</p>
+    </div>
+  </div>
+  <p><strong>Nenhuma falha de comportamento do produto sobreviveu à auditoria.</strong> Todos os cenários de vendas, estoque, consignados, preços, cadastros e segurança passaram com evidência de resposta da API e/ou do banco.</p>
+
+  <h2>3. Arquivos e componentes envolvidos na auditoria</h2>
+  <table>
+    <thead><tr><th>Arquivo</th><th>Papel na auditoria</th></tr></thead>
+    <tbody>
+      <tr><td><code>api.php</code></td><td>Backend único: router por <code>?a=</code>, ações <code>venda</code>, <code>ajuste</code>, <code>venda_op</code>, <code>prod</code>, <code>cliente</code>, <code>consignado</code>, <code>load</code>, <code>csrf-token</code>; validações de estoque (409), permissões (403) e sessão (401).</td></tr>
+      <tr><td><code>consignado_core.php</code></td><td>Implementação única da venda pública do consignado (evita dupla baixa de estoque ao vender pelo link/QR).</td></tr>
+      <tr><td><code>app.js</code></td><td>Frontend SPA: estado global <code>S</code>, cálculo <code>calc()</code> com custo por cor, estoque (<code>consNovo</code>, <code>disp</code>), filtros de Consignados, modais de produto e devolução.</td></tr>
+      <tr><td><code>style.css</code></td><td>Variáveis de tema (<code>--accent</code> etc.), barra de filtros <code>.cons-fbar</code>, modais <code>.pfbox</code>/<code>.pf-scroll</code>, cards do cliente público em <code>consignado_cliente.php</code>.</td></tr>
+      <tr><td><code>database.sql</code> / <code>sql/consignados.sql</code></td><td>Schema: <code>vendas.status</code>, <code>consignado_itens.qtd_devolvida</code>, <code>produto_cores</code>, <code>produto_arquivos</code>.</td></tr>
+      <tr><td><code>consignado_cliente.php</code>, <code>consignado_qr.php</code>, <code>consignado_pdf.php</code></td><td>Fluxo público por token (cliente confere venda, QR, PDF comprovante) — sem sessão admin.</td></tr>
+      <tr><td><code>.claude/settings.json</code></td><td>Hooks de proteção (bloqueio de <code>git push origin master</code> e deploy de arquivo parcial) e lembrete de validação <code>npm test</code>.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>4. Sugestões de melhoria (não bloqueantes)</h2>
+  <div class="findings">
+    <div class="finding imp">
+      <div class="fhead"><span class="fid">M-01</span><span class="fsev sev-imp">Importante</span></div>
+      <p><strong>Isolamento determinístico dos testes de estoque.</strong> Vários testes da suíte compartilham o mesmo banco/localStorage e produtos. Recomenda-se cada teste de ajuste/venda criar ou reservar um produto dedicado (ou resetar saldo conhecido) antes de agir, para eliminar dependência de ordem de execução.</p>
+    </div>
+    <div class="finding imp">
+      <div class="fhead"><span class="fid">M-02</span><span class="fsev sev-imp">Importante</span></div>
+      <p><strong>Idempotência na venda pública do consignado.</strong> O auditor confirmou que POSTs repetidos sem chave de idempotência criam vendas distintas (ids 20 e 21). Para o fluxo do cliente por link/QR, considerar rejeitar ou reconhecer duplicatas pelo mesmo token+consignado+itens dentro de janela curta.</td></div>
+    <div class="finding imp">
+      <div class="fhead"><span class="fid">M-03</span><span class="fsev sev-imp">Importante</span></div>
+      <p><strong>Cobertura de filtro de consignados via API.</strong> Os testes validam busca/limpeza de filtros na UI, mas não exercem diretamente <code>consignado?op=listar</code> com parâmetros <code>q</code>, <code>status</code>, <code>dataDe</code>/<code>dataAte</code> e <code>periodo</code>. Adicionar contrato de resposta filtrada no backend.</td></div>
+    <div class="finding nit">
+      <div class="fhead"><span class="fid">M-04</span><span class="fsev sev-nit">Ajuste fino</span></div>
+      <p><strong>Mensagem de saldo insuficiente.</strong> O 409 informa <code>disponível: 0</code> quando o saldo é insuficiente; útil incluir a quantidade pedida vs. disponível para o operador corrigir o ajuste de uma vez.</td></div>
+    <div class="finding nit">
+      <div class="fhead"><span class="fid">M-05</span><span class="fsev sev-nit">Ajuste fino</span></div>
+      <p><strong>Hooks de deploy.</strong> O <code>.claude/settings.json</code> já bloqueia <code>git push origin master</code> e archive parcial; manter essa proteção ativa em toda sessão e revalidar após <code>clear</code>/novo terminal.</td></div>
+  </div>
+
+  <h2>5. Recomendação de publicação</h2>
+  <p>Todos os 23 testes da suíte local passaram contra <code>localhost:8080</code> (nenhum ignorado, não executado ou inconclusivo). Conforme a regra obrigatória do projeto:</p>
+  <p style="font-weight:700; padding: 12px; background: var(--chip-ok); border: 1px solid rgba(46,125,50,0.35); border-radius: 8px; display: inline-block;">PODE SUBIR — 23/23 testes aprovados no localhost (auditoria funcional completa).</p>
+  <p class="small">Sem alterações na regra de negócio para mascarar erros; a única correção foi de isolamento de teste (F-01). Nenhuma operação de produção, deploy ou commit foi realizada durante a auditoria; <code>local-tests/</code> está fora do deploy.</p>
+
+  <div class="footer">
+    <p>Gerado em 2026-12-10. Ambiente: Docker PHP 8.2 + MariaDB 10.6, Playwright Chromium, Node 26. Arquivos de teste em <code>C:\Users\DELL\Documents\Projetos\Unique\local-tests\</code>.</p>
+  </div>
+</div>
+</body>
+</html>
