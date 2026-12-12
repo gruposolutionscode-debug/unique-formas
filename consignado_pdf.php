@@ -1,14 +1,12 @@
 <?php
 // Geracao de PDF server-side do consignado (PHP puro, sem biblioteca externa)
 // Uso: consignado_pdf.php?id=<id_consignado>
-// Layout profissional aplicando diretrizes de UI/UX.
 ini_set('display_errors', '0');
 header('Content-Type: application/pdf');
 header('Content-Disposition: attachment; filename="consignado.pdf";');
 header('Cache-Control: no-store');
 
-// Conexao ao banco com dados embutidos (configuracao local da hospedagem)
-// Ajuste se necessario conforme seu ambiente de producao
+// Dados de acesso ao banco (ajuste conforme seu ambiente de producao)
 define('DB_HOST', 'localhost');
 define('DB_NAME', 'custos');
 define('DB_USER', 'custos');
@@ -48,7 +46,6 @@ $itens = $st->fetchAll();
 function escPdf($s) {
     return str_replace(['\\', '(', ')'], ['\\\\', '\\(', '\\)'], (string) $s);
 }
-// UTF-8 -> Latin-1 sem depender de utf8_decode (depreciado no PHP 8.2) nem de mbstring/iconv.
 function toLatin1($s) {
     $s = (string) $s;
     if (function_exists('mb_convert_encoding')) {
@@ -71,7 +68,7 @@ function toLatin1($s) {
 function pdfStr($s) {
     return '(' . escPdf(toLatin1((string) $s)) . ')';
 }
-// Largura aproximada (pt) para numeros/moeda em Helvetica, usada para alinhar à direita.
+// Largura aproximada (pt) para numeros/moeda em Helvetica.
 function numWidth($s, $size) {
     $s = toLatin1($s);
     $w = 0;
@@ -87,18 +84,15 @@ function numWidth($s, $size) {
     }
     return $w * $size / 1000.0;
 }
-// Bloco de texto: T(left,x,y,size,bold) | Tr(right-align,x,y,size,bold)
 function T($x, $y, $s, $size, $bold = false) {
     return sprintf('BT %s %d Tf %d %d Td %s Tj ET', $bold ? '/F2' : '/F1', $size, $x, $y, pdfStr($s));
 }
 function Tr($x, $y, $s, $size, $bold = false) {
     return sprintf('BT %s %d Tf %d %d Td %s Tj ET', $bold ? '/F2' : '/F1', $size, (int) ($x - numWidth($s, $size)), $y, pdfStr($s));
 }
-// Desenha retangulo preenchido (cabeca de tabela / faixa)
 function Re($x, $y, $w, $h, $r, $g, $b) {
     return sprintf('q %g %g %g rg %d %d %d %d re f Q', $r, $g, $b, $x, $y, $w, $h);
 }
-// Linha horizontal
 function Line($x1, $y1, $x2, $y2, $gray = 0.55, $lw = 0.7) {
     return sprintf('q %g w %g RG %d %d m %d %d l S Q', $lw, $gray, $x1, $y1, $x2, $y2);
 }
@@ -108,13 +102,11 @@ $objs = [];
 function addObj($body) {
     global $objs;
     $objs[] = $body;
-    return count($objs); // numero do objeto (1-based)
+    return count($objs);
 }
 
-$ml = 50;      // margem esquerda
-$mr = 562;     // margem direita (612 - 50)
-$usable = $mr - $ml;
-
+$ml = 50;
+$mr = 562;
 $pages = [];
 $cur = '';
 $y = 740;
@@ -135,7 +127,7 @@ function w($s) {
     $cur .= $s . "\n";
 }
 
-// Cabeçalho
+// Cabecalho
 function drawHeader($numero, $y) {
     global $ml, $mr;
     w(T($ml, $y, 'UNIQUE FORMAS - CUSTOS 3D', 16, true));
@@ -144,7 +136,7 @@ function drawHeader($numero, $y) {
     return $y - 44;
 }
 
-// Bloco de informações
+// Bloco de informacoes
 function drawInfo($c, $y) {
     global $ml, $mr;
     $data = substr((string) $c['data_criacao'], 0, 16);
@@ -172,7 +164,7 @@ $colSubtotalX = 555;
 function drawTableHeader($y) {
     global $ml, $colEntregueX, $colVendidoX, $colRestanteX, $colPrecoX, $colSubtotalX;
     $hh = 16;
-    w(Re($ml, $y - $hh + 2, 512, $hh, 1, 0.55, 0)); // faixa laranja
+    w(Re($ml, $y - $hh + 2, 512, $hh, 1, 0.55, 0));
     w(T($ml, $y - 12, 'Produto', 9, true));
     w(Tr($colEntregueX, $y - 12, 'Entregue', 9, true));
     w(Tr($colVendidoX, $y - 12, 'Vendido', 9, true));
@@ -184,9 +176,8 @@ function drawTableHeader($y) {
 
 function drawItem($produto, $e, $v, $r, $pu, $st, $y) {
     global $ml, $colEntregueX, $colVendidoX, $colRestanteX, $colPrecoX, $colSubtotalX;
-    // Truncar nome do produto baseado na largura real disponível (até a coluna Entregue)
     $nome = '- ' . (string) $produto;
-    $larguraDisponivel = $colEntregueX - $ml - 5; // 5pt de folga
+    $larguraDisponivel = $colEntregueX - $ml - 5;
     $tamanhoFonte = 9;
     if (numWidth($nome, $tamanhoFonte) > $larguraDisponivel) {
         $maxLen = strlen($nome);
@@ -205,7 +196,7 @@ function drawItem($produto, $e, $v, $r, $pu, $st, $y) {
     w(T($ml, $y - 14, '   Preço unit.:  R$ ' . number_format((float) $pu, 2, ',', '.'), 8.5));
     w(Tr($colPrecoX, $y - 14, 'R$ ' . number_format((float) $pu, 2, ',', '.'), 8.5));
     w(Tr($colSubtotalX, $y - 14, 'R$ ' . number_format((float) $st, 2, ',', '.'), 8.5));
-    return $y - 30; // 2 linhas + espacamento
+    return $y - 30;
 }
 
 // Inicia pagina 1
@@ -244,7 +235,6 @@ $hostL = $_SERVER['HTTP_HOST'] ?? 'localhost';
 $baseL = rtrim(dirname($_SERVER['PHP_SELF'] ?? '/consignado_cliente.php'), '/');
 $pathL = $baseL ? '/' . $baseL : '';
 $link = $schemeL . '://' . $hostL . $pathL . '/consignado_cliente.php?token=' . $c['token'];
-// quebrar link longo se necessario
 $linkParts = str_split($link, 90);
 foreach ($linkParts as $part) {
     ns(10);
@@ -266,7 +256,7 @@ $objs = [];
 function addObj($body) {
     global $objs;
     $objs[] = $body;
-    return count($objs); // numero do objeto (1-based)
+    return count($objs);
 }
 $pagesRef = addObj('PLACEHOLDER_PAGES');
 $catRef = addObj('<< /Type /Catalog /Pages ' . $pagesRef . ' 0 R >>');
@@ -280,7 +270,6 @@ foreach ($pages as $pgContent) {
         . $font2Ref . ' 0 R >> >>');
     $pageRefs[] = $pRef;
 }
-// preenche Pages
 $kids = '';
 foreach ($pageRefs as $r) {
     $kids .= $r . ' 0 R ';
