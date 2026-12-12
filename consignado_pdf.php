@@ -234,11 +234,15 @@ function qrImage($token) {
     if ($ct === 3) {
         $mask = (1 << $bd) - 1;
         // Determinar se índice 0 da paleta é branco (fundo típico do QR code)
-        $idx0IsWhite = ($npal >= 1 && strlen($pal) >= 3 && ord($pal[0]) > 128 && ord($pal[1]) > 128 && ord($pal[2]) > 128);
-        // Contar pixels brancos vs pretos para decidir se precisa inverter
-        $whiteCount = 0;
-        $blackCount = 0;
-        $tempRgb = '';
+        $idx0White = ($npal >= 1 && strlen($pal) >= 3 && ord($pal[0]) > 128 && ord($pal[1]) > 128 && ord($pal[2]) > 128);
+        // Se índice 0 não é branco, inverter toda a paleta para garantir fundo branco
+        if (!$idx0White) {
+            for ($pi = 0; $pi < $npal; $pi++) {
+                $pal[$pi * 3]     = chr(255 - ord($pal[$pi * 3]));
+                $pal[$pi * 3 + 1] = chr(255 - ord($pal[$pi * 3 + 1]));
+                $pal[$pi * 3 + 2] = chr(255 - ord($pal[$pi * 3 + 2]));
+            }
+        }
         for ($row = 0; $row < $h; $row++) {
             $base = $row * $stride;
             for ($px = 0; $px < $w; $px++) {
@@ -247,32 +251,11 @@ function qrImage($token) {
                 $shift = 8 - $bd - ($bitIndex % 8);
                 $idx = (ord($decoded[$bytePos]) >> $shift) & $mask;
                 if ($idx < $npal) {
-                    $r = ord($pal[$idx * 3]);
-                    $g = ord($pal[$idx * 3 + 1]);
-                    $b = ord($pal[$idx * 3 + 2]);
-                    $lum = ($r + $g + $b) / 3;
-                    if ($lum > 128) $whiteCount++;
-                    else $blackCount++;
-                    $tempRgb .= chr($r) . chr($g) . chr($b);
+                    $rgb .= substr($pal, $idx * 3, 3);
                 } else {
-                    $blackCount++;
-                    $tempRgb .= "\x00\x00\x00";
+                    $rgb .= "\x00\x00\x00";
                 }
             }
-        }
-        // Se há mais pixels pretos que brancos, ou índice 0 não é branco, inverter cores
-        $invert = ($blackCount > $whiteCount) || (!$idx0IsWhite && $whiteCount > 0);
-        for ($i = 0; $i < strlen($tempRgb); $i += 3) {
-            if ($invert) {
-                $r = 255 - ord($tempRgb[$i]);
-                $g = 255 - ord($tempRgb[$i + 1]);
-                $b = 255 - ord($tempRgb[$i + 2]);
-            } else {
-                $r = ord($tempRgb[$i]);
-                $g = ord($tempRgb[$i + 1]);
-                $b = ord($tempRgb[$i + 2]);
-            }
-            $rgb .= chr($r) . chr($g) . chr($b);
         }
     } elseif ($ct === 6) {
         for ($p = 0; $p < strlen($decoded); $p += 4) {
