@@ -284,7 +284,17 @@ Arquivos não rastreados que **não devem ser commitados**:
   - **Causa raiz:** ambos os arquivos usavam `file_get_contents()` para baixar o QR da `api.qrserver.com`. Na Hostinger (hospedagem compartilhada), `allow_url_fopen` está frequentemente **desabilitado**, fazendo `file_get_contents()` falhar silenciosamente para URLs externas. Como `display_errors=0` e o operador `@` suprimem o erro, o PDF era gerado sem QR Code e sem aviso.
   - **Fix:** substituição de `file_get_contents()` por **cURL** (com fallback para `file_get_contents`) em `consignado_qr.php` e na função `qrImage()` de `consignado_pdf.php`. cURL funciona independentemente de `allow_url_fopen`.
   - **Publicado:** `push origin master` (commit `12fc328`) disparou o deploy automático na Hostinger.
-  - **Aguardando:** usuario testar o PDF na produção (gerar comprovante e confirmar QR Code aparecendo) e confirmar se o `consignado_qr.php` funciona na pagina publica.
+  - **Aguardando:** usuario testar o PDF na producao (gerar comprovante e confirmar QR Code aparecendo) e confirmar se o `consignado_qr.php` funciona na pagina publica.
+
+- **Correção estrutural do PDF para navegadores** (branch `fix/consignado-pdf-estrutura` → merge na `master` → `push origin master`):
+  - **Problema:** o navegador Chrome na producao retornava `ERR_INVALID_RESPONSE` ao acessar o PDF. O servidor retornava HTTP 200 com o conteudo, mas o navegador rejeitava por o PDF estar **estruturalmente invalido**.
+  - **Causa raiz:** faltavam quebras de linha obrigatórias na especificacao PDF:
+    - Entre `0 obj` e o corpo do objeto (ex: `1 0 obj<< ... >>` em vez de `1 0 obj\n<< ... >>`)
+    - Entre `>>` e `stream` nos objetos de fluxo (ex: `>>stream` em vez de `>>\nstream`)
+    - Antes de `endstream` e `endobj`
+  - **Fix:** adicao de quebras de linha (`\n`) em todos os locais obrigatórios da especificacao PDF nos objetos de conteúdo, imagem XObject e montagem final.
+  - **Publicado:** `push origin master` (commit `74caab8`) disparou o deploy automático na Hostinger.
+  - **Aguardando:** usuario testar o PDF na producao (gerar comprovante e confirmar QR Code aparecendo, textos alinhados, sem ERR_INVALID_RESPONSE).
 
 ## Pendências conhecidas restantes (ver `ROADMAP.md`)
 
