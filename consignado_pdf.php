@@ -109,6 +109,66 @@ function Line($x1, $y1, $x2, $y2, $gray = 0.55, $lw = 0.7) {
     return sprintf('q %g w %g RG %d %d m %d %d l S Q', $lw, $gray, $x1, $y1, $x2, $y2);
 }
 
+// ----- Helpers premium (Task 2): NAO alteram qrImage() nem a montagem de objetos -----
+function textWidth($s, $size, $bold = false) {
+    $w = numWidth($s, $size);
+    return $bold ? $w * 1.06 : $w;
+}
+function wrapText($s, $size, $maxW) {
+    $s = trim(preg_replace('/\s+/', ' ', (string)$s));
+    if ($s === '') return [''];
+    $words = explode(' ', $s); $lines = []; $cur = '';
+    foreach ($words as $word) {
+        // Token unico maior que a largura: fatiar por caracteres (nao vazar da coluna)
+        while (textWidth($word, $size) > $maxW && strlen($word) > 1) {
+            $cut = strlen($word);
+            while ($cut > 1 && textWidth(substr($word, 0, $cut), $size) > $maxW) $cut--;
+            $part = substr($word, 0, $cut);
+            if ($cur !== '') { $lines[] = $cur; $cur = ''; }
+            $lines[] = $part;
+            $word = substr($word, $cut);
+        }
+        if ($word === '') continue;
+        $trial = $cur === '' ? $word : $cur . ' ' . $word;
+        if ($cur !== '' && textWidth($trial, $size) > $maxW) { $lines[] = $cur; $cur = $word; }
+        else $cur = $trial;
+    }
+    if ($cur !== '' || !$lines) $lines[] = $cur;
+    return $lines;
+}
+function box($x, $y, $w, $h, $r, $g, $b) {
+    return sprintf('q %g %g %g rg %d %d %d %d re f Q', $r, $g, $b, $x, $y, $w, $h);
+}
+function hline($x1, $x2, $y, $gray = 0.85, $lw = 0.7) {
+    return Line($x1, $y, $x2, $y, $gray, $lw);
+}
+// Logo oficial embarcada no mesmo padrao do QR (GD truecolor + gzcompress).
+// Retorna '' se o arquivo ou o GD nao estiverem disponiveis (fallback: so texto).
+function logoImage() {
+    $path = __DIR__ . '/assets/logo-unique.png';
+    if (!function_exists('imagecreatefromstring') || !is_file($path)) return '';
+    $png = @file_get_contents($path); if ($png === false) return '';
+    $im = @imagecreatefromstring($png); if (!$im) return '';
+    $w = imagesx($im); $h = imagesy($im);
+    if ($w <= 0 || $h <= 0) { imagedestroy($im); return ''; }
+    $true = imagecreatetruecolor($w, $h);
+    imagealphablending($true, false); imagesavealpha($true, true);
+    $trans = imagecolorallocatealpha($true, 255, 255, 255, 127);
+    imagefilledrectangle($true, 0, 0, $w, $h, $trans);
+    imagecopy($true, $im, 0, 0, 0, 0, $w, $h);
+    imagedestroy($im); $im = $true;
+    $rgb = '';
+    for ($yy = 0; $yy < $h; $yy++) for ($xx = 0; $xx < $w; $xx++) {
+        $color = imagecolorat($im, $xx, $yy);
+        $a = ($color >> 24) & 0xFF;
+        if ($a > 100) { $rgb .= chr(255) . chr(255) . chr(255); continue; }
+        $rgb .= chr(($color >> 16) & 0xFF) . chr(($color >> 8) & 0xFF) . chr($color & 0xFF);
+    }
+    imagedestroy($im);
+    if ($rgb === '') return '';
+    return ['w' => $w, 'h' => $h, 'data' => gzcompress($rgb, 6)];
+}
+
 // ---------- QR code: NAO ALTERAR nada dessa funcao (já está funcionando) ----------
 // Usa cURL primeiro (funciona mesmo com allow_url_fopen off, comum em hospedagem compartilhada),
 // com fallback file_get_contents.
