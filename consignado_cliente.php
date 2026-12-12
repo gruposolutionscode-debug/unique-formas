@@ -205,6 +205,11 @@ if ($dbOk && $token !== '') {
     color:var(--ink);
     margin:0;
     word-break:break-word;
+    flex:1;
+    min-width:0;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
   }
   .prod-info{
     display:flex;
