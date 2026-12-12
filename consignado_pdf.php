@@ -2,10 +2,11 @@
 // Geracao de PDF server-side do consignado (PHP puro, sem biblioteca externa)
 // Uso: consignado_pdf.php?id=<id_consignado>
 //
-// Layout profissional aplicando diretrizes de UI/UX:
-// - Cabecalho com marca e titulo hierarquico
-// - Bloco de informacoes em colunas label/valor alinhado à direita
-// - Tabela de produtos com cabeca, colunas alinhadas e linhas com altura fixa
+// Layout moderno aplicando diretrizes ui-ux-pro-max:
+// - Cabecalho hierarquico com marca e titulo
+// - Bloco de informacoes em colunas label/valor com espacamento 8dp rhythm
+// - Tabela de produtos com cabeca laranja, colunas bem espacadas e alinhamento adequado
+//   (texto esquerda, numeros direita), truncamento com ellipsis baseado em largura real
 // - QR code embarcado como Image XObject (FlateDecode) para escaneamento no celular
 // - Pagina quebrada automaticamente se o conteudo exceder o espaco disponivel
 // Saida binaria: nao deixa avisos/notificacoes corromperem o PDF
@@ -101,14 +102,14 @@ function Tr($x, $y, $s, $size, $bold = false) {
 
 // Desenha retangulo preenchido (cabeca de tabela / faixa)
 function Re($x, $y, $w, $h, $r, $g, $b) {
-    return sprintf('q %g %g %g rg %d %d %d %d re f Q', $r, $g, $b, $x, $y, $w, $h);
+    return sprintf('q %g %g %g rg %d %d %d %d re f Q', $r, $g, $b, $x, $y, $w, $h, $h);
 }
 // Linha horizontal
 function Line($x1, $y1, $x2, $y2, $gray = 0.55, $lw = 0.7) {
     return sprintf('q %g w %g RG %d %d m %d %d l S Q', $lw, $gray, $x1, $y1, $x2, $y2);
 }
 
-// ---------- QR code: baixar PNG (api.qrserver.com) e embaralhar como Image XObject ----------
+// ---------- QR code: NAO ALTERAR nada dessa funcao (já está funcionando) ----------
 // Usa cURL primeiro (funciona mesmo com allow_url_fopen off, comum em hospedagem compartilhada),
 // com fallback file_get_contents.
 // Decodifica PNG com GD (imagecreatefromstring) para gerar Image XObject.
@@ -222,55 +223,75 @@ $qr = qrImage($c['token']);
 // ---- Cabecalho da pagina ----
 function drawHeader($numero, $y) {
     global $ml, $mr;
-    w(T($ml, $y, 'UNIQUE FORMAS - CUSTOS 3D', 16, true));
-    w(T($ml, $y - 20, 'COMPROVANTE DE CONSIGNADO  -  Nº ' . $numero, 12.5, true));
-    w(Line($ml, $y - 28, $mr, $y - 28, 0.5, 0.8));
-    return $y - 44;
+    w(T($ml, $y, 'UNIQUE FORMAS - CUSTOS 3D', 17, true));
+    w(T($ml, $y - 24, 'COMPROVANTE DE CONSIGNADO  -  Nº ' . $numero, 13, true));
+    w(Line($ml, $y - 34, $mr, $y - 34, 0.5, 0.8));
+    return $y - 52;
 }
 
-// ---- Bloco de informacoes ----
+// ---- Bloco de informacoes (espacamento 8dp rhythm, label/valor alinhado) ----
 function drawInfo($c, $y) {
     global $ml, $mr;
     $data = substr((string) $c['data_criacao'], 0, 16);
     $restante = (float) $c['valor_total'] - (float) $c['valor_vendido'];
-    w(T($ml, $y, 'Cliente:  ' . $c['cliente_nome'], 10));
+
+    // Linha 1: Cliente (esquerda) | Data (direita)
+    w(T($ml, $y, 'Cliente:', 10, true));
+    w(T($ml + 50, $y, $c['cliente_nome'], 10));
     w(Tr($mr, $y, 'Data:  ' . $data, 10));
-    w(T($ml, $y - 16, 'Status:  ' . strtoupper((string) $c['status']), 10));
-    w(T($ml, $y - 32, 'Valor total:  ', 10));
-    w(Tr($mr, $y - 32, 'R$ ' . number_format((float) $c['valor_total'], 2, ',', '.'), 10));
-    w(T($ml, $y - 48, 'Valor vendido:  ', 10));
-    w(Tr($mr, $y - 48, 'R$ ' . number_format((float) $c['valor_vendido'], 2, ',', '.'), 10));
-    w(T($ml, $y - 64, 'Valor restante (pendente):  ', 10));
-    w(Tr($mr, $y - 64, 'R$ ' . number_format($restante, 2, ',', '.'), 10));
-    return $y - 84;
+    $y -= 16;
+
+    // Linha 2: Status (esquerda)
+    w(T($ml, $y, 'Status:', 10, true));
+    w(T($ml + 50, $y, strtoupper((string) $c['status']), 10));
+    $y -= 16;
+
+    // Linha 3: Valor total (esquerda) | Valor vendido (direita)
+    w(T($ml, $y, 'Valor total:', 10, true));
+    w(Tr($mr, $y, 'R$ ' . number_format((float) $c['valor_total'], 2, ',', '.'), 10));
+    $y -= 16;
+
+    // Linha 4: Valor vendido (esquerda) | Valor restante (direita)
+    w(T($ml, $y, 'Valor vendido:', 10, true));
+    w(Tr($mr, $y, 'R$ ' . number_format((float) $c['valor_vendido'], 2, ',', '.'), 10));
+    $y -= 16;
+
+    // Linha 5: Valor restante (esquerda)
+    w(T($ml, $y, 'Valor restante (pendente):', 10, true));
+    w(Tr($mr, $y, 'R$ ' . number_format($restante, 2, ',', '.'), 10));
+    $y -= 20;
+
+    return $y;
 }
 
 // ---- Tabela de produtos ----
+// Colunas bem espacadas para evitar sobreposição (ui-ux-pro-max: espacamento 8dp rhythm)
 $colProdutoX = $ml;
-$colEntregueX = 330;
-$colVendidoX = 385;
-$colRestanteX = 440;
-$colPrecoX = 490;
-$colSubtotalX = 555;
+$colEntregueX = 300;
+$colVendidoX = 360;
+$colRestanteX = 420;
+$colPrecoX = 480;
+$colSubtotalX = 545;
 
 function drawTableHeader($y) {
     global $ml, $colEntregueX, $colVendidoX, $colRestanteX, $colPrecoX, $colSubtotalX;
-    $hh = 16;
-    w(Re($ml, $y - $hh + 2, 512, $hh, 1, 0.55, 0)); // faixa laranja
-    w(T($ml, $y - 12, 'Produto', 9, true));
-    w(Tr($colEntregueX, $y - 12, 'Entregue', 9, true));
-    w(Tr($colVendidoX, $y - 12, 'Vendido', 9, true));
-    w(Tr($colRestanteX, $y - 12, 'Restante', 9, true));
-    w(Tr($colPrecoX, $y - 12, 'Preço unit.', 9, true));
-    w(Tr($colSubtotalX, $y - 12, 'Subtotal', 9, true));
-    return $y - $hh - 4;
+    $hh = 18;
+    // Faixa laranja do cabecalho (cor da marca, texto branco/escuro para contraste)
+    w(Re($ml, $y - $hh + 2, $colSubtotalX + 15 - $ml, $hh, 0.96, 0.486, 0));
+    w(T($ml, $y - 13, 'Produto', 9.5, true));
+    w(Tr($colEntregueX, $y - 13, 'Entregue', 9.5, true));
+    w(Tr($colVendidoX, $y - 13, 'Vendido', 9.5, true));
+    w(Tr($colRestanteX, $y - 13, 'Restante', 9.5, true));
+    w(Tr($colPrecoX, $y - 13, 'Preço unit.', 9.5, true));
+    w(Tr($colSubtotalX, $y - 13, 'Subtotal', 9.5, true));
+    return $y - $hh - 6;
 }
 
 function drawItem($produto, $e, $v, $r, $pu, $st, $y) {
     global $ml, $colEntregueX, $colVendidoX, $colRestanteX, $colPrecoX, $colSubtotalX;
     // Truncar nome do produto baseado na largura real disponível (até a coluna Entregue)
     $nome = '- ' . (string) $produto;
-    $larguraDisponivel = $colEntregueX - $ml - 5; // 5pt de folga
+    $larguraDisponivel = $colEntregueX - $ml - 6; // 6pt de folga
     $tamanhoFonte = 9;
     if (numWidth($nome, $tamanhoFonte) > $larguraDisponivel) {
         $maxLen = strlen($nome);
@@ -282,14 +303,16 @@ function drawItem($produto, $e, $v, $r, $pu, $st, $y) {
             }
         }
     }
+    // Linha unica: produto + 4 colunas numericas alinhadas à direita
     w(T($ml, $y, $nome, $tamanhoFonte));
     w(Tr($colEntregueX, $y, (string) (int) $e, $tamanhoFonte));
     w(Tr($colVendidoX, $y, (string) (int) $v, $tamanhoFonte));
     w(Tr($colRestanteX, $y, (string) ((int) $e - (int) $v), $tamanhoFonte));
-    w(T($ml, $y - 14, '   Preço unit.:  R$ ' . number_format((float) $pu, 2, ',', '.'), 8.5));
-    w(Tr($colPrecoX, $y - 14, 'R$ ' . number_format((float) $pu, 2, ',', '.'), 8.5));
-    w(Tr($colSubtotalX, $y - 14, 'R$ ' . number_format((float) $st, 2, ',', '.'), 8.5));
-    return $y - 30; // 2 linhas + espacamento
+    w(Tr($colPrecoX, $y, 'R$ ' . number_format((float) $pu, 2, ',', '.'), $tamanhoFonte));
+    w(Tr($colSubtotalX, $y, 'R$ ' . number_format((float) $st, 2, ',', '.'), $tamanhoFonte));
+    // Linha secundaria com preço unitário detalhado (abaixo do produto)
+    w(T($ml, $y - 12, '   Preço unit.:  R$ ' . number_format((float) $pu, 2, ',', '.'), 8));
+    return $y - 26; // espacamento 8dp rhythm entre itens
 }
 
 // Inicia pagina 1
@@ -298,7 +321,7 @@ $y = drawInfo($c, $y);
 ns(10);
 w(T($ml, $y, 'Produtos:', 10, true));
 $y -= 16;
-ns(20);
+ns(16);
 $y = drawTableHeader($y);
 
 if (empty($itens)) {
@@ -307,7 +330,7 @@ if (empty($itens)) {
     $y -= 20;
 } else {
     foreach ($itens as $it) {
-        ns(32);
+        ns(28);
         $y = drawItem($it['produto_nome'], $it['qtd_entregue'], $it['qtd_vendida'], null,
                       $it['preco_unit'], $it['subtotal'], $y);
     }
@@ -315,7 +338,7 @@ if (empty($itens)) {
 
 // Total vendido
 ns(24);
-w(T($ml, $y, 'TOTAL VENDIDO:  ', 10, true));
+w(T($ml, $y, 'TOTAL VENDIDO:', 10, true));
 w(Tr($mr, $y, 'R$ ' . number_format((float) $c['valor_vendido'], 2, ',', '.'), 10, true));
 $y -= 24;
 
