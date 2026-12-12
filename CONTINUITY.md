@@ -304,11 +304,17 @@ Arquivos não rastreados que **não devem ser commitados**:
     - Truncar nome do produto baseado na largura real disponível (até a coluna Entregue), não apenas por quantidade de caracteres
   - **Publicado:** `push origin master` (commit `766bdc4`) disparou o deploy automático na Hostinger.
 
+- **Botão PDF do sistema usa o servidor (não o frontend)** (branch `fix/consignado-pdf-usar-servidor` → merge na `master` → `push origin master`):
+  - **Problema:** o botão "PDF" do sistema chamava `pdfConsignado()` do frontend que gera um PDF incompleto (~2KB, sem QR code, sem QR code funcional). Isso explica os downloads de 2KB que o usuario viu.
+  - **Causa raiz:** o gerador do frontend não tinha o QR code nem o layout completo.
+  - **Fix:** mudou o handler do botão PDF (linha 1786 do app.js) de chamar `pdfConsignado(cc)` para abrir `window.open('consignado_pdf.php?id=...','_blank')`, que gera o PDF completo no servidor (~18KB, com QR code, estrutura válida, layout profissional).
+  - **Publicado:** `push origin master` (commit `47dbfd1`) disparou o deploy automático na Hostinger.
+
 ## Sobre o problema de cache
 
-O PDF do consignado e gerado **no frontend** (funcao `pdfConsignado` em `app.js`), não no servidor. Cada vez que o usuario clica no botao "PDF", um novo PDF e gerado dinamicamente via JavaScript e feito download. Nao ha cache de servidor envolvido.
+O PDF do consignado e gerado **no servidor** (`consignado_pdf.php`), não mais no frontend. Cada vez que o usuario clica no botao "PDF", abre o servidor que gera um PDF novo e completo. Nao ha cache de servidor envolvido.
 
-Se o usuario ainda ve a versao antiga, provavelmente esta abrindo um PDF que baixou ANTES das correcoes. O arquivo baixado nao se atualiza sozinho. O usuario precisa gerar um **PDF novo** clicando no botao "PDF" no sistema.
+Se o usuario ainda ve um PDF de 2KB, provavelmente esta abrindo um PDF que baixou ANTES dessa correcao. O arquivo baixado nao se atualiza sozinho. O usuario precisa gerar um **PDF novo** clicando no botao "PDF" no sistema agora que o deploy ja foi feito.
 
 **Nao ha o que fazer do lado do servidor para resolver cache de navegador** - o PDF e gerado dinamicamente toda vez.
 
