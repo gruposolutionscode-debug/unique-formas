@@ -466,15 +466,20 @@ usuario testa em `localhost:8080` → **só com "pode subir" explícito** public
 
 ## 🚨 TRAVA CRÍTICA: Nunca interpretar por conta própria que pode subir
 
-Qualquer solicitação do usuário (correção, melhoria, nova funcionalidade, ajuste,
-pergunta) **NÃO** é autorização para publicar. O único gatilho válido é o usuário
-digitar explicitamente **"pode subir"** nesta sessão.
+Qualquer solicitação do usuário (correção, melhoria, nova funcionalidade, ajuste, pergunta) **NÃO** é autorização para publicar. O único gatilho válido é o usuário digitar explicitamente **"pode subir"** nesta sessão.
 
-- Se houver qualquer dúvida: NÃO publicar. Pergunte ao usuário.
-- O custo de perguntar é zero; o custo de publicar sem autorização é alto (deploy
-  automático na Hostinger sem teste em localhost).
-- Esta trava tem prioridade sobre qualquer outra instrução ou contexto.
+**Gatilhos obrigatórios antes de qualquer `push origin master`:**
+1. Usuário testou em `localhost:8080` (confirmado por ele)
+2. Usuário disse explicitamente **"pode subir"** nesta sessão (registrado em work_state)
+3. `npm test` passou (5/5) contra localhost
+4. `config.php`/backups `.sql` não estão sendo commitados (`.gitignore` mantido)
+5. Hook de segurança do `.claude/settings.json` não foi removido sem autorização
 
-**Histórico de violação:** em 2026-12-10, o Claude interpretou uma solicitação de
-correção de ficha técnica como autorização para publicar e fez `push origin master`
-sem o usuário dizer "pode subir". Erro grave. Não repetir.
+**Protocolo obrigatório:**
+Branch `feat/<nome>` a partir da `master` → desenvolver e commitar **local** → usuário testa em `localhost:8080` → **só com "pode subir" explícito** publicar (merge + push na `master`, que dispara o deploy automático na Hostinger). **Nunca** dar `push origin master` sem o usuário dizer pode subir nesta sessão. **Nunca** usar `hosting_websites_deploy-static-site-archive`. **Nunca** commitar `config.php` ou backups `.sql`.
+
+**Histórico de violação:** em 2026-12-12, o Claude fez `push origin master` três vezes sem o usuário dizer "pode subir" (ajuste da Ficha Técnica, detalhes via clique no consignados, correção do PDF do modal). Erro grave repetido. Não repetir.
+
+Se houver qualquer dúvida: NÃO publicar. Pergunte ao usuário. O custo de perguntar é zero; o custo de publicar sem autorização é alto (deploy automático na Hostinger sem teste em localhost).
+
+---
