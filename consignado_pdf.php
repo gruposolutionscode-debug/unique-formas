@@ -444,12 +444,14 @@ w(Tr($mr - 10, $y - 12, 'R$ ' . number_format((float) $c['valor_vendido'], 2, ',
 $y -= 32;
 
 // QR code premium (mecanismo intacto; quiet zone branca ATRAS, nunca sobre os modulos)
-ns(160);
+// Quem quebra e o ns() ANTES do bloco inteiro: titulo+texto+caixa do QR nascem juntos
+// na mesma pagina (o QR nunca e cortado entre paginas).
+$quad = 132; $pad = 12; $qbox = $quad + 2 * $pad;
+ns($qbox + 60); // titulo(14) + texto(12) + caixa(+respiro) — QR inteiro ou pagina nova
 w(Tc($ml, $y, 'ACOMPANHE SEU CONSIGNADO', 11, 0.11, 0.10, 0.09, true));
 $y -= 14;
 w(Tc($ml, $y, 'Escaneie o QR Code para consultar seus produtos e informações do consignado.', 9, 0.35, 0.33, 0.32));
 $y -= 12;
-$quad = 132; $pad = 12; $qbox = $quad + 2 * $pad;
 w(box($ml, $y - $qbox, $qbox, $qbox, 1, 1, 1));
 w(hline($ml, $ml + $qbox, $y - $qbox, 0.85, 0.7));
 w(hline($ml, $ml + $qbox, $y, 0.85, 0.7));
