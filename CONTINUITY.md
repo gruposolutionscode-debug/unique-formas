@@ -5,6 +5,23 @@
 
 ## Última atividade
 
+**Sessão atual (2026-12-12): Botao Gerar PDF do modal de consignados corrigido (commit `cd6dfde` na `master` via "pode subir" explícito do usuário).**
+
+- O botao "Gerar PDF" do modal de detalhes do consignado chamava `pdfConsignado(c)` (PDF do frontend via JS, sem QR Code, layout simples)
+- Agora chama `window.open('consignado_pdf.php?id='+c.id,'_blank')` — o mesmo do botao PDF da coluna Acoes
+- Ambos geram o PDF completo no servidor (`consignado_pdf.php`), com QR Code, layout profissional, tabela de itens, valores e link do cliente
+- Publicado: `git push origin master` (commit `cd6dfde`) disparou o deploy automático na Hostinger via hPanel.
+- `node --check app.js` limpo.
+
+**Sessão atual (2026-12-12): Detalhes do consignado via clique na coluna Nº e Cliente PUBLICADO (commit `e4366ae` na `master` via "pode subir" explícito do usuário).**
+
+- Removido o botao "Detalhes" da coluna Acoes da tabela de consignados
+- Adicionado `data-cdet` + `cursor:pointer` na coluna "Nº e Cliente" da tabela
+- Clicar na coluna Nº e Cliente (numero do consignado ou nome do cliente) abre o modal de detalhes do consignado
+- Handler de clique usa `closest('[data-cdet]')` para capturar o clique na celula ou em seus filhos
+- Publicado: `git push origin master` (commit `e4366ae`) disparou o deploy automático na Hostinger via hPanel.
+- `node --check app.js` limpo.
+
 **2026-12-10 (sessão longa — fechamento do dia).** Vários deploys na `master`,
 todos após "pode subir" explícito do usuário, hooks restaurados ao final:
 1. **Consignados fixos** (bugs críticos): `fetchColumn()['saldo']`, `esc()` inexistente,
