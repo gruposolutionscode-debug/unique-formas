@@ -5,6 +5,14 @@
 
 ## Última atividade
 
+**Sessão atual (2026-12-12): Modal de detalhes do consignado abre ao clicar em qualquer coluna menos Acoes (commit `f5d2154` na `master` via "pode subir" explícito do usuário).**
+
+- data-cdet + cursor:pointer replicado para todas as celulas da linha (Status, Data de Criacao, Qtd Itens, Valor Inicial, Valor Vendido, Valor Pendente)
+- Coluna Acoes mantida sem data-cdet: botoes PDF/QR/Devolver/Adicionar continuam funcionando normalmente
+- Clicar em qualquer coluna da linha abre o modal de detalhes do consignado
+- Publicado: git push origin master (commit f5d2154) disparou deploy automático na Hostinger via hPanel.
+- node --check app.js limpo.
+
 **Sessão atual (2026-12-12): Botao Gerar PDF do modal de consignados corrigido (commit `cd6dfde` na `master` via "pode subir" explícito do usuário).**
 
 - O botao "Gerar PDF" do modal de detalhes do consignado chamava `pdfConsignado(c)` (PDF do frontend via JS, sem QR Code, layout simples)
