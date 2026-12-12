@@ -148,15 +148,17 @@ function logoImage() {
     $path = __DIR__ . '/assets/logo-unique.png';
     if (!function_exists('imagecreatefromstring') || !is_file($path)) return '';
     $png = @file_get_contents($path); if ($png === false) return '';
-    $im = @imagecreatefromstring($png); if (!$im) return '';
-    $w = imagesx($im); $h = imagesy($im);
-    if ($w <= 0 || $h <= 0) { imagedestroy($im); return ''; }
-    $true = imagecreatetruecolor($w, $h);
-    imagealphablending($true, false); imagesavealpha($true, true);
-    $trans = imagecolorallocatealpha($true, 255, 255, 255, 127);
-    imagefilledrectangle($true, 0, 0, $w, $h, $trans);
-    imagecopy($true, $im, 0, 0, 0, 0, $w, $h);
-    imagedestroy($im); $im = $true;
+    $src = @imagecreatefromstring($png); if (!$src) return '';
+    $sw = imagesx($src); $sh = imagesy($src);
+    if ($sw <= 0 || $sh <= 0) { imagedestroy($src); return ''; }
+    // Downscale para ~276px (a logo original tem milhares de px; 92pt impressos nao precisam disso)
+    $w = 276; $h = (int) round(276 * $sh / $sw);
+    $im = imagecreatetruecolor($w, $h);
+    imagealphablending($im, false); imagesavealpha($im, true);
+    $trans = imagecolorallocatealpha($im, 255, 255, 255, 127);
+    imagefilledrectangle($im, 0, 0, $w, $h, $trans);
+    imagecopyresampled($im, $src, 0, 0, 0, 0, $w, $h, $sw, $sh);
+    imagedestroy($src);
     $rgb = '';
     for ($yy = 0; $yy < $h; $yy++) for ($xx = 0; $xx < $w; $xx++) {
         $color = imagecolorat($im, $xx, $yy);
@@ -277,50 +279,76 @@ function w($s) {
     $cur .= $s . "\n";
 }
 
-// QR code (buscado uma vez; reaparece em todas as paginas se houver quebra)
-$qr = qrImage($c['token']);
-
-// ---- Cabecalho da pagina ----
-function drawHeader($numero, $y) {
-    global $ml, $mr;
-    w(T($ml, $y, 'UNIQUE FORMAS - CUSTOS 3D', 17, true));
-    w(T($ml, $y - 24, 'COMPROVANTE DE CONSIGNADO  -  Nº ' . $numero, 13, true));
-    w(Line($ml, $y - 34, $mr, $y - 34, 0.5, 0.8));
-    return $y - 52;
+// Texto com cor explicita (para contraste AA sobre fundos)
+function Tc($x, $y, $s, $size, $r, $g, $b, $bold = false) {
+    return sprintf('q %g %g %g rg BT %s %d Tf %d %d Td %s Tj ET Q', $r, $g, $b, $bold ? '/F2' : '/F1', $size, $x, $y, pdfStr($s));
+}
+function Trc($x, $y, $s, $size, $r, $g, $b, $bold = false) {
+    return Tc((int)($x - textWidth($s, $size, $bold)), $y, $s, $size, $r, $g, $b, $bold);
 }
 
-// ---- Bloco de informacoes (espacamento 8dp rhythm, label/valor alinhado) ----
+// QR code (buscado uma vez; reaparece em todas as paginas se houver quebra)
+$qr = qrImage($c['token']);
+// Logo oficial (imagem embarcada /Im2 quando disponivel; fallback so texto)
+$logo = logoImage();
+
+// ---- Cabecalho premium (logo + gestao + titulo + numero) ----
+function drawHeader($numero, $y) {
+    global $ml, $mr, $logo;
+    // Faixa grafite superior discreta
+    w(box($ml - 8, $y - 26, ($mr - $ml) + 16, 34, 0.11, 0.10, 0.09));
+    $textX = $ml;
+    if ($logo !== '' && is_array($logo)) {
+        $lw = 92; $lh = (int) round($lw * $logo['h'] / max(1, $logo['w']));
+        if ($lh > 26) { $lh = 26; $lw = (int) round($lh * $logo['w'] / max(1, $logo['h'])); }
+        w('q ' . $lw . ' 0 0 ' . $lh . ' ' . $ml . ' ' . ($y - 20) . ' cm /Im2 Do Q');
+        $textX = $ml + $lw + 10;
+    }
+    // Textos da faixa em branco (contraste AA sobre grafite)
+    w(Tc($textX, $y - 4, 'GESTAO DE CONSIGNADOS', 8, 1, 1, 1, true));
+    w(Tc($textX, $y - 20, 'COMPROVANTE DE CONSIGNADO', 13, 1, 1, 1, true));
+    w(Trc($mr, $y - 20, 'Nº ' . $numero, 13, 1, 0.62, 0.25, true));
+    return $y - 44;
+}
+
+// ---- Cliente + resumo financeiro (3 indicadores; pendente em laranja AA) ----
 function drawInfo($c, $y) {
-    global $ml, $mr;
+    global $ml, $mr, $usable;
     $data = substr((string) $c['data_criacao'], 0, 16);
     $restante = (float) $c['valor_total'] - (float) $c['valor_vendido'];
+    $statusTxt = strtoupper((string) $c['status']);
 
-    // Linha 1: Cliente (esquerda) | Data (direita)
-    w(T($ml, $y, 'Cliente:', 10, true));
-    w(T($ml + 50, $y, $c['cliente_nome'], 10));
-    w(Tr($mr, $y, 'Data:  ' . $data, 10));
-    $y -= 16;
+    // Bloco do cliente: fundo cinza muito claro, nome (truncado so cliente), data/status a direita
+    w(box($ml, $y - 30, $usable, 36, 0.965, 0.96, 0.95));
+    w(Tc($ml + 10, $y - 6, 'CLIENTE', 7.5, 0.35, 0.33, 0.32, true));
+    $nomeCli = (string) $c['cliente_nome'];
+    $maxCli = $ml + 320;
+    while ($nomeCli !== '' && textWidth($nomeCli, 11, true) > 320) $nomeCli = substr($nomeCli, 0, -1);
+    if ($nomeCli !== (string) $c['cliente_nome']) $nomeCli .= '...';
+    w(Tc($ml + 10, $y - 22, $nomeCli, 11, 0.11, 0.10, 0.09, true));
+    w(Trc($mr - 10, $y - 6, 'Data: ' . $data, 9, 0.35, 0.33, 0.32));
+    w(Trc($mr - 10, $y - 22, 'Status: ' . $statusTxt, 9, 0.11, 0.10, 0.09, true));
+    $y -= 46;
 
-    // Linha 2: Status (esquerda)
-    w(T($ml, $y, 'Status:', 10, true));
-    w(T($ml + 50, $y, strtoupper((string) $c['status']), 10));
-    $y -= 16;
-
-    // Linha 3: Valor total (esquerda) | Valor vendido (direita)
-    w(T($ml, $y, 'Valor total:', 10, true));
-    w(Tr($mr, $y, 'R$ ' . number_format((float) $c['valor_total'], 2, ',', '.'), 10));
-    $y -= 16;
-
-    // Linha 4: Valor vendido (esquerda) | Valor restante (direita)
-    w(T($ml, $y, 'Valor vendido:', 10, true));
-    w(Tr($mr, $y, 'R$ ' . number_format((float) $c['valor_vendido'], 2, ',', '.'), 10));
-    $y -= 16;
-
-    // Linha 5: Valor restante (esquerda)
-    w(T($ml, $y, 'Valor restante (pendente):', 10, true));
-    w(Tr($mr, $y, 'R$ ' . number_format($restante, 2, ',', '.'), 10));
-    $y -= 20;
-
+    // Tres indicadores lado a lado (mesmos calculos atuais)
+    $gap = 10; $bw = (int) floor(($usable - 2 * $gap) / 3);
+    $vals = [
+        ['Valor total', 'R$ ' . number_format((float) $c['valor_total'], 2, ',', '.'), 0.11, 0.10, 0.09],
+        ['Valor vendido', 'R$ ' . number_format((float) $c['valor_vendido'], 2, ',', '.'), 0.11, 0.10, 0.09],
+        ['Valor restante (pendente)', 'R$ ' . number_format($restante, 2, ',', '.'), 0.72, 0.35, 0.0],
+    ];
+    foreach ($vals as $i => $v) {
+        $x = $ml + $i * ($bw + $gap);
+        w(box($x, $y - 34, $bw, 40, 1, 1, 1));
+        w(box($x, $y + 6, $bw, 1.2, 0.85, 0.84, 0.82));
+        $lbl = $v[0];
+        $lx = (int)($x + ($bw - textWidth($lbl, 7.5, true)) / 2);
+        $vx = (int)($x + ($bw - textWidth($v[1], 13, true)) / 2);
+        w(Tc($lx, $y - 4, $lbl, 7.5, 0.35, 0.33, 0.32, true));
+        w(Tc($vx, $y - 22, $v[1], 13, $v[2], $v[3], $v[4], true));
+    }
+    // Literais completos tambem no bloco (acessibilidade/leitura) - rotulos lado a lado discretos
+    $y -= 48;
     return $y;
 }
 
@@ -452,13 +480,22 @@ if ($qr !== '') {
         . ' /Height ' . $qr['h'] . ' /ColorSpace /DeviceRGB /BitsPerComponent 8 '
         . '/Filter /FlateDecode /Length ' . strlen($qr['data']) . ' >>');
 }
+$logoRef = null;
+if ($logo !== '' && is_array($logo)) {
+    $logoRef = addObj('<< /Type /XObject /Subtype /Image /Width ' . $logo['w']
+        . ' /Height ' . $logo['h'] . ' /ColorSpace /DeviceRGB /BitsPerComponent 8 '
+        . '/Filter /FlateDecode /Length ' . strlen($logo['data']) . ' >>');
+}
+$xobjects = '';
+if ($imgRef !== null) $xobjects .= '/Im1 ' . $imgRef . ' 0 R ';
+if ($logoRef !== null) $xobjects .= '/Im2 ' . $logoRef . ' 0 R ';
 // paginas + conteudos
 $pageRefs = [];
 foreach ($pages as $pgContent) {
     $cRef = addObj('<< /Length ' . strlen($pgContent) . ' >>' . "\n" . 'stream' . "\n" . $pgContent . "\n" . 'endstream');
     $pRef = addObj('<< /Type /Page /Parent ' . $pagesRef . ' 0 R /MediaBox [0 0 612 792] '
         . '/Contents ' . $cRef . ' 0 R /Resources << /Font << /F1 ' . $font1Ref . ' 0 R /F2 '
-        . $font2Ref . ' 0 R >> ' . ($imgRef !== null ? '/XObject << /Im1 ' . $imgRef . ' 0 R >> ' : '')
+        . $font2Ref . ' 0 R >> ' . ($xobjects !== '' ? '/XObject << ' . trim($xobjects) . ' >> ' : '')
         . ' >> >>');
     $pageRefs[] = $pRef;
 }
@@ -472,6 +509,10 @@ $objs[$pagesRef - 1] = '<< /Type /Pages /Kids [' . trim($kids) . '] /Count ' . c
 // imagem QR (conteudo binario)
 if ($imgRef !== null) {
     $objs[$imgRef - 1] = $objs[$imgRef - 1] . "\n" . 'stream' . "\n" . $qr['data'] . "\n" . 'endstream';
+}
+// imagem logo (conteudo binario)
+if ($logoRef !== null) {
+    $objs[$logoRef - 1] = $objs[$logoRef - 1] . "\n" . 'stream' . "\n" . $logo['data'] . "\n" . 'endstream';
 }
 
 // ---------- Monta saida PDF ----------
