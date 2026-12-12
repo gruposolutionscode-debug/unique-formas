@@ -957,12 +957,12 @@ function openFilModal(){
       <label style="font-size:12px;color:var(--muted);margin:0">Buscar</label>
       <input id="filq" type="search" placeholder="nome ou cor" value="${esc(FIL.q)}" style="width:170px;font-size:12px;padding:4px 6px;border:1px solid var(--border);border-radius:4px">
     </div>
-    <div style="border:1px solid var(--border);border-radius:4px">
+    <div class="tbl-wrap">
       <table style="width:100%;border-collapse:collapse;font-size:12px">
         <thead><tr style="border-bottom:2px solid #f57c00;background:var(--calc-bg)">
           <th style="text-align:left;padding:7px 10px;font-size:12px">Nome</th>
-          <th class="c" style="padding:7px 10px;font-size:12px;width:110px">Preço kg (R$)</th>
-          <th class="c" style="padding:7px 10px;font-size:12px;width:40px">Cor</th>
+          <th class="c" style="padding:7px 10px;font-size:12px;width:90px">Preço kg (R$)</th>
+          <th class="c" style="padding:7px 10px;font-size:12px;width:36px">Cor</th>
           <th style="text-align:left;padding:7px 10px;font-size:12px">Nome da cor</th>
           <th class="c" style="padding:7px 10px;font-size:12px"></th>
         </tr></thead>
