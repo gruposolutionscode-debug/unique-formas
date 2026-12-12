@@ -313,7 +313,7 @@ function drawHeader($numero, $y) {
     // Textos da faixa em branco (contraste AA sobre grafite)
     w(Tc($textX, $y - 4, 'GESTAO DE CONSIGNADOS', 8, 1, 1, 1, true));
     w(Tc($textX, $y - 20, 'COMPROVANTE DE CONSIGNADO', 13, 1, 1, 1, true));
-    w(Trc($mr, $y - 20, 'Nº ' . $numero, 13, 1, 0.62, 0.25, true));
+    w(Trc($mr - 10, $y - 20, 'No. ' . $numero, 13, 1, 0.62, 0.25, true));
     return $y - 44;
 }
 
