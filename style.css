@@ -1666,6 +1666,26 @@ table.rt tr:focus-within td select {
     max-width: 100%;
   }
 
+  /* Filamentos - tabela e inputs mais compactos no mobile */
+  .mbox input[data-p*="fil.*.n"],
+  .mbox input[data-p*="fil.*.cn"] {
+    width: 95% !important;
+    max-width: 100%;
+    font-size: 11px;
+    padding: 3px 4px;
+  }
+  .mbox input[data-p*="fil.*.p"] {
+    width: 70px !important;
+    max-width: 100%;
+    font-size: 11px;
+    padding: 3px 4px;
+  }
+  .mbox input[type="color"][data-p*="fil"] {
+    width: 28px !important;
+    height: 24px !important;
+    padding: 0;
+  }
+
   /* Consignados - botões de ação em linha com wrap no mobile */
   .cons-acoes {
     display: flex;
