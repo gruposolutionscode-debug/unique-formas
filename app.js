@@ -353,10 +353,9 @@ function openFT(i){
     const hide=()=>{big.style.transform='scale(0.92)';big.style.opacity='0';setTimeout(()=>{zoom.style.display='none';document.removeEventListener('keydown',onEsc);},400);};
     const onEsc=(e)=>{if(e.key==='Escape'&&zoom.style.display==='flex')hide();};
     wrap.addEventListener('mouseenter',show);
-    zoom.addEventListener('mouseenter',show);
-    wrap.addEventListener('mouseleave',hide);
-    zoom.addEventListener('mouseleave',hide);
+    // fecha com x, com clique fora da imagem (backdrop) ou com Esc
     if(closeBtn)closeBtn.onclick=hide;
+    zoom.addEventListener('mousedown',(e)=>{if(e.target===zoom)hide();});
     document.addEventListener('keydown',onEsc);
   }
 }
