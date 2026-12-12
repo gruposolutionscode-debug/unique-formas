@@ -5,6 +5,14 @@
 
 ## Última atividade
 
+**Sessão atual (2026-12-12): Coluna Produto do estoque com truncamento e tooltip PUBLICADO (merge `678cffe` na `master` via "pode subir" explícito do usuário).**
+
+- Aplica classe .pn (width 180px, text-overflow ellipsis) na coluna Produto do estoque (ambos os modos: "Por lote" e "Por produto somado")
+- Adiciona title com o nome completo para mostrar tooltip ao passar o mouse
+- Espelha o comportamento da coluna Produto da tela de Produtos
+- Publicado: git push origin master (merge 678cffe) disparou deploy automático na Hostinger via hPanel.
+- node --check app.js limpo.
+
 **Sessão atual (2026-12-12): Modal de detalhes do consignado abre ao clicar em qualquer coluna menos Acoes (commit `f5d2154` na `master` via "pode subir" explícito do usuário).**
 
 - data-cdet + cursor:pointer replicado para todas as celulas da linha (Status, Data de Criacao, Qtd Itens, Valor Inicial, Valor Vendido, Valor Pendente)
