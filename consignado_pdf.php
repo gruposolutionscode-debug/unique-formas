@@ -499,8 +499,8 @@ foreach ($pages as $pi => $pg) {
 // ---------- Objetos PDF ----------
 $pagesRef = addObj('PLACEHOLDER_PAGES');
 $catRef = addObj('<< /Type /Catalog /Pages ' . $pagesRef . ' 0 R >>');
-$font1Ref = addObj('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
-$font2Ref = addObj('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>');
+$font1Ref = addObj('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+$font2Ref = addObj('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
 $imgRef = null;
 if ($qr !== '') {
     $imgRef = addObj('<< /Type /XObject /Subtype /Image /Width ' . $qr['w']
