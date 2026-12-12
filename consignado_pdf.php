@@ -361,7 +361,7 @@ if ($qr !== '') {
 // paginas + conteudos
 $pageRefs = [];
 foreach ($pages as $pgContent) {
-    $cRef = addObj('<< /Length ' . strlen($pgContent) . ' >>stream' . $pgContent . 'endstream');
+    $cRef = addObj('<< /Length ' . strlen($pgContent) . ' >>' . "\n" . 'stream' . "\n" . $pgContent . "\n" . 'endstream');
     $pRef = addObj('<< /Type /Page /Parent ' . $pagesRef . ' 0 R /MediaBox [0 0 612 792] '
         . '/Contents ' . $cRef . ' 0 R /Resources << /Font << /F1 ' . $font1Ref . ' 0 R /F2 '
         . $font2Ref . ' 0 R >> ' . ($imgRef !== null ? '/XObject << /Im1 ' . $imgRef . ' 0 R >> ' : '')
@@ -383,7 +383,8 @@ if ($imgRef !== null) {
 // ---------- Monta saida PDF ----------
 $xref = ['0 0 obj'];
 $parts = ['%PDF-1.4'];
-$offset = 0;
+// O cabecalho %PDF-1.4\n ocupa 10 bytes, entao o primeiro objeto inicia no offset 10.
+$offset = strlen('%PDF-1.4' . "\n");
 foreach ($objs as $idx => $body) {
     $onum = $idx + 1;
     $xref[] = $offset . ' 0';
