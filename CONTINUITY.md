@@ -294,7 +294,23 @@ Arquivos não rastreados que **não devem ser commitados**:
     - Antes de `endstream` e `endobj`
   - **Fix:** adicao de quebras de linha (`\n`) em todos os locais obrigatórios da especificacao PDF nos objetos de conteúdo, imagem XObject e montagem final.
   - **Publicado:** `push origin master` (commit `74caab8`) disparou o deploy automático na Hostinger.
-  - **Aguardando:** usuario testar o PDF na producao (gerar comprovante e confirmar QR Code aparecendo, textos alinhados, sem ERR_INVALID_RESPONSE).
+
+- **Correção de alinhamento dos produtos no PDF** (branch `fix/consignado-pdf-alinhamento-cache` → merge na `master` → `push origin master`):
+  - **Problema:** as colunas da tabela de produtos estavam sobrepostas/desalinhadas no PDF gerado pelo frontend (app.js, funcao `pdfConsignado`).
+  - **Causa raiz:** as posicoes X das colunas estavam muito proximas e o `numWidth()` nao lidava corretamente com caracteres multibyte UTF-8 (ç, ã, etc.), inflacionando a largura calculada.
+  - **Fix:** 
+    - Ajustar posicoes X das colunas (Entregue 360, Vendido 410, Restante 460, Subtotal 510) com mais espacamento
+    - Corrigir `numWidth()` para converter UTF-8 para Latin-1 antes de calcular largura
+    - Truncar nome do produto baseado na largura real disponível (até a coluna Entregue), não apenas por quantidade de caracteres
+  - **Publicado:** `push origin master` (commit `766bdc4`) disparou o deploy automático na Hostinger.
+
+## Sobre o problema de cache
+
+O PDF do consignado e gerado **no frontend** (funcao `pdfConsignado` em `app.js`), não no servidor. Cada vez que o usuario clica no botao "PDF", um novo PDF e gerado dinamicamente via JavaScript e feito download. Nao ha cache de servidor envolvido.
+
+Se o usuario ainda ve a versao antiga, provavelmente esta abrindo um PDF que baixou ANTES das correcoes. O arquivo baixado nao se atualiza sozinho. O usuario precisa gerar um **PDF novo** clicando no botao "PDF" no sistema.
+
+**Nao ha o que fazer do lado do servidor para resolver cache de navegador** - o PDF e gerado dinamicamente toda vez.
 
 ## Pendências conhecidas restantes (ver `ROADMAP.md`)
 
