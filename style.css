@@ -1666,6 +1666,38 @@ table.rt tr:focus-within td select {
     max-width: 100%;
   }
 
+  /* Consignados - botões de ação em linha com wrap no mobile */
+  .cons-acoes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    justify-content: center;
+    align-items: center;
+  }
+  .cons-acoes button.sm {
+    font-size: 11px;
+    padding: 4px 8px !important;
+    margin: 2px !important;
+    white-space: nowrap;
+    min-height: auto;
+  }
+
+  /* Tabelas nos modais: scroll horizontal no mobile para evitar sobreposição */
+  .tbl-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    margin: 6px -16px;
+  }
+  .tbl-wrap table {
+    font-size: 11px;
+    min-width: max-content;
+  }
+  .tbl-wrap th,
+  .tbl-wrap td {
+    padding: 4px 6px !important;
+    white-space: nowrap;
+  }
+
   /* Toasts em mobile */
   #toast {
     left: 10px;
