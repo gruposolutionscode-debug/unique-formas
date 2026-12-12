@@ -75,7 +75,9 @@ function pdfStr($s) {
 }
 
 // Largura aproximada (pt) para numeros/moeda em Helvetica, usada para alinhar à direita.
+// Converte UTF-8 para Latin-1 antes de calcular (Type1 usa single-byte).
 function numWidth($s, $size) {
+    $s = toLatin1($s);
     $w = 0;
     for ($i = 0; $i < strlen($s); $i++) {
         $ch = $s[$i];
@@ -347,16 +349,25 @@ function drawTableHeader($y) {
 
 function drawItem($produto, $e, $v, $r, $pu, $st, $y) {
     global $ml, $colEntregueX, $colVendidoX, $colRestanteX, $colPrecoX, $colSubtotalX;
-    // truncar nome do produto para nao colidir com as colunas numericas
-    $maxChars = 44;
-    $nome = (string) $produto;
-    if (strlen($nome) > $maxChars) {
-        $nome = substr($nome, 0, $maxChars - 1) . '...';
+    // Truncar nome do produto baseado na largura real disponível (até a coluna Entregue)
+    $nome = '- ' . (string) $produto;
+    $larguraDisponivel = $colEntregueX - $ml - 5; // 5pt de folga
+    $tamanhoFonte = 9;
+    if (numWidth($nome, $tamanhoFonte) > $larguraDisponivel) {
+        // Tentar truncar caracter por caracter até caber
+        $maxLen = strlen($nome);
+        for ($cut = $maxLen - 1; $cut > 5; $cut--) {
+            $candidato = substr($nome, 0, $cut) . '...';
+            if (numWidth($candidato, $tamanhoFonte) <= $larguraDisponivel) {
+                $nome = $candidato;
+                break;
+            }
+        }
     }
-    w(T($ml, $y, '- ' . $nome, 9));
-    w(Tr($colEntregueX, $y, (string) (int) $e, 9));
-    w(Tr($colVendidoX, $y, (string) (int) $v, 9));
-    w(Tr($colRestanteX, $y, (string) ((int) $e - (int) $v), 9));
+    w(T($ml, $y, $nome, $tamanhoFonte));
+    w(Tr($colEntregueX, $y, (string) (int) $e, $tamanhoFonte));
+    w(Tr($colVendidoX, $y, (string) (int) $v, $tamanhoFonte));
+    w(Tr($colRestanteX, $y, (string) ((int) $e - (int) $v), $tamanhoFonte));
     w(T($ml, $y - 14, '   Preço unit.:  R$ ' . number_format((float) $pu, 2, ',', '.'), 8.5));
     w(Tr($colPrecoX, $y - 14, 'R$ ' . number_format((float) $pu, 2, ',', '.'), 8.5));
     w(Tr($colSubtotalX, $y - 14, 'R$ ' . number_format((float) $st, 2, ',', '.'), 8.5));
