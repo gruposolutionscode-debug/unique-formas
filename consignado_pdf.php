@@ -364,43 +364,46 @@ $colSubtotalX = 545;
 function drawTableHeader($y) {
     global $ml, $colEntregueX, $colVendidoX, $colRestanteX, $colPrecoX, $colSubtotalX;
     $hh = 18;
-    // Faixa laranja do cabecalho (cor da marca, texto branco/escuro para contraste)
-    w(Re($ml, $y - $hh + 2, $colSubtotalX + 15 - $ml, $hh, 0.96, 0.486, 0));
-    w(T($ml, $y - 13, 'Produto', 9.5, true));
-    w(Tr($colEntregueX, $y - 13, 'Entregue', 9.5, true));
-    w(Tr($colVendidoX, $y - 13, 'Vendido', 9.5, true));
-    w(Tr($colRestanteX, $y - 13, 'Restante', 9.5, true));
-    w(Tr($colPrecoX, $y - 13, 'Preço unit.', 9.5, true));
-    w(Tr($colSubtotalX, $y - 13, 'Subtotal', 9.5, true));
+    // Cabecalho grafite (texto branco, contraste AA)
+    w(box($ml, $y - $hh + 2, $colSubtotalX + 9 - $ml, $hh, 0.16, 0.15, 0.14));
+    w(Tc($ml + 6, $y - 13, 'Produto', 9.5, 1, 1, 1, true));
+    w(Trc($colEntregueX, $y - 13, 'Entregue', 9.5, 1, 1, 1, true));
+    w(Trc($colVendidoX, $y - 13, 'Vendido', 9.5, 1, 1, 1, true));
+    w(Trc($colRestanteX, $y - 13, 'Restante', 9.5, 1, 1, 1, true));
+    w(Trc($colPrecoX, $y - 13, 'Preço unit.', 9.5, 1, 1, 1, true));
+    w(Trc($colSubtotalX, $y - 13, 'Subtotal', 9.5, 1, 1, 1, true));
     return $y - $hh - 6;
 }
 
-function drawItem($produto, $e, $v, $r, $pu, $st, $y) {
+function itemHeight($produto, $y) {
+    global $ml, $colEntregueX;
+    $linhas = wrapText('- ' . (string) $produto, 9, $colEntregueX - $ml - 10);
+    return count($linhas) * 12 + 12 + 8; // linhas do nome + detalhe preco + respiro
+}
+
+function drawItem($produto, $e, $v, $r, $pu, $st, $y, $idx = 0) {
     global $ml, $colEntregueX, $colVendidoX, $colRestanteX, $colPrecoX, $colSubtotalX;
-    // Truncar nome do produto baseado na largura real disponível (até a coluna Entregue)
     $nome = '- ' . (string) $produto;
-    $larguraDisponivel = $colEntregueX - $ml - 6; // 6pt de folga
+    $larguraDisponivel = $colEntregueX - $ml - 10;
     $tamanhoFonte = 9;
-    if (numWidth($nome, $tamanhoFonte) > $larguraDisponivel) {
-        $maxLen = strlen($nome);
-        for ($cut = $maxLen - 1; $cut > 5; $cut--) {
-            $candidato = substr($nome, 0, $cut) . '...';
-            if (numWidth($candidato, $tamanhoFonte) <= $larguraDisponivel) {
-                $nome = $candidato;
-                break;
-            }
-        }
+    // NAO truncar: quebrar o nome em varias linhas (spec premium)
+    $linhas = wrapText($nome, $tamanhoFonte, $larguraDisponivel);
+    $alt = itemHeight($produto, $y);
+    // Zebra em linhas alternadas pares
+    if ($idx % 2 === 1) w(box($ml - 4, $y - $alt + 4, ($colSubtotalX + 9) - $ml + 8, $alt - 2, 0.965, 0.955, 0.945));
+    foreach ($linhas as $li => $ln) {
+        w(T($ml, $y - $li * 12, $ln, $tamanhoFonte));
     }
-    // Linha unica: produto + 4 colunas numericas alinhadas à direita
-    w(T($ml, $y, $nome, $tamanhoFonte));
+    // Numeros somente na primeira linha do item
     w(Tr($colEntregueX, $y, (string) (int) $e, $tamanhoFonte));
     w(Tr($colVendidoX, $y, (string) (int) $v, $tamanhoFonte));
     w(Tr($colRestanteX, $y, (string) ((int) $e - (int) $v), $tamanhoFonte));
     w(Tr($colPrecoX, $y, 'R$ ' . number_format((float) $pu, 2, ',', '.'), $tamanhoFonte));
     w(Tr($colSubtotalX, $y, 'R$ ' . number_format((float) $st, 2, ',', '.'), $tamanhoFonte));
-    // Linha secundaria com preço unitário detalhado (abaixo do produto)
-    w(T($ml, $y - 12, '   Preço unit.:  R$ ' . number_format((float) $pu, 2, ',', '.'), 8));
-    return $y - 26; // espacamento 8dp rhythm entre itens
+    // Detalhe do preco unitario abaixo do nome (ultima linha)
+    $detY = $y - count($linhas) * 12;
+    w(T($ml, $detY, '   Preço unit.:  R$ ' . number_format((float) $pu, 2, ',', '.'), 8));
+    return $y - $alt;
 }
 
 // Inicia pagina 1
@@ -417,10 +420,11 @@ if (empty($itens)) {
     w(T($ml, $y, 'Nenhum item cadastrado.', 10));
     $y -= 20;
 } else {
+    $idxItem = 0;
     foreach ($itens as $it) {
-        ns(28);
+        ns(itemHeight($it['produto_nome'], $y));
         $y = drawItem($it['produto_nome'], $it['qtd_entregue'], $it['qtd_vendida'], null,
-                      $it['preco_unit'], $it['subtotal'], $y);
+                      $it['preco_unit'], $it['subtotal'], $y, $idxItem++);
     }
 }
 
