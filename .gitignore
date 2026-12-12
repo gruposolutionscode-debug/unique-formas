@@ -22,3 +22,29 @@ package-lock.json
 
 # Suite de testes LOCAL (fora do GitHub/deploy; mantem-se nesta maquina)
 local-tests/
+
+# Seguranca: configuracoes e credenciais locais
+.hostinger/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Bancos de dados e backups locais
+*.sql
+*.sql.gz
+*.dump
+*.bak
+*.bak_*
+backup_*
+import_banco_*
+
+# Arquivos temporarios Python
+__pycache__/
+*.py[cod]
+
+# Arquivos compactados de deploy e temporarios
+*.zip
+*.tmp
+*.log
