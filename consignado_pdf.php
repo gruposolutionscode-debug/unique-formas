@@ -1,7 +1,6 @@
 <?php
 // Geracao de PDF server-side do consignado (PHP puro, sem biblioteca externa)
 // Uso: consignado_pdf.php?id=<id_consignado>
-// Layout profissional aplicando diretrizes de UI/UX.
 ini_set('display_errors', '0');
 header('Content-Type: application/pdf');
 header('Content-Disposition: attachment; filename="consignado.pdf";');
@@ -42,7 +41,6 @@ $itens = $st->fetchAll();
 function escPdf($s) {
     return str_replace(['\\', '(', ')'], ['\\\\', '\\(', '\\)'], (string) $s);
 }
-// UTF-8 -> Latin-1 sem depender de utf8_decode (depreciado no PHP 8.2).
 function toLatin1($s) {
     $s = (string) $s;
     if (function_exists('mb_convert_encoding')) {
@@ -65,34 +63,6 @@ function toLatin1($s) {
 function pdfStr($s) {
     return '(' . escPdf(toLatin1((string) $s)) . ')';
 }
-// Largura aproximada (pt) para numeros/moeda em Helvetica.
-function numWidth($s, $size) {
-    $s = toLatin1($s);
-    $w = 0;
-    for ($i = 0; $i < strlen($s); $i++) {
-        $ch = $s[$i];
-        if ($ch >= '0' && $ch <= '9') $w += 556;
-        elseif ($ch === ' ') $w += 278;
-        elseif ($ch === ',' || $ch === '.') $w += 278;
-        elseif ($ch === 'R') $w += 667;
-        elseif ($ch === '$') $w += 556;
-        elseif ($ch === '-') $w += 333;
-        else $w += 500;
-    }
-    return $w * $size / 1000.0;
-}
-function T($x, $y, $s, $size, $bold = false) {
-    return sprintf('BT %s %d Tf %d %d Td %s Tj ET', $bold ? '/F2' : '/F1', $size, $x, $y, pdfStr($s));
-}
-function Tr($x, $y, $s, $size, $bold = false) {
-    return sprintf('BT %s %d Tf %d %d Td %s Tj ET', $bold ? '/F2' : '/F1', $size, (int) ($x - numWidth($s, $size)), $y, pdfStr($s));
-}
-function Re($x, $y, $w, $h, $r, $g, $b) {
-    return sprintf('q %g %g %g rg %d %d %d %d re f Q', $r, $g, $b, $x, $y, $w, $h);
-}
-function Line($x1, $y1, $x2, $y2, $gray = 0.55, $lw = 0.7) {
-    return sprintf('q %g w %g RG %d %d m %d %d l S Q', $lw, $gray, $x1, $y1, $x2, $y2);
-}
 
 // ---------- Montagem do documento ----------
 $objs = [];
@@ -101,6 +71,7 @@ function addObj($body) {
     $objs[] = $body;
     return count($objs);
 }
+
 $ml = 50;
 $mr = 562;
 $pages = [];
@@ -222,7 +193,7 @@ w(T($ml, $y, 'TOTAL VENDIDO:  ', 10, true));
 w(Tr($mr, $y, 'R$ ' . number_format((float) $c['valor_vendido'], 2, ',', '.'), 10, true));
 $y -= 24;
 
-// Link do cliente (sem QR code por enquanto - evita erro 0 bytes)
+// Link do cliente (sem QR code)
 ns(14);
 w(T($ml, $y, 'Link do cliente:', 9, true));
 $y -= 14;
@@ -248,12 +219,6 @@ w(T($ml, $y, 'Documento gerado pelo sistema Custos Unique Forms  -  Consignado '
 $pages[] = $cur;
 
 // ---------- Objetos PDF ----------
-$objs = [];
-function addObj($body) {
-    global $objs;
-    $objs[] = $body;
-    return count($objs);
-}
 $pagesRef = addObj('PLACEHOLDER_PAGES');
 $catRef = addObj('<< /Type /Catalog /Pages ' . $pagesRef . ' 0 R >>');
 $font1Ref = addObj('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
