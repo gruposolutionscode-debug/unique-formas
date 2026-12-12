@@ -108,16 +108,36 @@ function Line($x1, $y1, $x2, $y2, $gray = 0.55, $lw = 0.7) {
 }
 
 // ---------- QR code: baixar PNG (api.qrserver.com) e embaralhar como Image XObject ----------
-// Suporta: RGB/RGBA 8 bits (ct 2/6) e indexado com paleta (ct 3, profundidade 1/2/4/8),
+// Usa cURL primeiro (funciona mesmo com allow_url_fopen off, comum em hospedagem compartilhada),
+// com fallback file_get_contents. Suporta: RGB/RGBA 8 bits (ct 2/6) e indexado com paleta (ct 3, profundidade 1/2/4/8),
 // que e o formato retornado pelo api.qrserver.com (1 bit indexado).
 function qrImage($token) {
     $scheme = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
     $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
     $base = rtrim(dirname($_SERVER['PHP_SELF'] ?? '/consignado_cliente.php'), '/');
     $path = $base ? '/' . $base : '';
-    $url = 'https://api.qrserver.com/v1/create-qr-code/?size=500x500&margin=2&ecc=H&data=' .
+    $qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=500x500&margin=2&ecc=H&data=' .
         urlencode($scheme . '://' . $host . $path . '/consignado_cliente.php?token=' . $token);
-    $png = @file_get_contents($url);
+
+    $png = '';
+    // cURL primeiro: nao depende de allow_url_fopen
+    if (function_exists('curl_init')) {
+        $ch = curl_init($qrUrl);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+        $png = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        if ($png === false || $httpCode !== 200) {
+            $png = '';
+        }
+    }
+    // Fallback: file_get_contents (só funciona se allow_url_fopen estiver on)
+    if ($png === '') {
+        $png = @file_get_contents($qrUrl);
+    }
     if ($png === false || substr($png, 0, 8) !== "\x89PNG\r\n\x1a\n") {
         return '';
     }
