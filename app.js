@@ -1783,7 +1783,7 @@ document.addEventListener('click',async e=>{
   if(d.cdet){const c=CONS.consignados.find(x=>x.id==+d.cdet);if(c){try{const dd=await api('consignado',{op:'detalhar',id:c.id});openConsignadoModalDetalhe(dd.consignado)}catch(x){notify(x.message)}}return}
   if(d.cdev){const c=CONS.consignados.find(x=>x.id==+d.cdev);if(c){try{const dd=await api('consignado',{op:'detalhar',id:c.id});openConsignadoModalDevolver(dd.consignado)}catch(x){notify(x.message)}}return}
   if(d.cadd){const c=CONS.consignados.find(x=>x.id==+d.cadd);if(c){openConsignadoAdicionarItens(c.id);}return}
-  if(d.cpdf){const cc=CONS.consignados.find(x=>x.id==+d.cpdf);if(cc){try{const dd=await api('consignado',{op:'detalhar',id:cc.id});pdfConsignado(dd.consignado||cc)}catch(x){pdfConsignado(cc)}}return}
+  if(d.cpdf){const cc=CONS.consignados.find(x=>x.id==+d.cpdf);if(cc){window.open(`consignado_pdf.php?id=${cc.id}`,'_blank')}return}
   if(d.cqr){const c=CONS.consignados.find(x=>x.id==+d.cqr);if(c)openQrModal(c.numero,c.token);return}
   if(d.cid){openConsignadoModal(+d.cid);return}
   if(d.cnread){try{await api('consignado',{op:'marcar_lida',id:+d.cnread});await carregarConsignados();render()}catch(x){notify(x.message)}return}
