@@ -443,7 +443,7 @@ if ($qr !== '') {
 // paginas + conteudos
 $pageRefs = [];
 foreach ($pages as $pgContent) {
-    $cRef = addObj('<< /Length ' . strlen($pgContent) . ' >>stream' . $pgContent . 'endstream');
+    $cRef = addObj('<< /Length ' . strlen($pgContent) . ' >>' . "\n" . 'stream' . "\n" . $pgContent . "\n" . 'endstream');
     $pRef = addObj('<< /Type /Page /Parent ' . $pagesRef . ' 0 R /MediaBox [0 0 612 792] '
         . '/Contents ' . $cRef . ' 0 R /Resources << /Font << /F1 ' . $font1Ref . ' 0 R /F2 '
         . $font2Ref . ' 0 R >> ' . ($imgRef !== null ? '/XObject << /Im1 ' . $imgRef . ' 0 R >> ' : '')
@@ -459,7 +459,7 @@ $objs[$pagesRef - 1] = '<< /Type /Pages /Kids [' . trim($kids) . '] /Count ' . c
 
 // imagem QR (conteudo binario)
 if ($imgRef !== null) {
-    $objs[$imgRef - 1] = $objs[$imgRef - 1] . ' stream' . $qr['data'] . 'endstream';
+    $objs[$imgRef - 1] = $objs[$imgRef - 1] . "\n" . 'stream' . "\n" . $qr['data'] . "\n" . 'endstream';
 }
 
 // ---------- Monta saida PDF ----------
@@ -469,7 +469,7 @@ $offset = 0;
 foreach ($objs as $idx => $body) {
     $onum = $idx + 1;
     $xref[] = $offset . ' 0';
-    $parts[] = $onum . ' 0 obj' . $body . 'endobj';
+    $parts[] = $onum . ' 0 obj' . "\n" . $body . "\n" . 'endobj';
     $offset += strlen($parts[count($parts) - 1]) + 1;
 }
 $xrefOffset = $offset;
