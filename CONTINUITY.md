@@ -279,6 +279,13 @@ Arquivos não rastreados que **não devem ser commitados**:
   3. **PNG indexado (paleta):** `imagecolorat()` retorna índice (0/1), não RGB → QR Code preto sólido. Fix: `imagecreatetruecolor()` + `imagecopy()` antes de extrair pixels.
   4. **`gzdeflate()` vs `gzcompress()`:** filtro `/FlateDecode` do PDF espera zlib com cabeçalho → fix: `gzcompress()`.
 
+- **Redesign moderno do layout (commit `f6f274e`, ui-ux-pro-max):**
+  - Cabeçalho hierárquico 17pt/13pt, bloco info com labels negrito + 8dp rhythm.
+  - Tabela: colunas bem espaçadas (Entregue 300, Vendido 360, Restante 420, Preço 480, Subtotal 545); truncamento ellipsis real até `colEntregueX-6` → nome do produto NÃO avança mais sobre a faixa laranja.
+  - Preço unitário em linha secundária 8pt; spacing entre itens 26pt.
+  - QR Code mantido intacto (função `qrImage` sem alterações) — escaneável e visível no PDF.
+  - Testado via Chrome DevTools MCP no `localhost:8080` — PDF válido, ~18 KB, 1 página, tabela sem sobreposição.
+
 - **Resultado:** PDF renderiza completamente com QR Code escaneável. Testado via Chrome DevTools MCP no `localhost:8080` — PDF válido, ~18 KB, QR Code visível como padrão de módulos branco/preto.
 
 - **Publicado:** `git push origin master` (commit `0832ceb`) disparou o deploy automático na Hostinger.
