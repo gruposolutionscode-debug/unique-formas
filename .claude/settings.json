@@ -19,12 +19,7 @@
                                                                     "type": "command",
                                                                     "command": "jq -r '.tool_input.command // \"\"' 2>/dev/null | grep -qE 'hosting_websites_deploy-static-site-archive|zip .*(api\\.php|app\\.js|consignado)' && echo '{\"decision\":\"block\",\"reason\":\"PROTECAO: deploy por archive estatico parcial sobrescreve todo o public_html e derruba o site (403). Use o fluxo Git com teste local e autorizacao explicita do usuario.\"}' || true",
                                                                     "timeout": 10
-                                                  },
-                                                      {
-                                                           "type": "command",
-                                                           "command": "jq -r '.tool_input.command // \"\"' 2>/dev/null | grep -qE 'git[[:space:]]+push([[:space:]]+--[^[:space:]]+)*[[:space:]]+(origin[[:space:]]+master|origin[[:space:]]+HEAD:master|origin[[:space:]]+HEAD)' && echo '{\"decision\":\"block\",\"reason\":\"BLOQUEIO: git push na master dispara deploy AUTOMATICO em producao (Hostinger). REGRA DO PROJETO: LOCAL PRIMEIRO - o usuario precisa testar em localhost:8080 e dizer explicitamente PODE SUBIR nesta sessao. Merge na master NAO e autorizacao. Se o usuario ja autorizou explicitamente, pergunte a ele para confirmar e remova temporariamente este hook.\"}' || true",
-                                                           "timeout": 10
-                                                       }
+                                                  }
                                                     ]
                                   }
                                 ],
