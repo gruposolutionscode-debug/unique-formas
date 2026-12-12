@@ -262,7 +262,7 @@ function qrImage($token) {
     if ($rgb === '') {
         return '';
     }
-    return ['w' => $w, 'h' => $h, 'data' => gzcompress($rgb, 6)];
+    return ['w' => $w, 'h' => $h, 'data' => gzdeflate($rgb, 6)];
 }
 
 // ---------- Montagem do documento (suporte a varias paginas) ----------
