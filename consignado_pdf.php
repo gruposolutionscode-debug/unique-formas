@@ -158,11 +158,22 @@ function qrImage($token) {
         imagedestroy($im);
         return '';
     }
+
+    // Converter para truecolor para garantir que nao haja problemas de paleta
+    // (PNG indexado do api.qrserver.com pode causar interpretacao errada de cores)
+    $true = imagecreatetruecolor($w, $h);
+    imagecopy($true, $im, 0, 0, 0, 0, $w, $h);
+    imagedestroy($im);
+    $im = $true;
+
     $rgb = '';
     for ($y = 0; $y < $h; $y++) {
         for ($x = 0; $x < $w; $x++) {
             $color = imagecolorat($im, $x, $y);
-            $rgb .= chr(($color >> 16) & 0xFF) . chr(($color >> 8) & 0xFF) . chr($color & 0xFF);
+            $r = ($color >> 16) & 0xFF;
+            $g = ($color >> 8) & 0xFF;
+            $b = $color & 0xFF;
+            $rgb .= chr($r) . chr($g) . chr($b);
         }
     }
     imagedestroy($im);
@@ -170,7 +181,7 @@ function qrImage($token) {
     if ($rgb === '') {
         return '';
     }
-    return ['w' => $w, 'h' => $h, 'data' => gzdeflate($rgb, 6)];
+    return ['w' => $w, 'h' => $h, 'data' => gzcompress($rgb, 6)];
 }
 
 // ---------- Montagem do documento (suporte a varias paginas) ----------
