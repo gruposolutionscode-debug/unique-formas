@@ -1736,7 +1736,20 @@ function renderConsignadoModal(m,titulo){
     const itens=CONS.modal.itens.filter(i=>i.q>0);
     if(!CONS.modal.cli)return notify('Escolha o cliente.');
     if(!itens.length)return notify('Adicione ao menos um produto.');
-    try{await api('consignado',{op:'criar',cliente_id:CONS.modal.cli,cliente_nome:CONS.modal.cln||'',itens:itens.map(i=>({produto_id:i.pid,produto_nome:i.n,qtd_entregue:i.q,preco_unit:i.p})),observacao:document.getElementById('cobs').value});m.style.display='none';m.innerHTML='';CONS.modal={id:0,itens:[],cli:0,cln:'',obs:''};await carregar();notify('Consignado salvo.','sucesso')}catch(x){if(x.message!='login')notify(x.message)}
+    try{
+      const r=await api('consignado',{op:'criar',cliente_id:CONS.modal.cli,cliente_nome:CONS.modal.cln||'',itens:itens.map(i=>({produto_id:i.pid,produto_nome:i.n,qtd_entregue:i.q,preco_unit:i.p})),observacao:document.getElementById('cobs').value});
+      m.style.display='none';m.innerHTML='';CONS.modal={id:0,itens:[],cli:0,cln:'',obs:''};
+      // Insere o consignado recém-criado no topo da lista para aparecer imediatamente,
+      // sem depender apenas do recarregamento completo (carregar), que pode atrasar
+      // em redes móveis e deixar a lista sempre um passo atrás.
+      if(r&&r.id){
+        const novo={id:r.id,numero:r.numero,cliente_nome:CONS.modal.cln||'',status:'ativo',data_criacao:new Date().toISOString().slice(0,16),valor_total:0,valor_vendido:0,qtd_total_itens:itens.length};
+        CONS.consignados.unshift(novo);
+      }
+      atualizarListaConsignados();
+      await carregar();
+      notify('Consignado salvo.','sucesso');
+    }catch(x){if(x.message!='login')notify(x.message)}
   };
   const pinput=document.getElementById('cprod');
   pinput.oninput=()=>buscaProdCons(pinput.value);
