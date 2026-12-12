@@ -264,7 +264,7 @@ Arquivos não rastreados que **não devem ser commitados**:
 
 ## Ponto exato onde o desenvolvimento foi interrompido
 
-**Sessão atual (2026-12-12): QR Code restaurado no PDF do comprovante de consignado (commit local `1bb58ad`, aguardando "pode subir" para publicar).**
+**Sessão atual (2026-12-12): QR Code restaurado e PDF renderizando corretamente (commit local `4f8bbdf`, aguardando "pode subir" para publicar).**
 
 - **Restauração do QR Code no `consignado_pdf.php`** (branch `feat/consignado-pdf-qr-restaurado`, a partir da `master`):
   - Arquivo restaurado do commit `70dfc07` — ponto exato em que o QR Code finalmente funcionou no PDF.
@@ -272,8 +272,13 @@ Arquivos não rastreados que **não devem ser commitados**:
   - PNG decodificado com GD (`imagecreatefromstring`) e embarcado como Image XObject `/FlateDecode` no PDF.
   - Fallback: se GD não estiver disponível, o PDF ainda é gerado sem QR (sem erro).
   - Usa `config.php` (não hardcoda credenciais).
-  - Testado em `localhost:8080` (Docker): PDF válido 1.4, 16.444 bytes com QR embarcado (vs 3.342 bytes sem GD). Consignado 70 (CONS-0001, 4 itens) gera corretamente.
-  - **Não publicado ainda:** commit `1bb58ad` está local na branch `feat/consignado-pdf-qr-restaurado`. Aguardando usuário dizer explicitamente "pode subir" para push na `master` (deploy automático na Hostinger).
+
+- **Correção de estrutura do PDF que impedia renderização** (commit `4f8bbdf`):
+  - **Bug 1 (xref offset 0):** o cabeçalho `%PDF-1.4\\n` (9 bytes) não era contado no cálculo do offset do objeto Pages. O navegador tentava ler o objeto 1 na posição 0 (que é o cabeçalho, não um objeto válido) e desistia da renderização — PDF abria em branco. Corrigido usando `strlen('%PDF-1.4' . "\\n")` como offset inicial.
+  - **Bug 2 (faltava quebra de linha entre >> e stream):** gerava `>>stream` em vez de `>>\\nstream`, inválido segundo a especificação PDF. Adicionadas quebras de linha obrigatórias entre dicionário, `stream`, conteúdo e `endstream`.
+  - Resultado: PDF renderiza corretamente com QR Code embarcado, testado via Chrome DevTools MCP no `localhost:8080` (PDF válido, 16.447 bytes, QR Code visível, todos os conteúdos renderizados).
+
+- **Não publicado ainda:** commit `4f8bbdf` está local na branch `feat/consignado-pdf-qr-restaurado`. Aguardando usuário dizer explicitamente "pode subir" para push na `master` (deploy automático na Hostinger).
 
 **Sessão anterior (2026-12-12): tarefa do PDF do comprovante de consignado CONCLUÍDA e publicada.**
 
