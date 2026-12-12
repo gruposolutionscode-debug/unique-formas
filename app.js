@@ -1870,7 +1870,7 @@ function openConsignadoModalDetalhe(c){
   m.style.display='flex';
   document.getElementById('cdclose').onclick=()=>{m.style.display='none';m.innerHTML='';render();};
   document.getElementById('cdqr').onclick=()=>{openQrModal(c.numero,c.token);};
-  document.getElementById('cdpdf').onclick=()=>{pdfConsignado(c);m.style.display='none';m.innerHTML='';render();};
+  document.getElementById('cdpdf').onclick=()=>{window.open('consignado_pdf.php?id='+c.id,'_blank');m.style.display='none';m.innerHTML='';render();};
 }
 function openConsignadoModalDevolver(c){
   const m=document.getElementById('modal');
